@@ -3,6 +3,7 @@ package ru.fisher.ToolsMarket.service;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
@@ -22,6 +23,8 @@ import ru.fisher.ToolsMarket.util.SearchQueryBuilder;
 
 import java.math.BigDecimal;
 import java.util.*;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 @Service
 @Slf4j
@@ -279,6 +282,43 @@ public class ProductService {
         Map<ProductType, BigDecimal> discounts = discountService.getDiscountsForUser(user);
 
         return products.map(product -> productMapperService.toListDto(product, user, discounts));
+    }
+
+    /**
+     * Товары со скидкой для главной страницы.
+     * <p>
+     * Скидки персональные (по типу пользователя и типу товара), поэтому блок
+     * есть только у авторизованных пользователей с активной скидкой.
+     * Список ограничен по размеру: страница главной не должна тянуть весь каталог.
+     */
+    public List<ProductListDto> getDiscountedProducts(User user, int limit) {
+        if (user == null || limit <= 0) {
+            return List.of();
+        }
+
+        Map<ProductType, BigDecimal> discounts = discountService.getDiscountsForUser(user);
+        if (discounts.isEmpty()) {
+            return List.of();
+        }
+
+        List<Long> ids = productRepository.findActiveIdsByProductTypes(
+                discounts.keySet(), PageRequest.of(0, limit));
+        if (ids.isEmpty()) {
+            return List.of();
+        }
+
+        // Порядок id сохраняем: карточки идут от самых популярных
+        Map<Long, Product> byId = productRepository.findAllByIdsWithImages(ids).stream()
+                .collect(Collectors.toMap(Product::getId, Function.identity()));
+
+        List<ProductListDto> result = new ArrayList<>(ids.size());
+        for (Long id : ids) {
+            Product product = byId.get(id);
+            if (product != null) {
+                result.add(productMapperService.toListDto(product, user, discounts));
+            }
+        }
+        return result;
     }
 
     /**
