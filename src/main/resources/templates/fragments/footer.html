@@ -4,51 +4,43 @@
 
       <!-- Колонка 1: О магазине -->
       <div class="col-lg-3 col-md-6">
-        <a class="d-flex align-items-center text-decoration-none mb-3" style="gap: 10px;">
-          <img th:src="@{/img/logos/blackTextLogo.png}" alt="18Вольт" height="100"
-               class="footer-logo"
-               style="display: block; height: 100px; width: auto;">
+        <a th:href="@{/}" class="d-inline-block mb-3" aria-label="18 Вольт, на главную">
+          <img class="footer-logo logo-for-dark" th:src="@{/img/logos/whiteTextLogo.png}" alt="18Вольт">
+          <img class="footer-logo logo-for-light" th:src="@{/img/logos/blackTextLogo.png}" alt="18Вольт">
         </a>
-        <p class="text-muted mb-4" style="line-height: 1.8;">
+        <p class="text-muted mb-4" style="line-height: 1.7;">
           Магазин профессиональных инструментов и оборудования.
         </p>
-        <div class="social-links d-flex gap-3">
+        <div class="social-links d-flex flex-wrap gap-2">
           <a href="https://t.me/toolsmarket48" class="social-link" title="Telegram" target="_blank" rel="noopener">
-            <img th:src="@{/img/social/telegram.svg}" alt="Telegram" class="tg-icon">
+            <img th:src="@{/img/social/telegram.svg}" alt="" aria-hidden="true">Telegram
           </a>
           <a href="https://max.ru/join/rAxxPPxi6ZR9CKA00nyXxFvkPeKEetR4piH3j0Kz1nk" class="social-link" title="MAX" target="_blank" rel="noopener">
-            <img th:src="@{/img/social/Max_logo_black-32x32.png}" alt="MAX" class="max-icon">
+            <img th:src="@{/img/social/Max_logo_black-32x32.png}" alt="" aria-hidden="true">MAX
           </a>
-<!--          <a href="https://vk.ru" class="social-link" title="VK" target="_blank" rel="noopener">-->
-<!--            <img th:src="@{/img/social/VK_logo_Black_40x40.svg}" alt="VK" class="vk-icon">-->
-<!--          </a>-->
           <a href="https://chat.whatsapp.com/FIx4e4UR4QIEUfJvcxna45" class="social-link" title="WhatsApp" target="_blank" rel="noopener">
-            <i class="bi bi-whatsapp" style="color: #1a1a1a;"></i>
+            <i class="bi bi-whatsapp" aria-hidden="true"></i>WhatsApp
           </a>
         </div>
       </div>
 
       <!-- Колонка 2: Контакты -->
       <div class="col-lg-3 col-md-6">
-        <h5 class="fw-bold mb-3">Контакты</h5>
+        <h5 class="footer-title">Контакты</h5>
         <ul class="list-unstyled">
-          <li class="mb-3 d-flex align-items-center">
-            <i class="bi bi-telephone me-3" style="color: var(--accent);"></i>
-            <a href="tel:+79290121818" class="text-muted text-decoration-none">
-              +7 (929) 012-18-18
-            </a>
+          <li class="mb-3 d-flex align-items-center justify-content-center justify-content-md-start">
+            <i class="bi bi-telephone me-3 footer-icon" aria-hidden="true"></i>
+            <a href="tel:+79290121818" class="footer-link">+7 (929) 012-18-18</a>
           </li>
-          <li class="mb-3 d-flex align-items-center">
-            <i class="bi bi-envelope me-3" style="color: var(--accent);"></i>
-            <a href="mailto:toolsmarket48@yandex.ru" class="text-muted text-decoration-none">
-              toolsmarket48@yandex.ru
-            </a>
+          <li class="mb-3 d-flex align-items-center justify-content-center justify-content-md-start">
+            <i class="bi bi-envelope me-3 footer-icon" aria-hidden="true"></i>
+            <a href="mailto:toolsmarket48@yandex.ru" class="footer-link">toolsmarket48@yandex.ru</a>
           </li>
-          <li class="mb-3 d-flex align-items-center">
-            <i class="bi bi-clock me-3" style="color: var(--accent);"></i>
-            <div>
+          <li class="mb-3 d-flex align-items-center justify-content-center justify-content-md-start">
+            <i class="bi bi-clock me-3 footer-icon" aria-hidden="true"></i>
+            <div class="text-start">
               <div class="text-muted">Пн - Вс: 9:00 - 19:00</div>
-              <div class="text-muted">Без перерывов и выходных</div>
+              <div class="text-muted small">Без перерывов и выходных</div>
             </div>
           </li>
         </ul>
@@ -56,107 +48,87 @@
 
       <!-- Колонка 3: Адрес -->
       <div class="col-lg-3 col-md-6">
-        <h5 class="fw-bold mb-3">Адрес</h5>
-        <ul class="list-unstyled">
-          <li class="mb-3 d-flex align-items-start">
-            <i class="bi bi-geo-alt-fill me-3 mt-1" style="color: var(--accent);"></i>
-            <span class="text-muted">
-              г. Липецк, ул. Космонавтов, с.37Б<br>
-              <small class="text-muted" style="opacity: 0.7;">Магазин "⚡18 Вольт", этаж 1</small>
-            </span>
-          </li>
-        </ul>
-        <a href="https://yandex.ru/maps/?rtext=~52.609178,39.549101" target="_blank" rel="noopener"
-           class="btn-map-link">
-          <i class="bi bi-box-arrow-up-right me-1"></i>
+        <h5 class="footer-title">Адрес</h5>
+        <p class="text-muted mb-3">
+          г. Липецк, ул. Космонавтов, с.37Б<br>
+          <small>Магазин «⚡18 Вольт», этаж 1</small>
+        </p>
+        <a href="https://yandex.ru/maps/?rtext=~52.609178,39.549101" target="_blank" rel="noopener" class="btn-map-link">
+          <i class="bi bi-box-arrow-up-right" aria-hidden="true"></i>
           Построить маршрут
         </a>
       </div>
 
-    </div>
-
-    <!-- Карта OSM -->
-    <div class="map-section mt-5">
-      <div id="footer-map"></div>
-    </div>
-
-    <!-- Юридическая информация -->
-    <div class="legal-info mt-5 p-4 rounded-3">
-      <h6 class="fw-bold mb-3">
-        <i class="bi bi-info-circle me-2" style="color: var(--accent);"></i>
-        Информация о товарах и услугах
-      </h6>
-
-      <p class="small text-muted mb-3">
-        Сведения о товарах и услугах, размещённые на сайте <strong>18wolt.ru</strong>,
-        носят ознакомительный характер и <strong>не являются публичной офертой</strong>.
-      </p>
-
-      <div class="row g-4 small text-muted">
-        <!-- Оформление заказа -->
-        <div class="col-md-6">
-          <h6 class="fw-bold text-dark mb-2">
-            <i class="bi bi-cart-check me-1" style="color: var(--accent);"></i>
-            Порядок оформления заказа
-          </h6>
-          <p class="mb-0">
-            Оформление заказа доступно только зарегистрированным пользователям.
-            После оформления на указанный email будет направлен счёт для оплаты
-            с актуальными ценами и подтверждением наличия товара на складе.
-          </p>
-        </div>
-
-        <!-- Оплата -->
-        <div class="col-md-6">
-          <h6 class="fw-bold text-dark mb-2">
-            <i class="bi bi-credit-card me-1" style="color: var(--accent);"></i>
-            Оплата
-          </h6>
-          <p class="mb-0">
-            Оплата по счёту доступна <strong>исключительно юридическим лицам</strong>.
-            Указанная цена включает НДС.
-          </p>
-        </div>
-
-        <!-- Доставка -->
-        <div class="col-md-6">
-          <h6 class="fw-bold text-dark mb-2">
-            <i class="bi bi-truck me-1" style="color: var(--accent);"></i>
-            Доставка
-          </h6>
-          <p class="mb-0">
-            Доставка осуществляется поставщиком со своего склада.
-            Сроки и стоимость определяются в договоре поставки либо
-            согласовываются после 100% предоплаты.
-          </p>
-        </div>
-
-        <!-- Для физлиц -->
-        <div class="col-md-6">
-          <h6 class="fw-bold text-dark mb-2">
-            <i class="bi bi-person me-1" style="color: var(--accent);"></i>
-            Для физических лиц
-          </h6>
-          <p class="mb-0">
-            Доступно бронирование заказа с возможностью наличной или
-            безналичной оплаты непосредственно в магазине.
-          </p>
-        </div>
-
-        <!-- Гарантия -->
-        <div class="col-12">
-          <h6 class="fw-bold text-dark mb-2">
-            <i class="bi bi-shield-check me-1" style="color: var(--accent);"></i>
-            Гарантия
-          </h6>
-          <p class="mb-0">
-            Гарантия действует в соответствии с условиями производителя.
-            Сроки, перечень гарантийных случаев и порядок предъявления требований
-            регулируются Гражданским кодексом РФ и Законом РФ «О защите прав потребителей».
-          </p>
-        </div>
+      <!-- Колонка 4: Покупателям -->
+      <div class="col-lg-3 col-md-6">
+        <h5 class="footer-title">Покупателям</h5>
+        <ul class="list-unstyled mb-0">
+          <li class="mb-2"><a href="#legal-info" class="footer-link" onclick="document.getElementById('legal-info').open = true">Порядок оформления заказа</a></li>
+          <li class="mb-2"><a href="#legal-info" class="footer-link" onclick="document.getElementById('legal-info').open = true">Оплата и доставка</a></li>
+          <li class="mb-2"><a href="#legal-info" class="footer-link" onclick="document.getElementById('legal-info').open = true">Для физических лиц</a></li>
+          <li class="mb-2"><a href="#legal-info" class="footer-link" onclick="document.getElementById('legal-info').open = true">Гарантия</a></li>
+        </ul>
       </div>
     </div>
+
+    <!-- Карта OSM (подгружается, когда подвал попадает в зону видимости) -->
+    <div class="map-section mt-5">
+      <div id="footer-map" role="img" aria-label="Карта: г. Липецк, ул. Космонавтов, 37Б"></div>
+    </div>
+
+    <!-- Юридическая информация: свёрнута, чтобы не раздувать каждую страницу -->
+    <details class="legal-details mt-5" id="legal-info">
+      <summary>
+        <span><i class="bi bi-info-circle me-2 footer-icon" aria-hidden="true"></i>Информация о товарах и услугах: оплата, доставка, гарантия</span>
+      </summary>
+      <div class="legal-body">
+        <p class="small text-muted mb-3">
+          Сведения о товарах и услугах, размещённые на сайте <strong>18wolt.ru</strong>,
+          носят ознакомительный характер и <strong>не являются публичной офертой</strong>.
+        </p>
+
+        <div class="row g-4 small text-muted">
+          <div class="col-md-6">
+            <h6 class="fw-bold mb-2"><i class="bi bi-cart-check me-1 footer-icon" aria-hidden="true"></i> Порядок оформления заказа</h6>
+            <p class="mb-0">
+              Оформление заказа доступно только зарегистрированным пользователям.
+              После оформления на указанный email будет направлен счёт для оплаты
+              с актуальными ценами и подтверждением наличия товара на складе.
+            </p>
+          </div>
+          <div class="col-md-6">
+            <h6 class="fw-bold mb-2"><i class="bi bi-credit-card me-1 footer-icon" aria-hidden="true"></i> Оплата</h6>
+            <p class="mb-0">
+              Оплата по счёту доступна <strong>исключительно юридическим лицам</strong>.
+              Указанная цена включает НДС.
+            </p>
+          </div>
+          <div class="col-md-6">
+            <h6 class="fw-bold mb-2"><i class="bi bi-truck me-1 footer-icon" aria-hidden="true"></i> Доставка</h6>
+            <p class="mb-0">
+              Доставка осуществляется поставщиком со своего склада.
+              Сроки и стоимость определяются в договоре поставки либо
+              согласовываются после 100% предоплаты.
+            </p>
+          </div>
+          <div class="col-md-6">
+            <h6 class="fw-bold mb-2"><i class="bi bi-person me-1 footer-icon" aria-hidden="true"></i> Для физических лиц</h6>
+            <p class="mb-0">
+              Доступно бронирование заказа с возможностью наличной или
+              безналичной оплаты непосредственно в магазине.
+            </p>
+          </div>
+          <div class="col-12">
+            <h6 class="fw-bold mb-2"><i class="bi bi-shield-check me-1 footer-icon" aria-hidden="true"></i> Гарантия</h6>
+            <p class="mb-0">
+              Гарантия действует в соответствии с условиями производителя.
+              Сроки, перечень гарантийных случаев и порядок предъявления требований
+              регулируются Гражданским кодексом РФ и Законом РФ «О защите прав потребителей».
+            </p>
+          </div>
+        </div>
+      </div>
+    </details>
 
     <!-- Копирайт -->
     <hr class="my-4" style="opacity: 0.15;">
@@ -165,42 +137,50 @@
     </div>
   </div>
 
-  <!-- Leaflet OSM -->
-  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css">
-  <script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
+  <!-- Leaflet грузим только когда подвал близко к экрану -->
   <script>
-    document.addEventListener('DOMContentLoaded', function() {
-      const mapEl = document.getElementById('footer-map');
+    (function () {
+      var mapEl = document.getElementById('footer-map');
       if (!mapEl) return;
 
-      // Координаты (широта, долгота)
-      const lat = 52.609178;
-      const lng = 39.549101;
+      var lat = 52.609178, lng = 39.549101;
+      var started = false;
 
-      const map = L.map('footer-map', {
-        scrollWheelZoom: false,
-        zoomControl: false,
-        attributionControl: false
-      }).setView([lat, lng], 15);
+      function initMap() {
+        var map = L.map('footer-map', { scrollWheelZoom: false, zoomControl: false, attributionControl: false })
+                .setView([lat, lng], 15);
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19 }).addTo(map);
 
-      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-        maxZoom: 19
-      }).addTo(map);
+        var icon = L.divIcon({
+          className: 'custom-map-marker',
+          html: '<div style="background:#FFD600;width:16px;height:16px;border-radius:50%;border:3px solid #fff;box-shadow:0 2px 8px rgba(0,0,0,.4);"></div>',
+          iconSize: [22, 22], iconAnchor: [11, 11]
+        });
+        L.marker([lat, lng], { icon: icon }).addTo(map)
+                .bindPopup('<b>⚡18 Вольт</b><br>г. Липецк, ул. Космонавтов, с.37Б').openPopup();
+        L.control.zoom({ position: 'bottomright' }).addTo(map);
+      }
 
-      // Кастомный маркер в цветах сайта
-      const customIcon = L.divIcon({
-        className: 'custom-map-marker',
-        html: '<div style="background: var(--accent); width: 16px; height: 16px; border-radius: 50%; border: 3px solid #fff; box-shadow: 0 2px 8px rgba(0,0,0,0.3);"></div>',
-        iconSize: [22, 22],
-        iconAnchor: [11, 11]
-      });
+      function load() {
+        if (started) return;
+        started = true;
+        var css = document.createElement('link');
+        css.rel = 'stylesheet';
+        css.href = 'https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css';
+        document.head.appendChild(css);
+        var js = document.createElement('script');
+        js.src = 'https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js';
+        js.onload = initMap;
+        document.body.appendChild(js);
+      }
 
-      L.marker([lat, lng], { icon: customIcon }).addTo(map)
-              .bindPopup('<b style="color:var(--primary);">⚡18 Вольт</b><br>г. Липецк, ул. Космонавтов, с.37Б')
-              .openPopup();
-
-      // Добавим zoom-control в правый нижний угол компактно
-      L.control.zoom({ position: 'bottomright' }).addTo(map);
-    });
+      if ('IntersectionObserver' in window) {
+        new IntersectionObserver(function (entries, obs) {
+          if (entries[0].isIntersecting) { obs.disconnect(); load(); }
+        }, { rootMargin: '400px' }).observe(mapEl);
+      } else {
+        load();
+      }
+    })();
   </script>
 </footer>

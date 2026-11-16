@@ -1,41 +1,51 @@
-<!-- Премиальный header -->
+<!-- Header: тёмная/светлая тема, переключатель справа -->
 <th:block th:fragment="header">
     <nav class="premium-header" x-data="{ scrolled: false }"
          @scroll.window="scrolled = window.scrollY > 50"
          :class="{ 'scrolled': scrolled }">
 
-        <div class="container d-flex align-items-center justify-content-between" style="min-height: 70px; gap: 20px;">
+        <div class="container d-flex align-items-center justify-content-between" style="min-height: 72px; gap: 16px;">
 
-            <!-- Логотип - слева -->
-            <a class="premium-logo d-flex align-items-center" th:href="@{/}">
-                <img th:src="@{/img/logos/brandLogo.png}" alt="18Вольт">
+            <!-- Логотип: два файла, нужный показывается по теме (см. site.css) -->
+            <a class="premium-logo" th:href="@{/}" aria-label="18 Вольт, на главную">
+                <img class="logo-for-dark" th:src="@{/img/logos/18volt-dark-theme-v2.png}" alt="18Вольт">
+                <img class="logo-for-light" th:src="@{/img/logos/18volt-light-theme-v2.png}" alt="18Вольт">
             </a>
 
-            <!-- Поиск - по центру -->
-            <form class="premium-search flex-grow-1" th:action="@{/search}" method="get" style="max-width: 600px;">
+            <!-- Поиск -->
+            <form class="premium-search flex-grow-1" th:action="@{/search}" method="get" role="search">
                 <div class="input-group">
                     <input class="form-control" type="search" name="q"
+                           th:value="${query}"
                            placeholder="Введите название..."
-                           aria-label="Search"
+                           aria-label="Поиск по каталогу"
                            autocomplete="off">
-                    <button class="btn" type="submit">
+                    <button class="btn" type="submit" aria-label="Найти">
                         <i class="bi bi-search"></i>
                     </button>
                 </div>
             </form>
 
-            <!-- Правая часть с иконками -->
-            <div class="nav-icons" style="justify-content: flex-end;">
+            <!-- Правая часть -->
+            <div class="nav-icons">
+
+                <!-- Переключатель темы -->
+                <button type="button" class="theme-toggle" onclick="toggleTheme()"
+                        aria-label="Переключить тему" title="Тема: тёмная / светлая">
+                    <i class="bi bi-sun-fill ti-sun" aria-hidden="true"></i>
+                    <i class="bi bi-moon-stars-fill ti-moon" aria-hidden="true"></i>
+                </button>
 
                 <!-- Избранное -->
-                <a class="nav-icon-link" href="#" title="Избранное">
-                    <i class="bi bi-heart"></i>
+                <span class="nav-icon-link nav-icon-disabled" aria-disabled="true"
+                      title="Раздел избранного пока не подключён">
+                    <i class="bi bi-heart" aria-hidden="true"></i>
                     <span class="d-none d-lg-inline">Избранное</span>
-                </a>
+                </span>
 
-                <!-- Корзина - для авторизованных пользователей -->
+                <!-- Корзина - для авторизованных -->
                 <th:block th:if="${currentUser != null}">
-                    <div x-data="{
+                    <div class="cart-indicator" x-data="{
                         quantity: 0,
                         init() {
                             this.loadCart();
@@ -52,10 +62,10 @@
                                 .catch(err => console.error('Error loading cart:', err));
                         }
                     }">
-                        <a th:href="@{/cart}" class="nav-icon-link position-relative">
-                            <i class="bi bi-cart3"></i>
+                        <a th:href="@{/cart}" class="nav-icon-link position-relative" aria-label="Корзина">
+                            <i class="bi bi-cart3" aria-hidden="true"></i>
                             <span class="d-none d-lg-inline">Корзина</span>
-                            <span class="badge" x-show="quantity > 0"
+                            <span id="cart-badge" class="badge" x-show="quantity > 0"
                                   x-text="quantity" x-cloak></span>
                         </a>
                     </div>
@@ -63,19 +73,19 @@
 
                 <!-- Корзина для неавторизованных - ведет на логин -->
                 <th:block th:unless="${currentUser != null}">
-                    <a th:href="@{/auth/login}" class="nav-icon-link position-relative">
-                        <i class="bi bi-cart3"></i>
+                    <a th:href="@{/auth/login}" class="nav-icon-link position-relative" aria-label="Корзина">
+                        <i class="bi bi-cart3" aria-hidden="true"></i>
                         <span class="d-none d-lg-inline">Корзина</span>
                     </a>
                 </th:block>
 
-                <!-- Профиль пользователя - для авторизованных -->
+                <!-- Профиль - для авторизованных -->
                 <th:block th:if="${currentUser != null}">
                     <div class="dropdown">
                         <button class="profile-dropdown dropdown-toggle d-flex align-items-center"
                                 type="button" id="userDropdown"
                                 data-bs-toggle="dropdown" aria-expanded="false">
-                            <i class="bi bi-person-circle me-2"></i>
+                            <i class="bi bi-person-circle me-lg-2" aria-hidden="true"></i>
                             <span class="d-none d-lg-inline">
                                 <span th:text="${currentUser.username}">Пользователь</span>
                             </span>
@@ -106,15 +116,27 @@
                     </div>
                 </th:block>
 
-                <!-- Кнопка входа для неавторизованных -->
+                <!-- Вход для неавторизованных -->
                 <th:block th:unless="${currentUser != null}">
-                    <a class="nav-icon-link"
+                    <a class="btn btn-outline-primary ms-1"
                        th:href="@{/auth/login(redirect=${currentUrl})}">
-                        <i class="bi bi-box-arrow-in-right"></i>
-                        <span class="d-none d-lg-inline">Войти</span>
+                        <i class="bi bi-box-arrow-in-right me-1" aria-hidden="true"></i>
+                        <span class="d-none d-sm-inline">Войти</span>
                     </a>
                 </th:block>
             </div>
+        </div>
+    </nav>
+
+    <!-- Вторичная навигация: используем только существующие страницы и якоря главной. -->
+    <nav class="premium-subnav" aria-label="Дополнительная навигация">
+        <div class="container premium-subnav-inner">
+            <a class="premium-subnav-link premium-subnav-catalog" th:href="@{/#categories}">
+                <i class="bi bi-grid" aria-hidden="true"></i> Каталог
+            </a>
+            <a class="premium-subnav-link" th:href="@{/#legal-info}"
+               onclick="const info = document.getElementById('legal-info'); if (info) info.open = true;">Оплата и гарантия</a>
+            <a class="premium-subnav-link" th:href="@{/#site-footer}">Контакты</a>
         </div>
     </nav>
 

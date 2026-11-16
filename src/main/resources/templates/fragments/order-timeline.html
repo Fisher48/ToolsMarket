@@ -1,0 +1,22 @@
+<!-- Единый таймлайн статусов заказа.
+     Шаги идут в порядке цепочки переходов state machine:
+     Создан → В обработке → Оплачен → Завершен.
+     Подсвечены шаги, достигнутые при текущем статусе заказа;
+     для отменённого заказа показывается отдельный шаг «Отменён». -->
+<th:block th:fragment="order-timeline(status, createdAt)">
+    <div class="order-timeline">
+        <div th:each="step : ${T(ru.fisher.ToolsMarket.models.OrderStatus).timeline()}"
+             class="timeline-item"
+             th:classappend="${step.isReachedBy(status)} ? 'active' : ''">
+            <h6 class="mb-1" th:text="${step.title}">Создан</h6>
+            <p class="text-muted small mb-0" th:text="${step.description}">Заказ создан и ожидает обработки</p>
+            <small class="text-muted"
+                   th:if="${step.name() == 'CREATED' and createdAt != null}"
+                   th:text="${#temporals.format(createdAt, 'dd.MM.yyyy HH:mm')}"></small>
+        </div>
+        <div th:if="${status != null and status.name() == 'CANCELLED'}" class="timeline-item cancelled active">
+            <h6 class="mb-1">Отменён</h6>
+            <p class="text-muted small mb-0" th:text="${status.description}">Заказ отменён</p>
+        </div>
+    </div>
+</th:block>

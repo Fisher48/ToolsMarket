@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html xmlns:th="http://www.thymeleaf.org">
+<html lang="ru" xmlns:th="http://www.thymeleaf.org">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -14,8 +14,6 @@
             --warning-color: #ffc107;
             --danger-color: #dc3545;
         }
-
-        .status-badge { font-size: 0.85rem; }
 
         .product-img-container {
             width: 60px;
@@ -171,16 +169,7 @@
                             <h5 class="card-title mb-2">
                                 <span class="order-number" th:text="'Заказ #' + ${order.orderNumber}"></span>
                                 <span class="ms-3">
-                                    <span th:if="${order.status.toString() == 'CREATED'}"
-                                          class="badge bg-primary py-2 px-3">Создан</span>
-                                    <span th:if="${order.status.toString() == 'PROCESSING'}"
-                                          class="badge bg-info py-2 px-3">В обработке</span>
-                                    <span th:if="${order.status.toString() == 'PAID'}"
-                                          class="badge bg-success py-2 px-3">Оплачен</span>
-                                    <span th:if="${order.status.toString() == 'COMPLETED'}"
-                                          class="badge bg-warning py-2 px-3">Завершен</span>
-                                    <span th:if="${order.status.toString() == 'CANCELLED'}"
-                                          class="badge bg-danger py-2 px-3">Отменен</span>
+                                    <th:block th:replace="~{fragments/order-status-badge :: status-badge(status=${order.status})}"></th:block>
                                 </span>
                             </h5>
 
