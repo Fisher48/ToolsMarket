@@ -3,7 +3,7 @@
      статуса не расходились. Подпись, иконка и CSS-модификатор берутся из
      ru.fisher.ToolsMarket.models.OrderStatus — единого источника правды. -->
 <th:block th:fragment="status-badge(status)">
-    <span class="status-badge" th:classappend="${'.' + status.cssModifier}">
+    <span class="status-badge" th:classappend="${status.cssModifier}">
         <i class="bi me-1" th:classappend="${status.icon}" aria-hidden="true"></i>
         <span th:text="${status.title}">Статус</span>
     </span>
