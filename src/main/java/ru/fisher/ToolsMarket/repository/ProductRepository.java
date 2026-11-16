@@ -7,7 +7,9 @@ import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 import ru.fisher.ToolsMarket.models.Category;
 import ru.fisher.ToolsMarket.models.Product;
+import ru.fisher.ToolsMarket.models.ProductType;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -99,6 +101,22 @@ public interface ProductRepository extends JpaRepository<Product, Long>, JpaSpec
     boolean existsByCategoriesContaining(Category category);
 
     Page<Product> findByActiveTrue(Pageable pageable);
+
+    /**
+     * Id активных товаров нужных типов — по популярности.
+     * Сначала берём только id (без JOIN FETCH по коллекциям), иначе Hibernate
+     * применяет пагинацию в памяти при fetch-join коллекции.
+     */
+    @Query("SELECT p.id FROM Product p " +
+            "WHERE p.active = true AND p.productType IN :types " +
+            "ORDER BY p.views DESC, p.updatedAt DESC")
+    List<Long> findActiveIdsByProductTypes(@Param("types") Collection<ProductType> types, Pageable pageable);
+
+    /**
+     * Товары по id вместе с картинками — для карточек на главной.
+     */
+    @Query("SELECT DISTINCT p FROM Product p LEFT JOIN FETCH p.images WHERE p.id IN :ids")
+    List<Product> findAllByIdsWithImages(@Param("ids") Collection<Long> ids);
 
     // Метод с явной загрузкой всех связей для редактирования
     @Query("SELECT DISTINCT p FROM Product p " +
