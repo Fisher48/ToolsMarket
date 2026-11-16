@@ -141,6 +141,18 @@ class TemplateRenderTest {
         assertPublicRenders("/order/" + orderId);
     }
 
+    /**
+     * Бейдж статуса должен получать CSS-модификатор статуса (created, paid и т.д.).
+     * Раньше в class подставлялась строка с точкой — селектор не срабатывал,
+     * и в светлой теме бейдж был белым по белому.
+     */
+    @Test
+    void orderStatusBadgeHasStatusModifierClass() throws Exception {
+        assertRenders("/profile/orders", "status-badge created");
+        assertRenders("/profile/orders/" + orderId, "status-badge created");
+        assertRenders("/order/" + orderId, "status-badge created");
+    }
+
     @Test
     void profilePagesRenderWithSiteCss() throws Exception {
         assertPublicRenders("/profile");

@@ -153,6 +153,29 @@ class FrontendStylesTest {
         assertThat(failures).as("не определённые CSS-классы").isEmpty();
     }
 
+    /**
+     * В динамических классах нельзя подставлять имя с точкой.
+     * th:classappend берёт значение как токен класса, поэтому ".created"
+     * даёт класс с точкой в имени, и селектор .status-badge.created
+     * не срабатывает — элемент остаётся без своих стилей.
+     */
+    @Test
+    void dynamicClassNamesHaveNoDotPrefix() throws IOException {
+        Pattern thClass = Pattern.compile("th:class(?:append)?\\s*=\\s*\"([^\"]*)\"");
+
+        List<String> failures = new ArrayList<>();
+        for (Path file : allTemplates()) {
+            Matcher matcher = thClass.matcher(Files.readString(file));
+            while (matcher.find()) {
+                String expression = matcher.group(1);
+                if (expression.contains("'.'") || expression.contains("\".\"")) {
+                    failures.add(rel(file) + ": в динамическом классе имя с точкой: " + expression);
+                }
+            }
+        }
+        assertThat(failures).as("классы с точкой в имени").isEmpty();
+    }
+
     private static List<Path> allTemplates() throws IOException {
         try (Stream<Path> walk = Files.walk(TEMPLATES)) {
             return walk.filter(p -> p.toString().endsWith(".html")).sorted().toList();
