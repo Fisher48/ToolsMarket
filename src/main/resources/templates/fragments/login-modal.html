@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="ru" xmlns:th="http://www.thymeleaf.org">
+<body>
+<!-- Модальное окно входа -->
+<div th:fragment="login-modal" class="modal fade" id="loginModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header bg-primary text-white">
+                <h5 class="modal-title">
+                    <i class="bi bi-person-circle me-2"></i>Требуется вход
+                </h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body text-center">
+                <div class="mb-4">
+                    <i class="bi bi-shield-lock text-primary" style="font-size: 4rem;"></i>
+                </div>
+                <h4 class="mb-3">Для добавления в корзину требуется войти</h4>
+                <p class="text-muted mb-4">
+                    Войдите в свой аккаунт, чтобы добавлять товары в корзину,
+                    отслеживать заказы и получать персональные предложения
+                </p>
+
+                <div class="d-grid gap-3">
+                    <a th:href="@{/auth/login(redirect=${#httpServletRequest.requestURI})}"
+                       class="btn btn-primary btn-lg">
+                        <i class="bi bi-box-arrow-in-right me-2"></i>Войти
+                    </a>
+
+                    <a th:href="@{/auth/register}" class="btn btn-outline-primary">
+                        <i class="bi bi-person-plus me-2"></i>Зарегистрироваться
+                    </a>
+
+                    <button type="button" class="btn btn-link text-muted" data-bs-dismiss="modal">
+                        Продолжить как гость
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+</body>
+</html>

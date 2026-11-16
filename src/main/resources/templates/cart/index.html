@@ -1,190 +1,9 @@
 <!DOCTYPE html>
-<html xmlns:th="http://www.thymeleaf.org">
+<html lang="ru" xmlns:th="http://www.thymeleaf.org">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <th:block th:replace="~{fragments/head :: head(title='Корзина - 18 Вольт')}"></th:block>
     <meta name="_csrf" th:content="${_csrf.token}"/>
     <meta name="_csrf_header" th:content="${_csrf.headerName}"/>
-    <title>Корзина - 18 Вольт</title>
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/css/bootstrap.min.css" rel="stylesheet">
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.0/font/bootstrap-icons.css">
-    <link rel="stylesheet" href="/css/site.css">    <link rel="icon" href="/favicon.ico" sizes="any">
-    <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png">
-    <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png">
-    <link rel="icon" type="image/png" sizes="48x48" href="/favicon-48x48.png">
-    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
-    <link rel="manifest" href="/site.webmanifest">
-    <style>
-        .cart-icon {
-            color: var(--primary-light);
-            border-radius: 24px;
-        }
-
-        .cart-item {
-            transition: all 0.2s ease;
-            border: 1px solid var(--border);
-            border-radius: 16px;
-            background: white;
-        }
-        .cart-item:hover {
-            box-shadow: var(--shadow-md);
-            border-color: var(--accent);
-        }
-
-        .hover-primary:hover {
-            color: var(--primary) !important;
-        }
-
-        .product-image {
-            width: 100px !important;
-            height: 100px !important;
-            border: 1px solid #e9ecef;
-            border-radius: 12px;
-            transition: transform 0.2s;
-            background: white;
-            padding: 4px;
-            object-fit: contain;
-        }
-        .product-image:hover {
-            transform: scale(1.1);
-        }
-
-        /* Кнопки + и - */
-        .quantity-controls-full {
-            display: flex;
-            width: 100%;
-            border: 2px solid var(--primary);
-            border-radius: 50px;
-            overflow: hidden;
-            background: white;
-            height: 48px;
-            max-width: 160px;
-        }
-
-        .quantity-btn-full {
-            flex: 1;
-            height: 48px;
-            border: none;
-            background: white;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            cursor: pointer;
-            transition: all 0.2s ease;
-            color: var(--primary);
-            font-size: 24px;
-            font-weight: 700;
-            padding: 0;
-        }
-
-        .quantity-btn-full:hover {
-            background: var(--accent);
-            color: var(--text);
-        }
-
-        .quantity-btn-full:active {
-            background: var(--accent-dark);
-            transform: scale(0.96);
-        }
-
-        .quantity-display-full {
-            flex: 1;
-            height: 48px;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            font-size: 20px;
-            font-weight: 700;
-            color: var(--text);
-            background: white;
-            border-left: 2px solid var(--primary);
-            border-right: 2px solid var(--primary);
-        }
-
-        /* Кнопка оформления */
-        .btn-checkout {
-            background: linear-gradient(135deg, var(--accent-dark) 0%, var(--accent) 100%) !important;
-            border: none;
-            border-radius: 50px !important;
-            font-weight: 700 !important;
-            font-size: 1.2rem !important;
-            color: var(--text) !important;
-            transition: var(--transition) !important;
-            box-shadow: var(--shadow-sm) !important;
-        }
-        .btn-checkout:hover {
-            background: linear-gradient(135deg, var(--accent) 0%, var(--accent-dark) 100%) !important;
-            transform: translateY(-2px) !important;
-            box-shadow: 0 4px 12px rgba(255, 214, 0, 0.35) !important;
-            color: var(--text) !important;
-        }
-
-        /* Цены */
-        .alert-light {
-            background: white;
-            border: 1px solid var(--border);
-            border-radius: 16px;
-        }
-
-        .card {
-            border-radius: 20px;
-            border: 1px solid var(--border);
-            box-shadow: var(--shadow-sm);
-        }
-        .card-header {
-            background: var(--bg-alt);
-            border-bottom: 1px solid var(--border);
-            border-radius: 20px 20px 0 0 !important;
-        }
-
-        /* Цена со скидкой (красная, жирная) */
-        .price-discounted-cart {
-            color: #dc3545 !important;  /* Красный цвет */
-            font-weight: 800 !important;
-            font-size: 1.2rem !important;
-        }
-
-        /* Бейдж скидки для корзины */
-        .discount-badge-cart {
-            background: #dc3545 !important;
-            color: white !important;
-            font-weight: 700 !important;
-            font-size: 0.7rem !important;
-            padding: 2px 10px !important;
-            border-radius: 50px !important;
-            display: inline-block !important;
-            margin-left: 8px !important;
-        }
-
-        /* Зачёркнутая старая цена */
-        .old-price-cart {
-            color: #6c757d !important;
-            text-decoration: line-through !important;
-            font-size: 0.9rem !important;
-        }
-
-        /* Итоговая цена со скидкой */
-        .total-discounted-cart {
-            color: #dc3545 !important;
-            font-weight: 800 !important;
-            font-size: 1.3rem !important;
-        }
-
-        /* Адаптивность */
-        @media (max-width: 768px) {
-            .product-image-container {
-                text-align: center;
-                margin-bottom: 15px;
-            }
-            .quantity-controls-full {
-                margin: 0 auto;
-            }
-            .item-total {
-                text-align: center !important;
-                margin-top: 10px;
-            }
-        }
-    </style>
 </head>
 <body>
 
@@ -195,12 +14,12 @@
     <div class="row">
         <div class="col-12">
             <!-- Заголовок -->
-            <div class="d-flex justify-content-between align-items-center mb-4">
-                <h1 class="h2 fw-bold">
+            <div class="cart-page-heading mb-4">
+                <h1 class="h2 fw-bold mb-0">
                     <i class="bi bi-cart3 cart-icon me-2">
                     </i>Корзина покупок</h1>
-                <div>
-                    <a th:href="@{/}" class="btn btn-outline-primary me-2">
+                <div class="cart-page-heading-actions">
+                    <a th:href="@{/}" class="btn btn-outline-primary">
                         <i class="bi bi-arrow-left me-1"></i> Продолжить покупки
                     </a>
                     <button th:if="${not #lists.isEmpty(items)}"
@@ -225,7 +44,7 @@
             <div th:if="${not #lists.isEmpty(items)}" id="cart-items-container">
                 <!-- Информация о количестве и скидках -->
                 <div class="alert alert-light d-flex align-items-center mb-4">
-                    <i class="bi bi-info-circle text-primary me-2"></i>
+                    <i class="bi bi-info-circle me-2"></i>
                     <span class="fw-medium">
                         В корзине <span class="text-primary fw-bold" id="items-count" th:text="${#lists.size(items)}"></span> товар(ов)
                     </span>
@@ -250,9 +69,9 @@
                                                          style="width: 80px; height: 80px; object-fit: contain;">
                                                 </th:block>
                                                 <th:block th:unless="${item.productImageUrl != null and !item.productImageUrl.isEmpty()}">
-                                                    <div class="bg-light rounded d-flex align-items-center justify-content-center"
+                                                    <div class="surface-box rounded d-flex align-items-center justify-content-center"
                                                          style="width: 80px; height: 80px;">
-                                                        <img src="/img/placeholder.jpg"
+                                                        <img th:src="@{/img/placeholder.jpg}"
                                                              alt="Нет изображения"
                                                              class="img-fluid"
                                                              style="width: 60px; height: 60px; object-fit: contain; opacity: 0.5;">
@@ -266,7 +85,7 @@
                                     <div class="col-md-4 col-9">
                                         <h6 class="card-title mb-1">
                                             <a th:href="@{'/product/' + ${@pathSegmentEncoder.encode(item.productTitle)}}"
-                                               class="text-decoration-none text-dark hover-primary fw-bold">
+                                               class="product-link fw-bold">
                                                 <span th:text="${item.productName}"></span>
                                             </a>
                                         </h6>
@@ -323,7 +142,7 @@
                                     <!-- Сумма и удаление -->
                                     <div class="col-md-3 col-12 mt-3 mt-md-0 text-md-end item-total">
                                         <div class="item-total-price">
-                                            <p class="fw-bold fs-5 mb-2" style="color: var(--primary);">
+                                            <p class="fw-bold fs-5 mb-2" style="color: var(--heading);">
                                                 <span th:if="${item.discountPercentage != null and item.discountPercentage > 0}">
                                                     <span class="old-price-cart d-block small old-total-price"
                                                           th:text="${T(ru.fisher.ToolsMarket.util.PriceFormatter).format(item.totalPrice) + ' ₽'}"
@@ -376,7 +195,7 @@
                                     <div th:if="${hasDiscounts}" class="d-flex justify-content-between mb-2 text-success" id="discount-section">
                                         <span>
                                             <i class="bi bi-percent me-1"></i>
-                                            <span th:unless="${userTypeDisplay}">Скидка:</span>
+                                            Скидка<span th:if="${userTypeDisplay}" th:text="' (' + ${userTypeDisplay} + ')'"></span>:
                                         </span>
                                         <span class="fw-bold" id="summary-total-discount">
                                             -<span th:text="${T(ru.fisher.ToolsMarket.util.PriceFormatter).format(totalDiscount)}"></span> ₽
@@ -387,7 +206,7 @@
                                     <hr>
                                     <div class="d-flex justify-content-between align-items-center mb-3">
                                         <span class="fw-bold">Итого к оплате:</span>
-                                        <span class="fw-bold fs-4" style="color: var(--primary);" id="summary-total-with-discount"
+                                        <span class="fw-bold fs-4" style="color: var(--heading);" id="summary-total-with-discount"
                                               th:text="${T(ru.fisher.ToolsMarket.util.PriceFormatter).format(totalWithDiscount) + ' ₽'}"
                                               th:data-price="${totalWithDiscount}"></span>
                                     </div>

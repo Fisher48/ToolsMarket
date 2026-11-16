@@ -1,44 +1,163 @@
 <!DOCTYPE html>
-<html xmlns:th="http://www.thymeleaf.org">
+<html lang="ru" xmlns:th="http://www.thymeleaf.org">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>18 Вольт — Интернет-магазин инструментов</title>
-
-  <!-- Bootstrap -->
-  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/css/bootstrap.min.css" rel="stylesheet">
-  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.0/font/bootstrap-icons.css">
-  <link rel="stylesheet" href="/css/site.css">
-  <link rel="icon" href="/favicon.ico" sizes="any">
-  <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png">
-  <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png">
-  <link rel="icon" type="image/png" sizes="48x48" href="/favicon-48x48.png">
-  <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
-  <link rel="manifest" href="/site.webmanifest">
-
+  <th:block th:replace="~{fragments/head :: head(title='18 Вольт — Интернет-магазин инструментов')}"></th:block>
+  <meta name="description" content="Профессиональные инструменты и оборудование в Липецке. Без выходных, гарантия производителя, счёт с НДС для организаций.">
+  <meta name="_csrf" th:content="${_csrf.token}">
+  <meta name="_csrf_header" th:content="${_csrf.headerName}">
 </head>
 <body>
 
 <!-- Header -->
 <div th:replace="~{fragments/header :: header}"></div>
 
-<!-- ГЛАВНЫЙ КОНТЕЙНЕР -->
 <main class="premium-container">
 
   <!-- HERO -->
-  <section class="hero-parallax">
-    <div class="hero-content">
-      <div class="d-flex flex-column flex-md-row align-items-center justify-content-between">
-        <div class="text-center text-md-start mb-4 mb-md-0">
-          <h2 class="fw-bold">Профессиональные инструменты и оборудование</h2>
-          <p class="lead">Удобство и надёжность, испытанное в самых тяжёлых условиях</p>
-          <a href="#categories" class="hero-btn">
-            <i class="bi bi-arrow-down"></i>Смотреть категории
-          </a>
+  <section class="hero">
+    <div class="hero-inner">
+      <div class="hero-main">
+        <span class="hero-eyebrow">Магазин профессионального инструмента · Липецк</span>
+        <h1>Инструмент, который <em>не подведёт</em></h1>
+        <p class="hero-lead">Удобство и надёжность, испытанное в самых тяжёлых условиях.</p>
+
+<!--        <form class="hero-search" th:action="@{/search}" method="get" role="search">-->
+<!--          <input type="search" name="q" placeholder="Например, шуруповерт" aria-label="Найти инструмент" autocomplete="off">-->
+<!--          <button type="submit">Найти</button>-->
+<!--        </form>-->
+
+        <div class="hero-tags">
+          <span>Часто ищут:</span>
+          <a th:href="@{/search(q='шуруповерт')}">Шуруповерт</a>
+          <a th:href="@{/search(q='дрель')}">Дрель</a>
+          <a th:href="@{/search(q='болгарка')}">Болгарка</a>
+          <a th:href="@{/search(q='перфоратор')}">Перфоратор</a>
         </div>
-        <div class="ms-md-5">
-          <div class="hero-logo-wrap">
-            <img th:src="@{/img/logos/whiteTextLogo.png}" alt="18Вольт">
+      </div>
+
+      <div class="hero-side">
+        <div class="hero-logo-panel">
+          <img th:src="@{/img/logos/whiteTextLogo.png}" alt="18Вольт">
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ПРЕИМУЩЕСТВА -->
+  <section class="perks" aria-label="Преимущества">
+    <div class="perk">
+      <span class="perk-icon"><i class="bi bi-clock" aria-hidden="true"></i></span>
+      <div><div class="perk-title">Без выходных</div><div class="perk-text">Ежедневно с 9:00 до 19:00</div></div>
+    </div>
+    <div class="perk">
+      <span class="perk-icon"><i class="bi bi-shield-check" aria-hidden="true"></i></span>
+      <div><div class="perk-title">Гарантия производителя</div><div class="perk-text">По закону о защите прав потребителей</div></div>
+    </div>
+    <div class="perk">
+      <span class="perk-icon"><i class="bi bi-bag-check" aria-hidden="true"></i></span>
+      <div><div class="perk-title">Бронь для физлиц</div><div class="perk-text">Оплата в магазине</div></div>
+    </div>
+    <div class="perk">
+      <span class="perk-icon"><i class="bi bi-receipt" aria-hidden="true"></i></span>
+      <div><div class="perk-title">Счёт с НДС</div><div class="perk-text">Для юридических лиц</div></div>
+    </div>
+  </section>
+
+  <!-- ТОВАРЫ СО СКИДКОЙ (только для авторизованных: скидки персональные) -->
+  <section th:if="${not #lists.isEmpty(discountedProducts)}" class="mt-5" aria-label="Товары со скидкой">
+    <div class="section-head">
+      <span class="section-bar"></span>
+      <h2 class="section-title">Товары со скидкой</h2>
+      <p class="section-sub">Персональные скидки на ваш тип товаров</p>
+    </div>
+
+    <!-- Используем ту же структуру product-card, что и в каталоге и поиске. -->
+    <div class="row g-3 g-md-4 discounted-products-grid">
+      <div class="col-xl-3 col-lg-4 col-md-6 col-6 mb-4" th:each="product : ${discountedProducts}">
+        <div class="card product-card h-100 border-0">
+          <div class="position-relative">
+            <a th:href="@{/product/{title}(title=${product.title})}" class="text-decoration-none">
+              <img th:if="${product.mainImageUrl != null and !product.mainImageUrl.isEmpty()}"
+                   th:src="@{${product.mainImageUrl}}"
+                   class="card-img-top product-image"
+                   loading="lazy"
+                   th:alt="${product.name}">
+              <img th:unless="${product.mainImageUrl != null and !product.mainImageUrl.isEmpty()}"
+                   th:src="@{/img/placeholder.jpg}"
+                   class="card-img-top product-image"
+                   loading="lazy"
+                   alt="Нет изображения">
+            </a>
+
+            <!-- Статус — как в обычных карточках каталога -->
+            <div class="position-absolute top-0 end-0 m-2">
+              <span th:if="${product.active}" class="badge bg-success">
+                <i class="bi bi-check-circle" aria-hidden="true"></i> В наличии
+              </span>
+              <span th:unless="${product.active}" class="badge bg-secondary">
+                <i class="bi bi-x-circle" aria-hidden="true"></i> Недоступен
+              </span>
+            </div>
+          </div>
+
+          <div class="card-body d-flex flex-column">
+            <a th:href="@{/product/{title}(title=${product.title})}" class="product-link">
+              <h6 class="card-title fw-bold" th:text="${product.name}">Название товара</h6>
+            </a>
+            <div class="product-description">
+              <p class="card-text small mb-0 product-description-text"
+                 th:text="${product.shortDescription ?: 'Описание товара отсутствует'}">Краткое описание</p>
+            </div>
+
+            <!-- Та же зона цены и артикула, что в каталоге -->
+            <div class="mt-auto pt-2">
+              <div class="d-flex justify-content-between align-items-center">
+                <div>
+                  <div th:if="${product.hasDiscount}">
+                    <div class="d-flex align-items-center gap-2">
+                      <span class="price-discounted" th:text="${product.formattedDiscountedPrice}">1 990 ₽</span>
+                      <span class="price-old" th:text="${product.formattedPrice}">2 990 ₽</span>
+                    </div>
+                  </div>
+                  <div th:unless="${product.hasDiscount != null and product.hasDiscount}">
+                    <span class="h4 mb-0 fw-bold price-main"
+                          th:if="${product.formattedPrice != null}"
+                          th:text="${product.formattedPrice}">2 990 ₽</span>
+                  </div>
+                </div>
+                <small class="text-muted" th:if="${product.sku}" th:text="${product.sku}">Артикул</small>
+              </div>
+            </div>
+          </div>
+
+          <!-- Управление корзиной — такое же, как на странице категории и в поиске -->
+          <div class="cart-control-container"
+               th:if="${currentUser != null}"
+               th:data-product-id="${product.id}">
+            <div class="cart-controls is-hidden" th:id="'cart-controls-' + ${product.id}">
+              <div class="quantity-controls-full">
+                <button type="button" class="quantity-btn-full quantity-btn-minus"
+                        th:data-product-id="${product.id}" onclick="decreaseFromCart(this)"
+                        title="Уменьшить" aria-label="Уменьшить количество">
+                  <i class="bi bi-dash" aria-hidden="true"></i>
+                </button>
+                <span class="quantity-display-full" th:id="'quantity-value-' + ${product.id}">0</span>
+                <button type="button" class="quantity-btn-full quantity-btn-plus"
+                        th:data-product-id="${product.id}" onclick="addToCart(this)"
+                        title="Увеличить" aria-label="Увеличить количество">
+                  <i class="bi bi-plus" aria-hidden="true"></i>
+                </button>
+              </div>
+            </div>
+            <div class="add-to-cart-section is-visible" th:id="'add-section-' + ${product.id}">
+              <button type="button" th:if="${product.active}" class="btn add-to-cart-btn"
+                      th:data-product-id="${product.id}" onclick="addToCart(this)">
+                <i class="bi bi-cart-plus me-1" aria-hidden="true"></i>В корзину
+              </button>
+              <button type="button" th:unless="${product.active}" class="btn btn-secondary w-100" disabled>
+                <i class="bi bi-clock me-1" aria-hidden="true"></i>Нет в наличии
+              </button>
+            </div>
           </div>
         </div>
       </div>
@@ -47,44 +166,30 @@
 
   <!-- КАТЕГОРИИ -->
   <section id="categories">
-    <div class="section-header">
-      <h2>Категории инструментов</h2>
-      <p>Выберите нужную категорию для поиска инструмента</p>
+    <div class="section-head">
+      <span class="section-bar"></span>
+      <h2 class="section-title">Категории инструментов</h2>
+      <p class="section-sub">Выберите нужную категорию для поиска инструмента</p>
     </div>
 
-    <div th:if="${not #lists.isEmpty(allCategories)}" class="row">
-      <div class="col-xl-3 col-lg-4 col-md-6 mb-4" th:each="category : ${allCategories}">
-        <div class="category-card">
-          <a th:href="@{/category/{title}(title=${category.title})}" class="text-decoration-none">
-            <div class="card border-0 shadow-sm h-100">
-              <div class="card-body d-flex flex-column">
-                <div class="text-center mb-3" style="min-height: 150px; display: flex;
-                align-items: center; justify-content: center;">
-                  <div th:if="${category.thumbnailUrl != null and !category.thumbnailUrl.isEmpty()}">
-                    <img th:src="${category.thumbnailUrl}"
-                         th:alt="${category.name}"
-                         class="img-fluid rounded"
-                         style="max-width: 100%; max-height: 120px; object-fit: contain;">
-                  </div>
-                  <div th:if="${category.imageUrl != null and !category.imageUrl.isEmpty()
-                            and (category.thumbnailUrl == null or category.thumbnailUrl.isEmpty())}">
-                    <img th:src="${category.imageUrl}"
-                         th:alt="${category.name}"
-                         class="img-fluid rounded"
-                         style="max-width: 100%; max-height: 120px; object-fit: contain;">
-                  </div>
-                  <div th:if="${(category.thumbnailUrl == null or category.thumbnailUrl.isEmpty())
-                            and (category.imageUrl == null or category.imageUrl.isEmpty())}">
-                    <div class="category-icon-placeholder rounded d-flex align-items-center justify-content-center">
-                      <i class="bi bi-folder-fill text-primary fs-1"></i>
-                    </div>
-                  </div>
-                </div>
-                <h5 class="card-title text-center" th:text="${category.name}">Название категории</h5>
-              </div>
-            </div>
-          </a>
-        </div>
+    <div th:if="${not #lists.isEmpty(allCategories)}" class="row g-3 g-md-4">
+      <div class="col-xl-3 col-lg-4 col-md-6 col-6" th:each="category : ${allCategories}">
+        <a th:href="@{/category/{title}(title=${category.title})}" class="category-tile">
+          <div class="category-tile-img">
+            <img th:if="${category.thumbnailUrl != null and !category.thumbnailUrl.isEmpty()}"
+                 th:src="${category.thumbnailUrl}" th:alt="${category.name}" loading="lazy">
+            <img th:if="${category.imageUrl != null and !category.imageUrl.isEmpty()
+                         and (category.thumbnailUrl == null or category.thumbnailUrl.isEmpty())}"
+                 th:src="${category.imageUrl}" th:alt="${category.name}" loading="lazy">
+            <i th:if="${(category.thumbnailUrl == null or category.thumbnailUrl.isEmpty())
+                        and (category.imageUrl == null or category.imageUrl.isEmpty())}"
+               class="bi bi-folder-fill" aria-hidden="true"></i>
+          </div>
+          <div class="category-tile-body">
+            <span class="category-tile-name" th:text="${category.name}">Название категории</span>
+            <span class="category-tile-arrow"><i class="bi bi-arrow-up-right" aria-hidden="true"></i></span>
+          </div>
+        </a>
       </div>
     </div>
 
@@ -95,6 +200,15 @@
       <p>Администратор должен добавить категории товаров</p>
     </div>
   </section>
+
+  <!-- Для организаций (только гостям) -->
+  <section class="b2b-band" th:unless="${currentUser != null}">
+    <div>
+      <h2>Закупаете для организации?</h2>
+      <p>Зарегистрируйтесь и оформите заказ — на email придёт счёт с НДС и подтверждением наличия.</p>
+    </div>
+    <a th:href="@{/auth/login}" class="btn btn-dark">Войти или зарегистрироваться</a>
+  </section>
 </main>
 
 <!-- Footer -->
@@ -102,5 +216,119 @@
 
 <!-- Скрипты -->
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/js/bootstrap.bundle.min.js"></script>
+
+<script th:inline="javascript">
+  /*<![CDATA[*/
+  // Карточки товаров со скидкой используют те же действия корзины, что каталог и поиск.
+  const csrfToken = document.querySelector('meta[name="_csrf"]')?.content;
+  const csrfHeader = document.querySelector('meta[name="_csrf_header"]')?.content;
+
+  function showNotification(message, type = 'success') {
+    let container = document.getElementById('notification-container');
+    if (!container) {
+      container = document.createElement('div');
+      container.id = 'notification-container';
+      document.body.appendChild(container);
+    }
+    const alert = document.createElement('div');
+    alert.className = `alert alert-${type} alert-dismissible fade show mb-2 shadow`;
+    const icon = type === 'success' ? 'check-circle' : type === 'danger' ? 'exclamation-circle' : 'info-circle';
+    alert.innerHTML = `<div class="d-flex align-items-center"><i class="bi bi-${icon} fs-5 me-2"></i><div class="flex-grow-1"></div><button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Закрыть"></button></div>`;
+    alert.querySelector('.flex-grow-1').textContent = message;
+    container.appendChild(alert);
+    window.setTimeout(() => alert.remove(), 2500);
+  }
+
+  async function cartRequest(endpoint, data = {}) {
+    const headers = { 'Content-Type': 'application/json', 'Accept': 'application/json' };
+    if (csrfToken && csrfHeader) headers[csrfHeader] = csrfToken;
+    const response = await fetch(`/api/cart${endpoint}`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify(data)
+    });
+    if (!response.ok) throw new Error(`HTTP error! status: ${response.status}`);
+    const result = await response.json();
+    window.dispatchEvent(new CustomEvent('cart-updated', {
+      detail: { totalQuantity: result.totalQuantity }
+    }));
+    return result;
+  }
+
+  function updateProductUI(productId, quantity) {
+    const controls = document.getElementById(`cart-controls-${productId}`);
+    const addSection = document.getElementById(`add-section-${productId}`);
+    const quantityValue = document.getElementById(`quantity-value-${productId}`);
+    if (quantityValue) quantityValue.textContent = quantity;
+
+    if (quantity > 0) {
+      controls?.classList.remove('is-hidden');
+      controls?.classList.add('is-visible', 'cart-add-success');
+      addSection?.classList.remove('is-visible');
+      addSection?.classList.add('is-hidden');
+      window.setTimeout(() => controls?.classList.remove('cart-add-success'), 300);
+    } else {
+      controls?.classList.remove('is-visible');
+      controls?.classList.add('is-hidden');
+      addSection?.classList.remove('is-hidden');
+      addSection?.classList.add('is-visible');
+    }
+  }
+
+  async function addToCart(button) {
+    const productId = button.dataset.productId;
+    if (!productId || button.disabled) return;
+    const originalHtml = button.innerHTML;
+    button.disabled = true;
+    button.classList.add('btn-loading');
+    button.innerHTML = '<span class="spinner-border spinner-border-sm" aria-hidden="true"></span>';
+    try {
+      const result = await cartRequest('/add', { productId: Number(productId), quantity: 1 });
+      updateProductUI(productId, result.quantities?.[productId] || 0);
+      showNotification('Товар добавлен в корзину', 'success');
+    } catch (error) {
+      console.error('Не удалось добавить товар в корзину:', error);
+      showNotification('Не удалось добавить товар. Попробуйте ещё раз.', 'danger');
+    } finally {
+      button.innerHTML = originalHtml;
+      button.disabled = false;
+      button.classList.remove('btn-loading');
+    }
+  }
+
+  async function decreaseFromCart(button) {
+    const productId = button.dataset.productId;
+    if (!productId || button.disabled) return;
+    button.disabled = true;
+    try {
+      const result = await cartRequest('/decrease', { productId: Number(productId) });
+      updateProductUI(productId, result.quantities?.[productId] || 0);
+    } catch (error) {
+      console.error('Не удалось изменить количество товара:', error);
+      showNotification('Не удалось изменить количество товара.', 'danger');
+    } finally {
+      button.disabled = false;
+    }
+  }
+
+  async function loadInitialCartState() {
+    const cards = document.querySelectorAll('.cart-control-container');
+    if (!cards.length) return;
+    try {
+      const response = await fetch('/api/cart/state', { headers: { 'Accept': 'application/json' } });
+      if (!response.ok) return;
+      const result = await response.json();
+      cards.forEach(card => {
+        const productId = card.dataset.productId;
+        updateProductUI(productId, result.quantities?.[productId] || 0);
+      });
+    } catch (error) {
+      console.error('Не удалось загрузить состояние корзины:', error);
+    }
+  }
+
+  document.addEventListener('DOMContentLoaded', loadInitialCartState);
+  /*]]>*/
+</script>
 </body>
 </html>

@@ -93,9 +93,11 @@ class FrontendStylesTest {
         assertThat(Files.readString(SITE_CSS)).isNotBlank();
         assertThat(Files.readString(ADMIN_CSS)).isNotBlank();
     }
-
     @Test
     void siteCssLinkedOnAllStandalonePages() throws IOException {
+        // Страницы подключают единый <head> — значит site.css приходит оттуда.
+        String headFragment = Files.readString(TEMPLATES.resolve("fragments/head.html"));
+
         List<String> failures = new ArrayList<>();
         for (Path file : allTemplates()) {
             if (isFragment(file) || isEmail(file)) {
@@ -104,10 +106,12 @@ class FrontendStylesTest {
             String html = Files.readString(file);
             boolean hasSiteCss = html.contains("/css/site.css");
             boolean hasAdminCss = html.contains("/css/admin-sidebar.css");
-            if (!hasSiteCss && !hasAdminCss) {
+            boolean usesHeadFragment = html.contains("fragments/head :: head");
+            if (!hasSiteCss && !hasAdminCss && !(usesHeadFragment && headFragment.contains("/css/site.css"))) {
                 failures.add(rel(file) + " не подключает /css/site.css или /css/admin-sidebar.css");
             }
         }
+
         assertThat(failures).as("страницы без site.css").isEmpty();
     }
 

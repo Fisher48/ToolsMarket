@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html xmlns:th="http://www.thymeleaf.org">
+<html lang="ru" xmlns:th="http://www.thymeleaf.org">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -79,46 +79,6 @@
             font-weight: 700;
             color: #0d2e67;
             font-size: 0.95rem;
-        }
-
-        .status-badge {
-            display: inline-block;
-            padding: 6px 16px;
-            font-size: 0.9rem;
-            font-weight: 700;
-            text-align: center;
-            border-radius: 50px;
-            min-width: 100px;
-        }
-
-        .status-badge.created {
-            background-color: #0d2e67;
-            color: white;
-            box-shadow: 0 2px 6px rgba(13, 46, 103, 0.25);
-        }
-
-        .status-badge.paid {
-            background-color: #198754;
-            color: white;
-            box-shadow: 0 2px 6px rgba(40, 167, 69, 0.25);
-        }
-
-        .status-badge.processing {
-            background-color: #17a2b8;
-            color: white;
-            box-shadow: 0 2px 6px rgba(255, 193, 7, 0.25);
-        }
-
-        .status-badge.completed {
-            background-color: #ffc107;
-            color: white;
-            box-shadow: 0 2px 6px rgba(23, 162, 184, 0.25);
-        }
-
-        .status-badge.cancelled {
-            background-color: #dc3545;
-            color: white;
-            box-shadow: 0 2px 6px rgba(220, 53, 69, 0.25);
         }
     </style>
 </head>
@@ -244,16 +204,7 @@
                             <!-- order.userPhone указан в деталях заказа, пока скрыто  -->
                             <td th:text="${#temporals.format(order.createdAt, 'dd.MM.yyyy HH:mm')}">01.01.2024 12:00</td>
                             <td>
-                                <span th:if="${order.status == 'CREATED'}"
-                                      class="status-badge created">Создан</span>
-                                <span th:if="${order.status == 'PROCESSING'}"
-                                      class="status-badge processing">В обработке</span>
-                                <span th:if="${order.status == 'PAID'}"
-                                      class="status-badge paid">Оплачен</span>
-                                <span th:if="${order.status == 'COMPLETED'}"
-                                      class="status-badge completed">Завершен</span>
-                                <span th:if="${order.status == 'CANCELLED'}"
-                                      class="status-badge cancelled">Отменен</span>
+                                <th:block th:replace="~{fragments/order-status-badge :: status-badge(status=${order.status})}"></th:block>
                             </td>
                             <td>
                                 <strong th:text="${T(ru.fisher.ToolsMarket.util.PriceFormatter).formatWithCurrency(order.totalPrice, 'RUB')}">0 ₽</strong>
@@ -261,7 +212,7 @@
                             <td th:text="${order.itemsCount} + ' шт. / ' + ${order.productsCount} + ' тов.'">0</td>
                             <td>
                                 <div class="btn-group btn-group-sm">
-                                    <button th:if="${order.status != 'COMPLETED' and order.status != 'CANCELLED'}"
+                                    <button th:if="${order.status != null and order.status.name() != 'COMPLETED' and order.status.name() != 'CANCELLED'}"
                                             class="btn btn-outline-danger"
                                             data-bs-toggle="modal"
                                             data-bs-target="#cancelModal"

@@ -1,284 +1,11 @@
 <!DOCTYPE html>
-<html xmlns:th="http://www.thymeleaf.org">
+<html lang="ru" xmlns:th="http://www.thymeleaf.org">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <th:block th:replace="~{fragments/head :: head(title=${product.name} + ' - 18 Вольт')}"></th:block>
     <meta name="_csrf" th:content="${_csrf.token}"/>
     <meta name="_csrf_header" th:content="${_csrf.headerName}"/>
-    <title th:text="${product.name} + ' - 18 Вольт'">Товар - 18 Вольт</title>
-
     <!-- Swiper CSS -->
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/swiper@11/swiper-bundle.min.css" />
-    <!-- Bootstrap -->
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/css/bootstrap.min.css" rel="stylesheet">
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.0/font/bootstrap-icons.css">
-    <link rel="stylesheet" href="/css/site.css">    <link rel="icon" href="/favicon.ico" sizes="any">
-    <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png">
-    <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png">
-    <link rel="icon" type="image/png" sizes="48x48" href="/favicon-48x48.png">
-    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
-    <link rel="manifest" href="/site.webmanifest">
-
-    <style>
-        /* ===== SWIPER ===== */
-        .main-swiper {
-            width: 100%;
-            border-radius: 20px;
-            overflow: hidden;
-            box-shadow: var(--shadow-sm);
-            background: white;
-            margin-bottom: 15px;
-        }
-        .main-swiper .swiper-slide {
-            background: white;
-            display: flex;
-            justify-content: center;
-            align-items: center;
-            cursor: pointer;
-        }
-        .main-swiper .swiper-slide img {
-            width: 100%;
-            height: 450px;
-            object-fit: contain;
-            background: white;
-            transition: opacity 0.2s;
-        }
-        .main-swiper .swiper-slide img:active { opacity: 0.9; }
-
-        .thumb-swiper { height: 90px; margin-top: 10px; }
-        .thumb-swiper .swiper-slide {
-            width: 80px; height: 80px;
-            opacity: 0.6;
-            transition: all 0.2s;
-            cursor: pointer;
-            border-radius: 12px;
-            overflow: hidden;
-            border: 2px solid transparent;
-            background: white;
-        }
-        .thumb-swiper .swiper-slide-thumb-active {
-            opacity: 1;
-            border-color: var(--accent);
-            box-shadow: 0 2px 8px rgba(255, 214, 0, 0.3);
-        }
-        .thumb-swiper .swiper-slide img { width: 100%; height: 100%; object-fit: cover; }
-
-        .swiper-button-next, .swiper-button-prev {
-            color: var(--text);
-            background: var(--accent);
-            width: 44px; height: 44px;
-            border-radius: 50%;
-            box-shadow: var(--shadow-sm);
-            transition: var(--transition);
-        }
-        .swiper-button-next:hover, .swiper-button-prev:hover {
-            background: var(--accent-dark);
-            transform: scale(1.1);
-        }
-        .swiper-button-next:after, .swiper-button-prev:after {
-            font-size: 18px; font-weight: 700; color: var(--text);
-        }
-        .swiper-pagination-bullet-active { background: var(--accent) !important; }
-
-        /* ===== МОДАЛКА ===== */
-        .swiper-modal {
-            position: fixed; top: 0; left: 0;
-            width: 100%; height: 100%;
-            background: rgba(0,0,0,0.92);
-            z-index: 99999;
-            display: none;
-        }
-        .swiper-modal .swiper { height: 100vh; width: 100vw; }
-        .swiper-modal .swiper-slide {
-            background: transparent;
-            display: flex;
-            justify-content: center;
-            align-items: center;
-        }
-        .swiper-modal .swiper-slide img { width: 100%; height: 100vh; object-fit: contain; }
-        .close-modal {
-            position: absolute; top: 20px; right: 30px;
-            color: white; font-size: 48px; cursor: pointer;
-            z-index: 100000; opacity: 0.8; transition: opacity 0.2s;
-            line-height: 1; background: none; border: none;
-        }
-        .close-modal:hover { opacity: 1; }
-        .swiper-modal .swiper-button-next, .swiper-modal .swiper-button-prev {
-            background: rgba(255,255,255,0.15); color: white;
-        }
-        .swiper-modal .swiper-button-next:hover, .swiper-modal .swiper-button-prev:hover {
-            background: rgba(255,255,255,0.25);
-        }
-        .swiper-modal .swiper-pagination-bullet { background: white; opacity: 0.5; }
-        .swiper-modal .swiper-pagination-bullet-active { background: var(--accent) !important; opacity: 1; }
-
-        /* ===== ТОВАР ===== */
-        .cart-management-widget {
-            background: white;
-            padding: 1.5rem;
-            border-radius: 20px;
-            box-shadow: var(--shadow-sm);
-            border: 1px solid var(--border);
-        }
-
-        .quantity-controls-full-width {
-            display: flex; width: 100%;
-            border: 2px solid var(--primary);
-            border-radius: 50px;
-            overflow: hidden;
-            background: white;
-            height: 50px;
-        }
-        .quantity-btn-full-width {
-            flex: 1; height: 100%; border: none;
-            background: white;
-            display: flex; align-items: center; justify-content: center;
-            cursor: pointer; transition: all 0.2s ease;
-            color: var(--primary); font-size: 22px; font-weight: 700; padding: 0;
-        }
-        .quantity-btn-full-width:hover { background: var(--accent); color: var(--text); }
-        .quantity-btn-full-width:active { background: var(--accent-dark); }
-        .quantity-display-full-width {
-            flex: 1; height: 100%;
-            display: flex; align-items: center; justify-content: center;
-            font-size: 20px; font-weight: 700; color: var(--text);
-            background: white;
-            border-left: 2px solid var(--primary);
-            border-right: 2px solid var(--primary);
-            min-width: 60px;
-        }
-
-        /* Кнопка "Добавить в корзину" */
-        #add-to-cart-btn.btn-primary {
-            background: linear-gradient(135deg, var(--accent-dark) 0%, var(--accent) 100%);
-            border: none; border-radius: 50px;
-            font-weight: 700 !important; font-size: 1.2rem !important;
-            color: var(--text) !important;
-            transition: var(--transition);
-            box-shadow: var(--shadow-sm);
-        }
-        #add-to-cart-btn.btn-primary:hover {
-            background: linear-gradient(135deg, var(--accent) 0%, var(--accent-dark) 100%);
-            transform: translateY(-2px);
-            box-shadow: 0 4px 12px rgba(255, 214, 0, 0.35);
-        }
-
-        /* Кнопка "Перейти к оформлению" */
-        a[href="/cart"].btn-primary {
-            background: linear-gradient(135deg, var(--primary-dark) 0%, var(--primary) 100%);
-            border: none; border-radius: 50px;
-            font-weight: 600; color: white !important;
-            transition: var(--transition);
-        }
-        a[href="/cart"].btn-primary:hover {
-            background: linear-gradient(135deg, var(--primary) 0%, var(--primary-light) 100%);
-            transform: translateY(-2px);
-            box-shadow: var(--shadow-md);
-            color: white !important;
-        }
-
-        /* Кнопка "Удалить" */
-        #remove-btn.btn-outline-danger {
-            border-radius: 50px;
-            border: 2px solid #dc3545;
-            color: #dc3545;
-            transition: var(--transition);
-            font-weight: 600;
-        }
-        #remove-btn.btn-outline-danger:hover {
-            background: #dc3545; border-color: #dc3545; color: white;
-            transform: translateY(-2px);
-        }
-
-        .bg-light-success {
-            background-color: rgba(25, 135, 84, 0.08);
-            border-radius: 12px;
-        }
-
-        .nav-tabs .nav-link {
-            border-radius: 12px 12px 0 0;
-            font-weight: 600;
-            color: var(--text-light);
-            border: none;
-            padding: 12px 24px;
-        }
-        .nav-tabs .nav-link.active {
-            background: var(--accent);
-            color: var(--text);
-            font-weight: 700;
-        }
-        .nav-tabs {
-            border-bottom: 2px solid var(--border);
-        }
-
-        .tab-content {
-            background: white;
-            border-radius: 0 0 16px 16px;
-            box-shadow: var(--shadow-sm);
-            border: 1px solid var(--border);
-            border-top: none;
-        }
-
-        .badge.bg-success { background: #198754 !important; }
-        .badge.bg-secondary { background: #6c757d !important; }
-
-        /* Цена со скидкой (выделение) */
-        .price-discounted {
-            color: #dc3545 !important;  /* Красный цвет для скидки */
-            font-weight: 600 !important;
-            font-size: 2.8rem !important;
-        }
-
-        .price-discounted .currency {
-            font-size: 1.7rem !important;
-        }
-
-        /* Анимация для цены со скидкой */
-        /*.price-discounted {*/
-        /*    animation: pricePulse 2s ease-in-out infinite;*/
-        /*}*/
-
-        @keyframes pricePulse {
-            0%, 100% { transform: scale(1); }
-            50% { transform: scale(1.02); }
-        }
-
-        /* Бейдж скидки */
-        .discount-badge {
-            background: #dc3545 !important;
-            color: white !important;
-            font-weight: 700 !important;
-            font-size: 0.9rem !important;
-            padding: 4px 12px !important;
-            border-radius: 50px !important;
-            display: inline-block !important;
-            animation: discountPulse 1.5s ease-in-out infinite;
-        }
-
-        @keyframes discountPulse {
-            0%, 100% { transform: scale(1); }
-            50% { transform: scale(1.05); }
-        }
-
-        /* Адаптивность */
-        @media (max-width: 768px) {
-            .main-swiper .swiper-slide img { height: 300px; }
-            .thumb-swiper { height: 70px; }
-            .thumb-swiper .swiper-slide { width: 60px; height: 60px; }
-            .swiper-button-next, .swiper-button-prev { display: none; }
-            .close-modal { top: 10px; right: 20px; font-size: 40px; }
-        }
-        @media (max-width: 480px) {
-            .main-swiper .swiper-slide img { height: 250px; }
-            .thumb-swiper .swiper-slide { width: 50px; height: 50px; }
-        }
-
-        .fade-in { animation: fadeIn 0.3s ease; }
-        @keyframes fadeIn {
-            from { opacity: 0; transform: translateY(-10px); }
-            to { opacity: 1; transform: translateY(0); }
-        }
-    </style>
 </head>
 <body>
 <!-- Header -->
@@ -289,7 +16,7 @@
     <nav aria-label="breadcrumb" class="mb-4">
         <ol class="breadcrumb">
             <li class="breadcrumb-item"><a th:href="@{/}" class="text-decoration-none">Главная</a></li>
-            <li th:each="cat : ${product.categories}" class="breadcrumb-item">
+            <li th:each="cat, st : ${product.categories}" th:if="${st.first}" class="breadcrumb-item">
                 <a th:href="@{/category/{title}(title=${cat.title})}" class="text-decoration-none" th:text="${cat.name}">Категория</a>
             </li>
             <li class="breadcrumb-item active" th:text="${product.name}">Товар</li>
@@ -314,13 +41,13 @@
                 <div class="swiper thumb-swiper">
                     <div class="swiper-wrapper">
                         <div th:each="image : ${product.images}" class="swiper-slide">
-                            <img th:src="${image.url}" th:alt="${image.alt != null ? image.alt : product.name}">
+                            <img th:src="${image.url}" th:alt="${image.alt != null ? image.alt : product.name}" loading="lazy">
                         </div>
                     </div>
                 </div>
             </th:block>
             <th:block th:if="${product.images == null or #lists.isEmpty(product.images)}">
-                <div class="bg-white d-flex align-items-center justify-content-center rounded-4" style="height: 400px; box-shadow: var(--shadow-sm);">
+                <div class="surface-box d-flex align-items-center justify-content-center" style="height: 400px;">
                     <img src="/img/placeholder.jpg" alt="Нет изображения" style="width: 300px; height: 300px; object-fit: contain; opacity: 0.4;">
                 </div>
             </th:block>
@@ -335,9 +62,9 @@
                 <div th:if="${product.hasDiscount != null and product.hasDiscount}">
                     <div class="d-flex align-items-center gap-3">
                         <!-- Новая цена со скидкой (КРАСНАЯ) -->
-                        <span class="price-discounted" th:text="${product.formattedDiscountedPrice}">1 990 ₽</span>
+                        <span class="price-discounted-lg" th:text="${product.formattedDiscountedPrice}">1 990 ₽</span>
                         <!-- Старая цена (зачёркнутая) -->
-                        <span class="text-muted text-decoration-line-through fs-4" th:text="${product.formattedPrice}">2 990 ₽</span>
+                        <span class="price-old fs-4" th:text="${product.formattedPrice}">2 990 ₽</span>
 
                         <!-- Бейдж скидки -->
                         <span class="discount-badge">
@@ -347,7 +74,7 @@
                     </div>
                 </div>
                 <div th:unless="${product.hasDiscount != null and product.hasDiscount}">
-                    <span class="display-5 fw-bold" style="color: var(--primary);" th:text="${product.formattedPrice}">1 990 ₽</span>
+                    <span class="display-5 fw-bold price-main" th:text="${product.formattedPrice}">1 990 ₽</span>
                 </div>
                 <span th:if="${product.sku != null and !product.sku.isEmpty()}" class="text-muted ms-2" th:text="'Артикул: ' + ${product.sku}"></span>
             </div>
@@ -359,14 +86,14 @@
             </div>
 
             <!-- Short Description -->
-            <div th:if="${product.shortDescription != null and !product.shortDescription.isEmpty()}" class="lead mb-4 p-3 bg-white rounded-3" style="border: 1px solid var(--border);" th:text="${product.shortDescription}"></div>
+            <div th:if="${product.shortDescription != null and !product.shortDescription.isEmpty()}" class="lead mb-4 p-3 surface-box" th:text="${product.shortDescription}"></div>
 
             <!-- Add to Cart -->
             <div class="mb-4" id="cart-section" th:data-product-id="${product.id}">
                 <div id="cart-management-section" class="cart-management-widget" style="display: none;">
                     <div class="alert alert-success border-0 bg-light-success mb-3">
                         <div class="d-flex align-items-center">
-                            <i class="bi bi-check-circle-fill text-success fs-3"></i>
+                            <i class="bi bi-check-circle-fill fs-3" style="color: var(--success-text)"></i>
                             <div class="ms-3">
                                 <h6 class="mb-1 fw-bold">Товар в корзине</h6>
                                 <p class="mb-0">Количество: <span class="badge bg-success rounded-pill fs-6 px-3 py-2" id="cartQuantity">0</span></p>
@@ -387,9 +114,15 @@
                     </div>
                 </div>
 
-                <div id="add-to-cart-section" style="display: none;">
-                    <button th:if="${product.active}" type="button" class="btn btn-primary btn-lg w-100 py-3 fw-bold" onclick="addToCart(this)" id="add-to-cart-btn"><i class="bi bi-cart-plus me-2"></i><span class="btn-text">Добавить в корзину</span></button>
-                    <button th:if="${product.active != null and !product.active}" class="btn btn-secondary btn-lg w-100 py-3" disabled><i class="bi bi-envelope me-2"></i> Уведомить о поступлении</button>
+                <div id="add-to-cart-section" th:style="${currentUser == null} ? 'display: block;' : 'display: none;'">
+                    <!-- Гостю корзина недоступна — предлагаем войти -->
+                    <a th:if="${currentUser == null}"
+                       th:href="@{/auth/login(redirect=${currentUrl})}"
+                       class="btn btn-primary btn-lg w-100 py-3 fw-bold">
+                        <i class="bi bi-box-arrow-in-right me-2"></i>Войдите, чтобы купить
+                    </a>
+                    <button th:if="${currentUser != null and product.active}" type="button" class="btn btn-primary btn-lg w-100 py-3 fw-bold" onclick="addToCart(this)" id="add-to-cart-btn"><i class="bi bi-cart-plus me-2"></i><span class="btn-text">Добавить в корзину</span></button>
+                    <button th:if="${currentUser != null and product.active != null and !product.active}" class="btn btn-secondary btn-lg w-100 py-3" disabled><i class="bi bi-envelope me-2"></i> Уведомить о поступлении</button>
                 </div>
             </div>
 
@@ -397,7 +130,7 @@
             <div th:if="${product.categories != null and not #lists.isEmpty(product.categories)}">
                 <strong>Категории:</strong>
                 <div class="mt-2">
-                    <a th:each="cat : ${product.categories}" th:href="@{/category/{title}(title=${cat.title})}" class="badge bg-light text-dark text-decoration-none me-1 p-2" style="background: var(--bg-alt) !important; border: 1px solid var(--border);" th:text="${cat.name}">Категория</a>
+                    <a th:each="cat : ${product.categories}" th:href="@{/category/{title}(title=${cat.title})}" class="category-chip" th:text="${cat.name}">Категория</a>
                 </div>
             </div>
         </div>
@@ -478,7 +211,18 @@
         const images = Array.from(document.querySelectorAll('.main-swiper .swiper-slide img')).map(img => ({ url: img.src, alt: img.alt }));
         if (images.length === 0) return;
         wrapper.innerHTML = '';
-        images.forEach(img => { const slide = document.createElement('div'); slide.className = 'swiper-slide'; slide.innerHTML = `<div class="swiper-zoom-container"><img src="${img.url}" alt="${img.alt}"></div>`; wrapper.appendChild(slide); });
+        images.forEach(img => {
+            const slide = document.createElement('div');
+            slide.className = 'swiper-slide';
+            const zoomContainer = document.createElement('div');
+            zoomContainer.className = 'swiper-zoom-container';
+            const image = document.createElement('img');
+            image.src = img.url;
+            image.alt = img.alt || '';
+            zoomContainer.appendChild(image);
+            slide.appendChild(zoomContainer);
+            wrapper.appendChild(slide);
+        });
         modal.style.display = 'block'; document.body.style.overflow = 'hidden';
         if (modalSwiper) modalSwiper.destroy(true, true);
         modalSwiper = new Swiper('.modal-main-swiper', { initialSlide: index, slidesPerView: 1, spaceBetween: 0, loop: false, pagination: { el: '.swiper-pagination', clickable: true }, navigation: { nextEl: '.swiper-button-next', prevEl: '.swiper-button-prev' }, zoom: { maxRatio: 3, minRatio: 1, toggle: true } });
@@ -491,6 +235,9 @@
         if (csrfToken && csrfHeader) headers[csrfHeader] = csrfToken;
         const response = await fetch(`/api/cart${endpoint}`, { method: 'POST', headers, body: JSON.stringify(data) });
         if (!response.ok) throw new Error(`HTTP error! status: ${response.status}`);
+        // Сессия могла истечь: тогда сервер отдаст страницу логина, а не JSON
+        const contentType = response.headers.get('content-type') || '';
+        if (!contentType.includes('application/json')) throw new Error('Требуется вход в аккаунт');
         const result = await response.json();
         window.dispatchEvent(new CustomEvent('cart-updated', { detail: { totalQuantity: result.totalQuantity } }));
         return result;
@@ -499,19 +246,46 @@
     async function addToCart(button) {
         if (!productId) { showNotification('ID товара не найден', 'danger'); return; }
         const originalText = button.innerHTML; button.innerHTML = '<span class="spinner-border spinner-border-sm"></span>'; button.disabled = true;
-        try { const result = await cartRequest('/add', { productId, quantity: 1 }); updateCartUI(result); showNotification('Товар добавлен в корзину', 'success'); }
-        finally { button.innerHTML = originalText; button.disabled = false; }
+        try {
+            const result = await cartRequest('/add', { productId, quantity: 1 });
+            updateCartUI(result);
+            showNotification('Товар добавлен в корзину', 'success');
+        } catch (error) {
+            console.error('Не удалось добавить товар в корзину:', error);
+            showNotification('Не удалось добавить товар. Обновите страницу и попробуйте ещё раз.', 'danger');
+        } finally {
+            button.innerHTML = originalText;
+            button.disabled = false;
+        }
     }
     async function decreaseFromCart(button) {
         if (!productId) return; button.disabled = true;
-        try { const result = await cartRequest('/decrease', { productId }); updateCartUI(result); const q = result.quantities?.[productId] || 0; showNotification(q === 0 ? 'Товар удален' : 'Количество уменьшено', q === 0 ? 'info' : 'success'); }
-        finally { button.disabled = false; }
+        try {
+            const result = await cartRequest('/decrease', { productId });
+            updateCartUI(result);
+            const q = result.quantities?.[productId] || 0;
+            showNotification(q === 0 ? 'Товар удалён' : 'Количество уменьшено', q === 0 ? 'info' : 'success');
+        } catch (error) {
+            console.error('Не удалось изменить количество:', error);
+            showNotification('Не удалось изменить количество. Попробуйте ещё раз.', 'danger');
+        } finally {
+            button.disabled = false;
+        }
     }
     async function removeFromCart(button) {
         if (!productId) return; if (!confirm('Удалить товар из корзины?')) return;
         const originalText = button.innerHTML; button.innerHTML = '<span class="spinner-border spinner-border-sm"></span>'; button.disabled = true;
-        try { const result = await cartRequest('/remove', { productId }); updateCartUI(result); showNotification('Товар удален', 'info'); }
-        finally { button.innerHTML = originalText; button.disabled = false; }
+        try {
+            const result = await cartRequest('/remove', { productId });
+            updateCartUI(result);
+            showNotification('Товар удалён', 'info');
+        } catch (error) {
+            console.error('Не удалось удалить товар:', error);
+            showNotification('Не удалось удалить товар. Попробуйте ещё раз.', 'danger');
+        } finally {
+            button.innerHTML = originalText;
+            button.disabled = false;
+        }
     }
 
     function updateCartUI(result) {
@@ -524,15 +298,9 @@
         if (quantityBadge) quantityBadge.textContent = quantity;
         if (quantityValue) quantityValue.textContent = quantity;
         if (decreaseBtn) decreaseBtn.disabled = quantity <= 1;
-        updateHeaderBadge(result.totalQuantity);
+        window.dispatchEvent(new CustomEvent('cart-updated', { detail: { totalQuantity: result.totalQuantity } }));
         if (quantity > 0) { cartSection.style.display = 'block'; cartSection.classList.add('fade-in'); addSection.style.display = 'none'; }
         else { cartSection.style.display = 'none'; addSection.style.display = 'block'; addSection.classList.add('fade-in'); }
-    }
-    function updateHeaderBadge(totalQuantity) {
-        let badge = document.getElementById('cart-badge');
-        const container = document.querySelector('.cart-indicator a');
-        if (totalQuantity > 0) { if (!badge && container) { badge = document.createElement('span'); badge.id = 'cart-badge'; badge.className = 'position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger'; container.appendChild(badge); } if (badge) { badge.textContent = totalQuantity; badge.style.display = 'inline-block'; } }
-        else if (badge) badge.style.display = 'none';
     }
     function showNotification(message, type = 'success') {
         let container = document.getElementById('notification-container');
@@ -543,7 +311,14 @@
         container.appendChild(alert); setTimeout(() => alert.remove(), 3000);
     }
     async function loadCartState() {
-        try { const response = await fetch('/api/cart/state'); if (response.ok) { const result = await response.json(); updateCartUI(result); } }
+        try {
+            const response = await fetch('/api/cart/state', { headers: { 'Accept': 'application/json' } });
+            // Для гостя эндпоинт отдаёт страницу логина: JSON там нет, и разбирать нечего
+            const contentType = response.headers.get('content-type') || '';
+            if (!response.ok || !contentType.includes('application/json')) return;
+            const result = await response.json();
+            updateCartUI(result);
+        }
         catch (error) { console.error('Error loading cart state:', error); }
     }
     /*]]>*/

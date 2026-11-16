@@ -1,163 +1,7 @@
 <!DOCTYPE html>
-<html xmlns:th="http://www.thymeleaf.org">
+<html lang="ru" xmlns:th="http://www.thymeleaf.org">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Регистрация - 18 Вольт</title>
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/css/bootstrap.min.css" rel="stylesheet">
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.0/font/bootstrap-icons.css">
-    <link rel="stylesheet" href="/css/site.css">    <link rel="icon" href="/favicon.ico" sizes="any">
-    <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png">
-    <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png">
-    <link rel="icon" type="image/png" sizes="48x48" href="/favicon-48x48.png">
-    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
-    <link rel="manifest" href="/site.webmanifest">
-    <style>
-        body {
-            background: linear-gradient(135deg, #F8FAFC 0%, #F1F5F9 100%);
-            min-height: 100vh;
-            display: flex;
-            align-items: center;
-            font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
-            padding: 40px 0;
-        }
-
-        .auth-container {
-            max-width: 560px;
-            margin: 0 auto;
-        }
-
-        .auth-card {
-            border: none;
-            border-radius: 24px;
-            box-shadow: var(--shadow-md);
-            overflow: hidden;
-            background: var(--card-bg);
-            transition: var(--transition);
-        }
-
-        .auth-card:hover {
-            box-shadow: 0 8px 28px rgba(13, 46, 103, 0.15);
-        }
-
-        .auth-header {
-            background: linear-gradient(135deg, var(--primary-dark) 0%, var(--primary) 100%);
-            color: white;
-            padding: 24px 32px;
-            text-align: center;
-        }
-
-        .auth-header h1 {
-            font-size: 2rem;
-            font-weight: 700;
-            margin-bottom: 8px;
-        }
-
-        .auth-header p {
-            opacity: 0.9;
-            font-size: 1.1rem;
-            margin-bottom: 0;
-        }
-
-        .auth-header i {
-            font-size: 3rem;
-            margin-bottom: 16px;
-            display: inline-block;
-        }
-
-        .auth-body {
-            padding: 40px 36px;
-        }
-
-        .form-label {
-            font-weight: 600;
-            color: var(--primary-dark);
-            margin-bottom: 10px;
-            font-size: 1rem;
-        }
-
-        .form-control {
-            border-radius: 12px;
-            border: 1px solid #e0e7ed;
-            padding: 12px 16px;
-            font-size: 1rem;
-            transition: var(--transition);
-        }
-
-        .form-control:focus {
-            border-color: var(--primary);
-            box-shadow: 0 0 0 3px rgba(13, 46, 103, 0.15);
-            outline: none;
-        }
-
-        .form-control.is-invalid {
-            border-color: var(--accent);
-        }
-
-        .invalid-feedback {
-            color: var(--accent);
-            font-size: 0.8rem;
-            margin-top: 5px;
-        }
-
-        .form-text {
-            font-size: 0.75rem;
-            color: var(--text-light);
-            margin-top: 5px;
-        }
-
-        .alert {
-            border-radius: 14px;
-            padding: 14px 18px;
-            font-size: 0.9rem;
-            margin-bottom: 24px;
-        }
-
-        .alert-danger {
-            background-color: #f8d7da;
-            border-color: #f5c2c7;
-            color: #842029;
-        }
-
-        .alert-info {
-            background-color: #cff4fc;
-            border-color: #b6effb;
-            color: #055160;
-        }
-
-        .alert-warning {
-            background-color: #fff3cd;
-            border-color: #ffe69c;
-            color: #856404;
-        }
-
-        .border-top {
-            border-color: #e9ecef !important;
-        }
-
-        a {
-            color: var(--primary);
-            text-decoration: none;
-            transition: var(--transition);
-        }
-
-        a:hover {
-            color: var(--accent);
-        }
-
-        /* Адаптация для мобильных */
-        @media (max-width: 576px) {
-            .auth-body {
-                padding: 28px 20px;
-            }
-            .auth-header {
-                padding: 30px 20px;
-            }
-            .auth-header h1 {
-                font-size: 1.6rem;
-            }
-        }
-    </style>
+    <th:block th:replace="~{fragments/head :: head(title='Регистрация - 18 Вольт')}"></th:block>
 
     <!-- reCAPTCHA -->
     <th:block th:if="${recaptchaEnabled}">
@@ -166,17 +10,22 @@
     </th:block>
 </head>
 <body>
+
+<!-- Header -->
+<div th:replace="~{fragments/header :: header}"></div>
+
+<main class="auth-shell">
 <div class="container">
     <div class="auth-container">
         <div class="auth-card">
-            <div class="auth-header d-flex align-items-center justify-content-center gap-3" style="padding: 24px 32px;">
+            <div class="auth-header d-flex align-items-center justify-content-center gap-3">
                 <img th:src="@{/img/logos/whiteTextLogo.png}"
                      alt="18 Вольт"
-                     height="150"
-                     style="filter: drop-shadow(0 2px 8px rgba(0,0,0,0.15));">
+                     height="110"
+                     style="filter: drop-shadow(0 2px 8px rgba(0,0,0,0.25));">
                 <div class="text-start">
-                    <h1 class="mb-0" style="font-size: 1.8rem;">Создание аккаунта</h1>
-                    <p class="mb-0 mt-2" style="opacity: 1;">Присоединяйтесь к ⚡18 Вольт!</p>
+                    <h1 class="mb-0">Создание аккаунта</h1>
+                    <p class="mb-0 mt-2">Присоединяйтесь к ⚡18 Вольт!</p>
                 </div>
             </div>
 
@@ -349,7 +198,7 @@
                         </button>
                     </div>
 
-                    <div class="text-center border-top pt-4">
+                    <div class="auth-footer">
                         <p class="mb-2">
                             Уже есть аккаунт?
                             <a th:href="@{/auth/login}" class="fw-bold">Войти</a>
@@ -365,17 +214,21 @@
         </div>
     </div>
 </div>
+</main>
+
+<!-- Footer -->
+<div th:replace="~{fragments/footer :: #site-footer}"></div>
 
 <!-- Bootstrap JS -->
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/js/bootstrap.bundle.min.js"></script>
 
 <!-- JavaScript для reCAPTCHA -->
-<script th:if="${recaptchaEnabled}">
+<script th:if="${recaptchaEnabled}" th:inline="javascript">
     document.addEventListener('DOMContentLoaded', function() {
         const registerForm = document.getElementById('registerForm');
         const isV3 = [[${isRecaptchaV3}]];
         const captchaRequired = [[${captchaRequired}]];
-        const siteKey = '[[${recaptchaSiteKey}]]';
+        const siteKey = [[${recaptchaSiteKey}]];
 
         console.log('Register CAPTCHA config:', {
             version: isV3 ? 'v3' : 'v2',
