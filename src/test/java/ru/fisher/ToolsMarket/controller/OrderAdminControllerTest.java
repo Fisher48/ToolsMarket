@@ -60,7 +60,7 @@ class OrderAdminControllerTest {
         return OrderStatisticsDto.builder().build();
     }
 
-    private OrderAdminDto adminDto(Long id, Long orderNumber, String status) {
+    private OrderAdminDto adminDto(Long id, Long orderNumber, OrderStatus status) {
         return OrderAdminDto.builder()
                 .id(id)
                 .orderNumber(orderNumber)
@@ -114,8 +114,8 @@ class OrderAdminControllerTest {
     @WithMockUser(username = "admin", roles = "ADMIN")
     void adminOrderListReturnsAllOrders() throws Exception {
         List<OrderAdminDto> orders = List.of(
-                adminDto(1L, 10001L, "CREATED"),
-                adminDto(2L, 10002L, "PAID")
+                adminDto(1L, 10001L, OrderStatus.CREATED),
+                adminDto(2L, 10002L, OrderStatus.PAID)
         );
         OrderStatisticsDto stats = OrderStatisticsDto.builder()
                 .newOrdersCount(1)
@@ -138,7 +138,7 @@ class OrderAdminControllerTest {
     @Test
     @WithMockUser(username = "admin", roles = "ADMIN")
     void adminOrderListWithStatusFilterReturnsFilteredOrders() throws Exception {
-        List<OrderAdminDto> paidOrders = List.of(adminDto(2L, 10002L, "PAID"));
+        List<OrderAdminDto> paidOrders = List.of(adminDto(2L, 10002L, OrderStatus.PAID));
 
         when(orderService.getOrdersForAdmin("PAID", null, null)).thenReturn(paidOrders);
         when(orderService.getOrderStatistics("PAID", null, null)).thenReturn(emptyStats());
@@ -156,7 +156,7 @@ class OrderAdminControllerTest {
     @WithMockUser(username = "admin", roles = "ADMIN")
     void adminOrderListWithSearchByOrderNumber() throws Exception {
         String search = "123456";
-        List<OrderAdminDto> found = List.of(adminDto(1L, 123456L, "CREATED"));
+        List<OrderAdminDto> found = List.of(adminDto(1L, 123456L, OrderStatus.CREATED));
 
         when(orderService.getOrdersForAdmin(null, search, null)).thenReturn(found);
         when(orderService.getOrderStatistics(null, search, null)).thenReturn(emptyStats());
@@ -173,7 +173,7 @@ class OrderAdminControllerTest {
     @WithMockUser(username = "admin", roles = "ADMIN")
     void adminOrderListWithSearchByProductSku() throws Exception {
         String search = "TOOL-123";
-        List<OrderAdminDto> found = List.of(adminDto(1L, 10001L, "CREATED"));
+        List<OrderAdminDto> found = List.of(adminDto(1L, 10001L, OrderStatus.CREATED));
 
         when(orderService.getOrdersForAdmin(null, search, null)).thenReturn(found);
         when(orderService.getOrderStatistics(null, search, null)).thenReturn(emptyStats());

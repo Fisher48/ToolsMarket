@@ -6,6 +6,7 @@ import org.springframework.stereotype.Repository;
 import ru.fisher.ToolsMarket.dto.OrderDTO.OrderAdminDto;
 import ru.fisher.ToolsMarket.dto.OrderDTO.OrderStatisticsDto;
 import ru.fisher.ToolsMarket.dto.UserDTO.UserFilterDto;
+import ru.fisher.ToolsMarket.models.OrderStatus;
 
 import java.sql.Timestamp;
 import java.util.ArrayList;
@@ -66,7 +67,7 @@ public class OrderAdminJdbcRepository {
             return OrderAdminDto.builder()
                     .id(rs.getLong("id"))
                     .orderNumber(rs.getLong("order_number"))
-                    .status(rs.getString("status"))
+                    .status(OrderStatus.fromStorage(rs.getString("status")))
                     .totalPrice(rs.getBigDecimal("total_price"))
                     .createdAt(createdAt != null ? createdAt.toInstant() : null)
                     .note(rs.getString("note"))
