@@ -333,6 +333,16 @@ class ItemProcessorTest {
     }
 
     @Test
+    void brokenCardLinkIsTreatedAsNotFound() throws IOException {
+        when(sturm.parse(STURM_URL)).thenThrow(new SupplierHttpException(404, false, "нет страницы"));
+        ImportItem item = item(ROW);
+
+        processor.process(item, tree);
+
+        assertThat(item.getStatus()).isEqualTo(ImportItemStatus.NOT_FOUND);
+    }
+
+    @Test
     void reprocessingClearsPreviousResult() throws IOException {
         when(sturm.parse(STURM_URL)).thenReturn(product("sturmtools.ru", STURM_URL, "1010-02-FR0600", "640"));
         ImportItem item = item(ROW);

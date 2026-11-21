@@ -7,11 +7,16 @@ import org.springframework.data.domain.Page;
 import org.springframework.test.context.ContextConfiguration;
 import org.springframework.transaction.annotation.Transactional;
 import ru.fisher.ToolsMarket.PostgresTestConfig;
+import ru.fisher.ToolsMarket.models.Category;
+import ru.fisher.ToolsMarket.models.Product;
+import ru.fisher.ToolsMarket.repository.CategoryRepository;
+import ru.fisher.ToolsMarket.repository.ProductRepository;
 import ru.fisher.ToolsMarket.supplierimport.model.*;
 import ru.fisher.ToolsMarket.supplierimport.repository.ImportItemRepository;
 import ru.fisher.ToolsMarket.supplierimport.repository.ImportJobRepository;
 
 import java.math.BigDecimal;
+import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -27,6 +32,10 @@ class ImportItemServiceTest {
     private ImportJobRepository jobs;
     @Autowired
     private ImportItemRepository items;
+    @Autowired
+    private CategoryRepository categories;
+    @Autowired
+    private ProductRepository products;
 
     private Long jobId() {
         ImportJob job = new ImportJob();
@@ -213,6 +222,60 @@ class ImportItemServiceTest {
         assertThat(summary.proposals()).hasSize(1);
         assertThat(summary.proposals().get(0).count()).isEqualTo(2);
         assertThat(summary.proposals().get(0).parentName()).contains("Мебель");
+    }
+
+    // ---------- Пересчёт категорий ----------
+
+    private Long readyJobId() {
+        ImportJob job = new ImportJob();
+        job.setFileName("test.xlsx");
+        job.setStatus(ImportJobStatus.READY);
+        return jobs.save(job).getId();
+    }
+
+    @Test
+    void recategorizeMovesNewItemsToExistingLeafAndDropsStaleProposal() {
+        Category root = new Category();
+        root.setName("Импорттест аккумуляторный инструмент");
+        root.setTitle("importtest_cordless");
+        root = categories.save(root);
+        Category leaf = new Category();
+        leaf.setName("Импорттест аккумуляторные дрели/шуруповерты");
+        leaf.setTitle("importtest_cordless_drills");
+        leaf.setParent(root);
+        leaf = categories.save(leaf);
+
+        Long job = readyJobId();
+        ImportItem fresh = item(job, 1, ImportItemStatus.FOUND, ImportDecision.NEW);
+        fresh.setBreadcrumbs(List.of("Импорттест аккумуляторные шуруповёрты"));
+        fresh.setCategoryProposal(CategoryProposal.newBranch("Импорттест аккумуляторные шуруповёрты", "Импорттест аккумуляторные шуруповёрты"));
+        fresh.setMessage("Цена с неофициального сайта x; Нет хлебных крошек" + ru.fisher.ToolsMarket.supplierimport.category.CategoryResolution.OTHER_SUFFIX);
+        items.save(fresh);
+        ImportItem existing = item(job, 2, ImportItemStatus.FOUND, ImportDecision.AUTO_UPDATE);
+        Product product = new Product();
+        product.setSku("IMPORTTEST-R1");
+        product.setName("Существующий товар");
+        product.setTitle("importtest-r1");
+        product.setPrice(BigDecimal.TEN);
+        existing.setProductId(products.saveAndFlush(product).getId());
+        existing.setBreadcrumbs(List.of("Импорттест аккумуляторные шуруповёрты"));
+        items.save(existing);
+
+        int changed = service.recategorize(job);
+
+        assertThat(changed).isEqualTo(1);
+        ImportItem reloaded = items.findById(fresh.getId()).orElseThrow();
+        assertThat(reloaded.getCategoryId()).isEqualTo(leaf.getId());
+        assertThat(reloaded.getCategoryProposal()).isNull();
+        assertThat(reloaded.getMessage()).isEqualTo("Цена с неофициального сайта x");
+        assertThat(items.findById(existing.getId()).orElseThrow().getCategoryId()).isNull();
+    }
+
+    @Test
+    void recategorizeIsRefusedWhileJobIsActive() {
+        Long running = jobId();
+
+        assertThatThrownBy(() -> service.recategorize(running)).isInstanceOf(ImportValidationException.class);
     }
 
     // ---------- Предложения категорий ----------

@@ -27,6 +27,22 @@ class CategoryNamesTest {
     }
 
     @Test
+    void wordsDropPrepositionsAndSplitOnSlash() {
+        assertThat(CategoryNames.words("Аккумуляторные дрели/шуруповерты"))
+                .containsExactlyInAnyOrder("аккумуляторн", "дрел", "шуруповерт");
+        assertThat(CategoryNames.words("Пилы и ножовки для дерева"))
+                .containsExactlyInAnyOrder("пил", "ножовк", "дерев");
+        assertThat(CategoryNames.words("Аккумуляторные шуруповёрты"))
+                .containsExactlyInAnyOrder("аккумуляторн", "шуруповерт");
+    }
+
+    @Test
+    void wordsOfNullAreEmpty() {
+        assertThat(CategoryNames.words(null)).isEmpty();
+        assertThat(CategoryNames.words(" , ")).isEmpty();
+    }
+
+    @Test
     void nullAndBlankGiveEmptyKey() {
         assertThat(CategoryNames.key(null)).isEmpty();
         assertThat(CategoryNames.key("  ")).isEmpty();

@@ -9,8 +9,13 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import ru.fisher.ToolsMarket.models.Category;
 import ru.fisher.ToolsMarket.repository.CategoryRepository;
+import ru.fisher.ToolsMarket.supplierimport.category.CategoryResolution;
+import ru.fisher.ToolsMarket.supplierimport.category.CategoryResolver;
+import ru.fisher.ToolsMarket.supplierimport.category.CategoryTree;
+import ru.fisher.ToolsMarket.supplierimport.category.CategoryTreeLoader;
 import ru.fisher.ToolsMarket.supplierimport.model.*;
 import ru.fisher.ToolsMarket.supplierimport.repository.ImportItemRepository;
+import ru.fisher.ToolsMarket.supplierimport.repository.ImportJobRepository;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -41,6 +46,9 @@ public class ImportItemService {
 
     private final ImportItemRepository items;
     private final CategoryRepository categories;
+    private final ImportJobRepository jobs;
+    private final CategoryTreeLoader treeLoader;
+    private final CategoryResolver categoryResolver;
 
     public Page<ImportItem> page(Long jobId, ItemFilter filter, int page) {
         Specification<ImportItem> spec = (root, query, cb) -> {
@@ -157,6 +165,55 @@ public class ImportItemService {
         }
         return replaceProposal(jobId, proposal,
                 new CategoryProposal(proposal.parentId(), newName.trim(), proposal.newRootName()));
+    }
+
+    /**
+     * Подбирает категории заново по сохранённым крошкам, без запросов к сайтам. Нужно, когда в каталоге появились
+     * категории или изменились правила сопоставления. Затрагивает только новые, ещё не применённые товары;
+     * ручные решения по категориям (отклонённые и переименованные предложения) сбрасываются.
+     *
+     * @return сколько позиций изменилось
+     */
+    @Transactional
+    public int recategorize(Long jobId) {
+        ImportJobStatus status = jobs.statusOf(jobId);
+        if (status == null || status.isActive()) {
+            throw new ImportValidationException("Дождитесь окончания текущей операции");
+        }
+        CategoryTree tree = treeLoader.load();
+        List<ImportItem> changed = new ArrayList<>();
+        for (ImportItem item : items.findByJobIdAndStatusAndAppliedAtIsNullOrderByRowNumAsc(jobId, ImportItemStatus.FOUND)) {
+            if (item.getProductId() != null || item.getBreadcrumbs() == null || item.getBreadcrumbs().isEmpty()) {
+                continue;
+            }
+            CategoryResolution resolution = categoryResolver.resolve(item.getBreadcrumbs(), tree);
+            if (Objects.equals(resolution.categoryId(), item.getCategoryId())
+                    && Objects.equals(resolution.proposal(), item.getCategoryProposal())) {
+                continue;
+            }
+            item.setCategoryId(resolution.categoryId());
+            item.setCategoryProposal(resolution.proposal());
+            item.setMessage(messageWithCategoryNote(item.getMessage(), resolution));
+            changed.add(item);
+        }
+        items.saveAll(changed);
+        return changed.size();
+    }
+
+    /** Убирает прежнюю причину «товар попадёт в «Прочие»» и добавляет новую, если она ещё актуальна. */
+    private static String messageWithCategoryNote(String message, CategoryResolution resolution) {
+        List<String> parts = new ArrayList<>();
+        if (message != null) {
+            for (String part : message.split("; ")) {
+                if (!part.isBlank() && !part.endsWith(CategoryResolution.OTHER_SUFFIX)) {
+                    parts.add(part);
+                }
+            }
+        }
+        if (resolution.isOther() && resolution.note() != null) {
+            parts.add(resolution.otherNote());
+        }
+        return parts.isEmpty() ? null : String.join("; ", parts);
     }
 
     private int replaceProposal(Long jobId, CategoryProposal proposal, CategoryProposal replacement) {

@@ -157,7 +157,7 @@ public class ItemProcessor {
             } else if (resolution.isProposal()) {
                 item.setCategoryProposal(resolution.proposal());
             } else {
-                notes.add(resolution.note() + ": товар попадёт в «Прочие»");
+                notes.add(resolution.otherNote());
             }
         }
         item.setDecision(decision);
@@ -214,7 +214,12 @@ public class ItemProcessor {
                     if (e.blocked()) {
                         throw e;
                     }
-                    lastError = e;
+                    if (e.status() == 404) {
+                        // Битая ссылка в выдаче или у сайта нет такого адреса поиска: это «не найдено», а не сбой.
+                        log.info("{}: {}", source.site(), e.getMessage());
+                    } else {
+                        lastError = e;
+                    }
                 } catch (IOException e) {
                     lastError = e;
                 }

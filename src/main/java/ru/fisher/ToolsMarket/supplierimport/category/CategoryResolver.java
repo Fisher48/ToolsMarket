@@ -5,8 +5,10 @@ import ru.fisher.ToolsMarket.supplierimport.model.CategoryProposal;
 
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
 /**
  * Сопоставляет хлебные крошки сайта поставщика с нашим деревом категорий. Ничего не создаёт и не пишет в БД:
@@ -36,6 +38,9 @@ public class CategoryResolver {
         // 1. Существующий лист по самой узкой крошке.
         for (int i = last; i >= 0; i--) {
             Optional<CategoryNode> leaf = bestMatch(tree, keys, i, true);
+            if (leaf.isEmpty()) {
+                leaf = fuzzyLeaf(tree, crumbs.get(i), keys, i);
+            }
             if (leaf.isPresent() && !tree.isRoot(leaf.get())) {
                 return CategoryResolution.existing(leaf.get().id());
             }
@@ -94,6 +99,37 @@ public class CategoryResolver {
         return candidates.stream().max(
                 Comparator.comparingInt((CategoryNode n) -> ancestorOverlap(tree, n, keys, index))
                         .thenComparing(Comparator.comparingLong(CategoryNode::id).reversed()));
+    }
+
+    private static final int MIN_FUZZY_WORDS = 2;
+
+    /**
+     * Нестрогое сопоставление: все слова одного названия входят в другое («Аккумуляторные шуруповёрты» и наши
+     * «Аккумуляторные дрели/шуруповерты»). Только листья, только названия минимум из двух слов с обеих сторон:
+     * одно слово («Пилы», «Дрели») слишком неоднозначно. Побеждает совпадение предков, затем меньшая разница слов.
+     */
+    private Optional<CategoryNode> fuzzyLeaf(CategoryTree tree, String crumb, List<String> keys, int index) {
+        Set<String> crumbWords = CategoryNames.words(crumb);
+        if (crumbWords.size() < MIN_FUZZY_WORDS) {
+            return Optional.empty();
+        }
+        return tree.all().stream()
+                .filter(node -> !tree.isRoot(node) && tree.isLeaf(node))
+                .filter(node -> {
+                    Set<String> words = CategoryNames.words(node.name());
+                    return words.size() >= MIN_FUZZY_WORDS
+                            && (words.containsAll(crumbWords) || crumbWords.containsAll(words));
+                })
+                .max(Comparator.comparingInt((CategoryNode n) -> ancestorOverlap(tree, n, keys, index))
+                        .thenComparing(Comparator.comparingInt((CategoryNode n) -> wordDifference(n, crumbWords)).reversed())
+                        .thenComparing(Comparator.comparingLong(CategoryNode::id).reversed()));
+    }
+
+    private static int wordDifference(CategoryNode node, Set<String> crumbWords) {
+        Set<String> words = CategoryNames.words(node.name());
+        Set<String> common = new HashSet<>(words);
+        common.retainAll(crumbWords);
+        return words.size() + crumbWords.size() - 2 * common.size();
     }
 
     private int ancestorOverlap(CategoryTree tree, CategoryNode node, List<String> keys, int index) {

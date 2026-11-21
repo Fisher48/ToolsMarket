@@ -1,6 +1,8 @@
 package ru.fisher.ToolsMarket.supplierimport.category;
 
+import java.util.LinkedHashSet;
 import java.util.Locale;
+import java.util.Set;
 
 /**
  * Ключ сравнения названий категорий. Регистр, «ё», пунктуация, пробелы и окончания не важны,
@@ -9,6 +11,8 @@ import java.util.Locale;
 public final class CategoryNames {
 
     private static final int MIN_STEM = 3;
+    private static final Set<String> STOP_WORDS = Set.of(
+            "для", "и", "по", "с", "со", "в", "на", "из", "к", "от", "под", "при", "без");
 
     private CategoryNames() {
     }
@@ -33,6 +37,27 @@ public final class CategoryNames {
             key.append(stem(word));
         }
         return key.toString();
+    }
+
+    /**
+     * Основы значимых слов названия (без предлогов и союзов): «Аккумуляторные дрели/шуруповерты» дают
+     * {аккумуляторн, дрел, шуруповерт}. Нужны для сопоставления названий, где одно содержит слова другого.
+     */
+    public static Set<String> words(String name) {
+        Set<String> result = new LinkedHashSet<>();
+        if (name == null) {
+            return result;
+        }
+        String normalized = name.toLowerCase(Locale.ROOT)
+                .replace('ё', 'е')
+                .replaceAll("[^\\p{L}\\p{N}]+", " ")
+                .trim();
+        for (String word : normalized.split(" ")) {
+            if (!word.isEmpty() && !STOP_WORDS.contains(word)) {
+                result.add(stem(word));
+            }
+        }
+        return result;
     }
 
     /**

@@ -24,6 +24,9 @@ class CategoryResolverTest {
     private static final long HAND_GARDEN = 150;
     private static final long HAND_GARDEN_OTHER = 154;
     private static final long TRIMMER_ACCESSORIES_IN_HAND = 900;
+    private static final long CORDLESS_ROOT = 12;
+    private static final long CORDLESS_DRILLS = 1;
+    private static final long CORDLESS_WRENCHES = 11;
 
     private final CategoryResolver resolver = new CategoryResolver();
 
@@ -43,7 +46,10 @@ class CategoryResolverTest {
                 new CategoryNode(TRIMMERS, "Триммеры", GARDEN_ROOT, 0),
                 new CategoryNode(TRIMMER_ACCESSORIES, "Аксессуары для триммеров", TRIMMERS, 43),
                 // Одноимённый лист в другой ветке: должен выбираться по совпадению предков.
-                new CategoryNode(TRIMMER_ACCESSORIES_IN_HAND, "Аксессуары для триммеров", HAND_GARDEN, 0)));
+                new CategoryNode(TRIMMER_ACCESSORIES_IN_HAND, "Аксессуары для триммеров", HAND_GARDEN, 0),
+                new CategoryNode(CORDLESS_ROOT, "Аккумуляторный инструмент", null, 0),
+                new CategoryNode(CORDLESS_DRILLS, "Аккумуляторные дрели/шуруповерты", CORDLESS_ROOT, 23),
+                new CategoryNode(CORDLESS_WRENCHES, "Аккумуляторные гайковерты", CORDLESS_ROOT, 15)));
     }
 
     @Test
@@ -142,5 +148,38 @@ class CategoryResolverTest {
         CategoryResolution result = resolver.resolve(List.of("Аксессуары для триммеров"), tree());
 
         assertThat(result.categoryId()).isEqualTo(TRIMMER_ACCESSORIES);
+    }
+
+    // ---------- Сопоставление по словам ----------
+
+    @Test
+    void crumbWithSubsetOfWordsMatchesExistingLeaf() {
+        CategoryResolution result = resolver.resolve(
+                List.of("Аккумуляторный инструмент", "Аккумуляторные шуруповёрты"), tree());
+
+        assertThat(result.isExisting()).isTrue();
+        assertThat(result.categoryId()).isEqualTo(CORDLESS_DRILLS);
+    }
+
+    @Test
+    void exactNameStillWinsOverWordMatch() {
+        assertThat(resolver.resolve(List.of("Аккумуляторные гайковерты"), tree()).categoryId())
+                .isEqualTo(CORDLESS_WRENCHES);
+    }
+
+    @Test
+    void differentModifierWordIsNotMatched() {
+        CategoryResolution result = resolver.resolve(
+                List.of("Аккумуляторный инструмент", "Аккумуляторные отвертки"), tree());
+
+        assertThat(result.proposal()).isEqualTo(CategoryProposal.under(CORDLESS_ROOT, "Аккумуляторные отвертки"));
+    }
+
+    @Test
+    void singleWordCrumbIsNeverMatchedByWords() {
+        CategoryResolution result = resolver.resolve(
+                List.of("Аккумуляторный инструмент", "Шуруповёрты"), tree());
+
+        assertThat(result.proposal()).isEqualTo(CategoryProposal.under(CORDLESS_ROOT, "Шуруповёрты"));
     }
 }

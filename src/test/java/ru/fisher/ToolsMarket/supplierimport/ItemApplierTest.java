@@ -9,14 +9,20 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ContextConfiguration;
 import org.springframework.transaction.annotation.Transactional;
 import ru.fisher.ToolsMarket.PostgresTestConfig;
+import ru.fisher.ToolsMarket.models.Attribute;
+import ru.fisher.ToolsMarket.models.AttributeType;
 import ru.fisher.ToolsMarket.models.Category;
 import ru.fisher.ToolsMarket.models.Product;
+import ru.fisher.ToolsMarket.models.ProductAttributeValue;
+import ru.fisher.ToolsMarket.repository.AttributeRepository;
 import ru.fisher.ToolsMarket.repository.CategoryRepository;
 import ru.fisher.ToolsMarket.repository.ProductRepository;
 import ru.fisher.ToolsMarket.supplierimport.model.*;
 
 import java.math.BigDecimal;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -31,6 +37,8 @@ class ItemApplierTest {
     private ProductRepository products;
     @Autowired
     private CategoryRepository categories;
+    @Autowired
+    private AttributeRepository attributes;
     @Autowired
     private JdbcTemplate jdbc;
     @PersistenceContext
@@ -189,6 +197,40 @@ class ItemApplierTest {
 
         assertThat(item.getStatus()).isEqualTo(ImportItemStatus.ERROR);
         assertThat(item.getMessage()).contains("Товар удалён");
+    }
+
+    @Test
+    void existingProductGetsOnlyEmptyValuesOfExistingAttributes() {
+        Product product = existingProduct("620.00");
+        Category category = product.getCategories().iterator().next();
+        Attribute weight = attributes.save(Attribute.builder()
+                .name("Вес рабочей части").unit("гр").type(AttributeType.STRING).category(category).sortOrder(1).build());
+        Attribute material = attributes.save(Attribute.builder()
+                .name("Материал").type(AttributeType.STRING).category(category).sortOrder(2).build());
+        product.getAttributeValues().add(ProductAttributeValue.builder()
+                .product(product).attribute(material).value("сталь").sortOrder(2).build());
+        em.flush();
+
+        ImportItem item = foundItem(ImportDecision.AUTO_UPDATE);
+        item.setProductId(product.getId());
+        item.setSpecs(List.of(
+                new SpecValue("Вес рабочей части", "гр", "600"),
+                new SpecValue("Материал", null, "дерево"),
+                new SpecValue("Цвет", null, "красный")));
+
+        applier.apply(item, 1L, new ItemApplier.Context());
+        em.flush();
+
+        Map<String, Object> valueByAttribute = new HashMap<>();
+        for (Map<String, Object> row : jdbc.queryForList(
+                "SELECT a.name AS name, pav.value AS value FROM product_attribute_values pav "
+                        + "JOIN attribute a ON a.id = pav.attribute_id WHERE pav.product_id = ?", product.getId())) {
+            valueByAttribute.put((String) row.get("name"), row.get("value"));
+        }
+        assertThat(valueByAttribute).containsEntry("Вес рабочей части", "600").containsEntry("Материал", "сталь");
+        assertThat(valueByAttribute).doesNotContainKey("Цвет");
+        assertThat(attributes.findByCategoryIdOrderBySortOrder(category.getId())).hasSize(2);
+        assertThat(weight.getId()).isNotNull();
     }
 
     // ---------- Новый товар ----------
