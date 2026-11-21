@@ -1,0 +1,62 @@
+<html><body><main class="b2b-search-page" aria-labelledby="b2b-search-title">
+	<header class="b2b-search-hero">
+		<div>
+			<p class="b2b-page-eyebrow">Каталог Bohrer</p>
+			<h1 id="b2b-search-title">Поиск товара</h1>
+			<p>Ищите по названию, артикулу, коду 1С или штрихкоду.</p>
+		</div>
+		<form class="b2b-catalog-search b2b-search-form"
+			  action="/search/"
+			  method="get"
+			  role="search"
+			  data-b2b-voice-search
+			  data-analytics-form="catalog_search">
+			<label for="b2b-search-query">Что нужно найти</label>
+									<div>
+				<input id="b2b-search-query"
+					   type="search"
+					   name="q"
+					   value="zzqqxx999"
+					   placeholder="Название, артикул, код 1С или штрихкод"
+					   autocomplete="off">
+				<button class="b2b-voice-search"
+						type="button"
+						hidden
+						aria-label="Найти товар голосом"
+						aria-pressed="false"
+						data-b2b-voice-button>
+				</button>
+				<button type="submit">Найти</button>
+			</div>
+			<p class="b2b-voice-search__status" aria-live="polite" data-b2b-voice-status></p>
+		</form>
+	</header>
+    <a class="b2b-catalog-availability-toggle"
+       href="/search/?q=zzqqxx999&amp;only_in_stock=Y" rel="nofollow"
+       role="switch" aria-checked="false">
+        <span class="b2b-catalog-availability-toggle__mark" aria-hidden="true">✓</span>
+        <span class="b2b-catalog-availability-toggle__copy"><strong>Только в наличии</strong></span>
+    </a>
+			<section class="b2b-registration-promo b2b-registration-promo--search" aria-label="Оптовые цены">
+			<div class="b2b-registration-promo__mark" aria-hidden="true">%</div>
+			<div class="b2b-registration-promo__copy">
+				<strong>Подбирайте товары сейчас — корзина сохранится</strong>
+				<span>На странице показана РРЦ. После проверки заявки заказ пересчитается по условиям вашей компании.</span>
+			</div>
+			<div class="b2b-registration-promo__actions">
+				<a class="b2b-registration-promo__primary"
+				   href="/auth/registration/?source=search&amp;backurl=%2Fsearch%2F%3Fq%3Dzzqqxx999"
+				   data-analytics="registration_start_search">Получить оптовые цены</a>
+				<a href="/auth/?backurl=%2Fsearch%2F%3Fq%3Dzzqqxx999">Уже есть доступ? Войти</a>
+			</div>
+		</section>
+			<section class="b2b-search-empty">
+			<span aria-hidden="true">⌕</span>
+			<h2>Ничего не найдено</h2>
+			<p>Проверьте артикул, попробуйте убрать лишние слова или выберите товарную группу.</p>
+			<div class="b2b-search-empty__actions">
+				<a href="/catalog/">Выбрать в каталоге <span aria-hidden="true">→</span></a>
+				<a href="/help/">Помощь с заказом</a>
+			</div>
+		</section>
+	</main></body></html>
