@@ -23,7 +23,7 @@ import java.util.Optional;
 public class CategoryProvisioner {
 
     static final String OTHER_NAME = "Прочие";
-    static final String OTHER_TITLE = "prochie";
+    public static final String OTHER_TITLE = "prochie";
     private static final int MAX_NAME = 255;
     private static final int MAX_TITLE = 250;
 

@@ -1,0 +1,253 @@
+package ru.fisher.ToolsMarket.supplierimport;
+
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.data.domain.Page;
+import org.springframework.test.context.ContextConfiguration;
+import org.springframework.transaction.annotation.Transactional;
+import ru.fisher.ToolsMarket.PostgresTestConfig;
+import ru.fisher.ToolsMarket.supplierimport.model.*;
+import ru.fisher.ToolsMarket.supplierimport.repository.ImportItemRepository;
+import ru.fisher.ToolsMarket.supplierimport.repository.ImportJobRepository;
+
+import java.math.BigDecimal;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+@SpringBootTest
+@ContextConfiguration(initializers = PostgresTestConfig.class)
+@Transactional
+class ImportItemServiceTest {
+
+    @Autowired
+    private ImportItemService service;
+    @Autowired
+    private ImportJobRepository jobs;
+    @Autowired
+    private ImportItemRepository items;
+
+    private Long jobId() {
+        ImportJob job = new ImportJob();
+        job.setFileName("test.xlsx");
+        return jobs.save(job).getId();
+    }
+
+    private ImportItem item(Long jobId, int row, ImportItemStatus status, ImportDecision decision) {
+        ImportItem item = new ImportItem();
+        item.setJobId(jobId);
+        item.setRowNum(row);
+        item.setRawText("позиция " + row);
+        item.setStatus(status);
+        item.setDecision(decision);
+        item.setProposedPrice(new BigDecimal("100.00"));
+        item.setFinalPrice(new BigDecimal("100.00"));
+        return items.save(item);
+    }
+
+    // ---------- Разбор цены ----------
+
+    @Test
+    void parsesPricesWithSpacesAndComma() {
+        assertThat(ImportItemService.parsePrice("1 790,50")).isEqualByComparingTo("1790.50");
+        assertThat(ImportItemService.parsePrice(" 640 ")).isEqualByComparingTo("640");
+        assertThat(ImportItemService.parsePrice("24\u00A0469.9")).isEqualByComparingTo("24469.90");
+    }
+
+    @Test
+    void blankPriceMeansNoChange() {
+        assertThat(ImportItemService.parsePrice(null)).isNull();
+        assertThat(ImportItemService.parsePrice("  ")).isNull();
+    }
+
+    @Test
+    void rejectsBadPrices() {
+        assertThatThrownBy(() -> ImportItemService.parsePrice("abc")).isInstanceOf(ImportValidationException.class);
+        assertThatThrownBy(() -> ImportItemService.parsePrice("0")).isInstanceOf(ImportValidationException.class);
+        assertThatThrownBy(() -> ImportItemService.parsePrice("-5")).isInstanceOf(ImportValidationException.class);
+        assertThatThrownBy(() -> ImportItemService.parsePrice("10,123")).isInstanceOf(ImportValidationException.class);
+        assertThatThrownBy(() -> ImportItemService.parsePrice("99999999999")).isInstanceOf(ImportValidationException.class);
+    }
+
+    // ---------- Действия ----------
+
+    @Test
+    void approveWithEditedPriceStoresPriceAndFlag() {
+        Long job = jobId();
+        ImportItem item = item(job, 1, ImportItemStatus.FOUND, ImportDecision.NEEDS_APPROVAL);
+
+        service.act(job, item.getId(), "approve", "125,5");
+
+        ImportItem reloaded = items.findById(item.getId()).orElseThrow();
+        assertThat(reloaded.isApproved()).isTrue();
+        assertThat(reloaded.isRejected()).isFalse();
+        assertThat(reloaded.getFinalPrice()).isEqualByComparingTo("125.50");
+    }
+
+    @Test
+    void approveWithoutAnyPriceIsRefused() {
+        Long job = jobId();
+        ImportItem item = item(job, 1, ImportItemStatus.FOUND, ImportDecision.MANUAL_PRICE);
+        item.setFinalPrice(null);
+        items.save(item);
+
+        assertThatThrownBy(() -> service.act(job, item.getId(), "approve", ""))
+                .isInstanceOf(ImportValidationException.class)
+                .hasMessageContaining("цену");
+    }
+
+    @Test
+    void rejectAndResetToggleFlagsAndRestoreProposedPrice() {
+        Long job = jobId();
+        ImportItem item = item(job, 1, ImportItemStatus.FOUND, ImportDecision.NEEDS_APPROVAL);
+
+        service.act(job, item.getId(), "approve", "999");
+        service.act(job, item.getId(), "reject", null);
+        ImportItem rejected = items.findById(item.getId()).orElseThrow();
+        assertThat(rejected.isRejected()).isTrue();
+        assertThat(rejected.isApproved()).isFalse();
+
+        service.act(job, item.getId(), "reset", null);
+        ImportItem reset = items.findById(item.getId()).orElseThrow();
+        assertThat(reset.isRejected()).isFalse();
+        assertThat(reset.getFinalPrice()).isEqualByComparingTo("100");
+    }
+
+    @Test
+    void cannotChangeForeignAppliedOrNotFoundItems() {
+        Long job = jobId();
+        Long otherJob = jobId();
+        ImportItem foreign = item(otherJob, 1, ImportItemStatus.FOUND, ImportDecision.NEW);
+        ImportItem applied = item(job, 2, ImportItemStatus.FOUND, ImportDecision.NEW);
+        applied.setAppliedAt(java.time.Instant.now());
+        items.save(applied);
+        ImportItem notFound = item(job, 3, ImportItemStatus.NOT_FOUND, null);
+
+        assertThatThrownBy(() -> service.act(job, foreign.getId(), "approve", "1"))
+                .isInstanceOf(ImportValidationException.class);
+        assertThatThrownBy(() -> service.act(job, applied.getId(), "approve", "1"))
+                .hasMessageContaining("уже применена");
+        assertThatThrownBy(() -> service.act(job, notFound.getId(), "approve", "1"))
+                .isInstanceOf(ImportValidationException.class);
+        assertThatThrownBy(() -> service.act(job, foreign.getId() + 1000, "approve", "1"))
+                .isInstanceOf(ImportValidationException.class);
+    }
+
+    @Test
+    void unknownActionIsRefused() {
+        Long job = jobId();
+        ImportItem item = item(job, 1, ImportItemStatus.FOUND, ImportDecision.NEW);
+
+        assertThatThrownBy(() -> service.act(job, item.getId(), "delete", null))
+                .isInstanceOf(ImportValidationException.class);
+    }
+
+    // ---------- Массовое утверждение ----------
+
+    @Test
+    void approveAllTouchesOnlyChosenDecisionWithPrice() {
+        Long job = jobId();
+        ImportItem target = item(job, 1, ImportItemStatus.FOUND, ImportDecision.NEEDS_APPROVAL);
+        ImportItem otherDecision = item(job, 2, ImportItemStatus.FOUND, ImportDecision.NEW_NEEDS_APPROVAL);
+        ImportItem noPrice = item(job, 3, ImportItemStatus.FOUND, ImportDecision.NEEDS_APPROVAL);
+        noPrice.setFinalPrice(null);
+        items.save(noPrice);
+        ImportItem rejected = item(job, 4, ImportItemStatus.FOUND, ImportDecision.NEEDS_APPROVAL);
+        rejected.setRejected(true);
+        items.save(rejected);
+
+        int count = service.approveAll(job, ImportDecision.NEEDS_APPROVAL);
+
+        assertThat(count).isEqualTo(1);
+        assertThat(items.findById(target.getId()).orElseThrow().isApproved()).isTrue();
+        assertThat(items.findById(otherDecision.getId()).orElseThrow().isApproved()).isFalse();
+        assertThat(items.findById(noPrice.getId()).orElseThrow().isApproved()).isFalse();
+        assertThat(items.findById(rejected.getId()).orElseThrow().isApproved()).isFalse();
+    }
+
+    @Test
+    void approveAllRefusesDecisionsThatAreSafeAlready() {
+        Long job = jobId();
+
+        assertThatThrownBy(() -> service.approveAll(job, ImportDecision.MANUAL_PRICE))
+                .isInstanceOf(ImportValidationException.class);
+        assertThatThrownBy(() -> service.approveAll(job, null)).isInstanceOf(ImportValidationException.class);
+    }
+
+    // ---------- Фильтры и сводка ----------
+
+    @Test
+    void pageFiltersByDecisionStatusAndJob() {
+        Long job = jobId();
+        Long other = jobId();
+        item(job, 1, ImportItemStatus.FOUND, ImportDecision.NEW);
+        item(job, 2, ImportItemStatus.FOUND, ImportDecision.AUTO_UPDATE);
+        item(job, 3, ImportItemStatus.NOT_FOUND, null);
+        item(other, 1, ImportItemStatus.FOUND, ImportDecision.NEW);
+
+        Page<ImportItem> all = service.page(job, new ImportItemService.ItemFilter(null, null, null), 0);
+        Page<ImportItem> news = service.page(job, new ImportItemService.ItemFilter(ImportDecision.NEW, null, null), 0);
+        Page<ImportItem> missing = service.page(job, new ImportItemService.ItemFilter(null, ImportItemStatus.NOT_FOUND, null), 0);
+
+        assertThat(all.getTotalElements()).isEqualTo(3);
+        assertThat(news.getContent()).extracting(ImportItem::getRowNum).containsExactly(1);
+        assertThat(missing.getTotalElements()).isEqualTo(1);
+    }
+
+    @Test
+    void summaryCountsStatusesDecisionsAndProposals() {
+        Long job = jobId();
+        ImportItem a = item(job, 1, ImportItemStatus.FOUND, ImportDecision.NEW);
+        a.setCategoryProposal(CategoryProposal.newBranch("Мебель", "Стеллажи"));
+        items.save(a);
+        ImportItem b = item(job, 2, ImportItemStatus.FOUND, ImportDecision.NEW);
+        b.setCategoryProposal(CategoryProposal.newBranch("Мебель", "Стеллажи"));
+        items.save(b);
+        item(job, 3, ImportItemStatus.ERROR, null);
+
+        ImportItemService.JobSummary summary = service.summary(job);
+
+        assertThat(summary.byStatus()).containsEntry(ImportItemStatus.FOUND, 2L).containsEntry(ImportItemStatus.ERROR, 1L);
+        assertThat(summary.byDecision()).containsEntry(ImportDecision.NEW, 2L);
+        assertThat(summary.proposals()).hasSize(1);
+        assertThat(summary.proposals().get(0).count()).isEqualTo(2);
+        assertThat(summary.proposals().get(0).parentName()).contains("Мебель");
+    }
+
+    // ---------- Предложения категорий ----------
+
+    @Test
+    void rejectProposalClearsItForAllMatchingItems() {
+        Long job = jobId();
+        CategoryProposal proposal = CategoryProposal.under(106L, "Зубила");
+        ImportItem a = item(job, 1, ImportItemStatus.FOUND, ImportDecision.NEW);
+        a.setCategoryProposal(proposal);
+        items.save(a);
+        ImportItem other = item(job, 2, ImportItemStatus.FOUND, ImportDecision.NEW);
+        other.setCategoryProposal(CategoryProposal.under(106L, "Кусачки"));
+        items.save(other);
+
+        int count = service.rejectProposal(job, proposal);
+
+        assertThat(count).isEqualTo(1);
+        assertThat(items.findById(a.getId()).orElseThrow().getCategoryProposal()).isNull();
+        assertThat(items.findById(other.getId()).orElseThrow().getCategoryProposal()).isNotNull();
+    }
+
+    @Test
+    void renameProposalReplacesNameButKeepsParent() {
+        Long job = jobId();
+        CategoryProposal proposal = CategoryProposal.under(106L, "Зубила");
+        ImportItem a = item(job, 1, ImportItemStatus.FOUND, ImportDecision.NEW);
+        a.setCategoryProposal(proposal);
+        items.save(a);
+
+        service.renameProposal(job, proposal, "  Зубила и долота ");
+
+        CategoryProposal renamed = items.findById(a.getId()).orElseThrow().getCategoryProposal();
+        assertThat(renamed).isEqualTo(CategoryProposal.under(106L, "Зубила и долота"));
+        assertThatThrownBy(() -> service.renameProposal(job, renamed, " "))
+                .isInstanceOf(ImportValidationException.class);
+    }
+}

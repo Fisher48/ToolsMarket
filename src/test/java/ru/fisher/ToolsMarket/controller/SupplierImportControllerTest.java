@@ -1,0 +1,218 @@
+package ru.fisher.ToolsMarket.controller;
+
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.security.test.context.support.WithMockUser;
+import org.springframework.test.context.ContextConfiguration;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.web.servlet.MockMvc;
+import ru.fisher.ToolsMarket.PostgresTestConfig;
+import ru.fisher.ToolsMarket.service.CurrentUserService;
+import ru.fisher.ToolsMarket.supplierimport.ImportItemService;
+import ru.fisher.ToolsMarket.supplierimport.ImportValidationException;
+import ru.fisher.ToolsMarket.supplierimport.ManualExport;
+import ru.fisher.ToolsMarket.supplierimport.SupplierImportService;
+import ru.fisher.ToolsMarket.supplierimport.model.*;
+
+import java.math.BigDecimal;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.when;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+
+@SpringBootTest
+@AutoConfigureMockMvc(addFilters = false)
+@ContextConfiguration(initializers = PostgresTestConfig.class)
+class SupplierImportControllerTest {
+
+    @Autowired
+    private MockMvc mockMvc;
+
+    @MockitoBean
+    private SupplierImportService service;
+    @MockitoBean
+    private ImportItemService itemService;
+    @MockitoBean
+    private ManualExport manualExport;
+    @MockitoBean
+    private CurrentUserService currentUserService;
+
+    private static ImportJob job(ImportJobStatus status) {
+        ImportJob job = new ImportJob();
+        job.setId(7L);
+        job.setFileName("AllProducts.xlsx");
+        job.setStatus(status);
+        job.setTotal(10);
+        job.setProcessed(4);
+        return job;
+    }
+
+    private static ImportItem item(long id, ImportDecision decision) {
+        ImportItem item = new ImportItem();
+        item.setId(id);
+        item.setJobId(7L);
+        item.setRowNum((int) id);
+        item.setRawText("1010-02-FR0600 Молоток 600г. Sturm!");
+        item.setRoute(Route.STURM);
+        item.setStatus(ImportItemStatus.FOUND);
+        item.setDecision(decision);
+        item.setSku("1010-02-FR0600");
+        item.setName("Молоток слесарный 600 г");
+        item.setSourceUrl("https://sturmtools.ru/catalog/molotki/x/");
+        item.setSourceSite("sturmtools.ru");
+        item.setCurrentPrice(new BigDecimal("600.00"));
+        item.setProposedPrice(new BigDecimal("640.00"));
+        item.setFinalPrice(new BigDecimal("640.00"));
+        item.setMessage("Цена с неофициального сайта sturmtools.ru");
+        return item;
+    }
+
+    private void stubJobPage(ImportJobStatus status) {
+        ImportItem existing = item(1, ImportDecision.NEEDS_APPROVAL);
+        existing.setProductId(15L);
+        ImportItem created = item(2, ImportDecision.NEW_NEEDS_APPROVAL);
+        created.setCategoryProposal(CategoryProposal.under(106L, "Зубила"));
+        ImportItem manual = item(3, ImportDecision.MANUAL_PRICE);
+        manual.setFinalPrice(null);
+        manual.setProposedPrice(null);
+        ImportItem applied = item(4, ImportDecision.AUTO_UPDATE);
+        applied.setAppliedAt(java.time.Instant.now());
+
+        when(service.findJob(7L)).thenReturn(Optional.of(job(status)));
+        when(itemService.page(eq(7L), any(), eq(0)))
+                .thenReturn(new PageImpl<>(List.of(existing, created, manual, applied), PageRequest.of(0, 100), 250));
+        when(itemService.categoryNames(any())).thenReturn(Map.of());
+        when(itemService.summary(7L)).thenReturn(new ImportItemService.JobSummary(
+                Map.of(ImportItemStatus.FOUND, 4L, ImportItemStatus.ERROR, 1L, ImportItemStatus.SKIPPED, 3L),
+                Map.of(ImportDecision.NEEDS_APPROVAL, 1L, ImportDecision.NEW_NEEDS_APPROVAL, 1L),
+                1L,
+                List.of(new ImportItemService.ProposalGroup(CategoryProposal.under(106L, "Зубила"), "Слесарный инструмент", 1))));
+    }
+
+    @Test
+    @WithMockUser(roles = "ADMIN")
+    void jobPageRenders() throws Exception {
+        stubJobPage(ImportJobStatus.READY);
+
+        mockMvc.perform(get("/admin/supplier-import/7").with(csrf()))
+                .andExpect(status().isOk())
+                .andExpect(view().name("admin/supplier-import/job"))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("AllProducts.xlsx")))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("Молоток слесарный 600 г")))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("Нужно согласовать")))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("«Зубила»")))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("Слесарный инструмент")))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("Применить")))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("Повторить ошибки")))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("+6,7 %")));
+    }
+
+    @Test
+    @WithMockUser(roles = "ADMIN")
+    void jobPageWhileRunningHidesApplyAndRowActions() throws Exception {
+        stubJobPage(ImportJobStatus.RUNNING);
+
+        mockMvc.perform(get("/admin/supplier-import/7").with(csrf()))
+                .andExpect(status().isOk())
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("Пауза")))
+                .andExpect(content().string(org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString("name=\"price\""))))
+                .andExpect(content().string(org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString("Утвердить все"))));
+    }
+
+    @Test
+    @WithMockUser(roles = "ADMIN")
+    void unknownJobIsNotFound() throws Exception {
+        when(service.findJob(99L)).thenReturn(Optional.empty());
+
+        mockMvc.perform(get("/admin/supplier-import/99").with(csrf()))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    @WithMockUser(roles = "ADMIN")
+    void indexRendersJobs() throws Exception {
+        when(service.recentJobs()).thenReturn(List.of(job(ImportJobStatus.PAUSED)));
+
+        mockMvc.perform(get("/admin/supplier-import").with(csrf()))
+                .andExpect(status().isOk())
+                .andExpect(view().name("admin/supplier-import/index"))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("AllProducts.xlsx")))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("4 / 10")));
+    }
+
+    @Test
+    @WithMockUser(roles = "ADMIN")
+    void progressReturnsJson() throws Exception {
+        when(service.findJob(7L)).thenReturn(Optional.of(job(ImportJobStatus.RUNNING)));
+
+        mockMvc.perform(get("/admin/supplier-import/7/progress"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("RUNNING"))
+                .andExpect(jsonPath("$.active").value(true))
+                .andExpect(jsonPath("$.percent").value(40))
+                .andExpect(jsonPath("$.processed").value(4));
+    }
+
+    @Test
+    @WithMockUser(roles = "ADMIN")
+    void validationErrorOnItemActionRedirectsBackWithMessage() throws Exception {
+        doThrow(new ImportValidationException("Укажите цену перед утверждением"))
+                .when(itemService).act(eq(7L), eq(3L), eq("approve"), any());
+
+        mockMvc.perform(post("/admin/supplier-import/7/items/3")
+                        .param("action", "approve")
+                        .param("returnQuery", "decision=MANUAL_PRICE&page=1")
+                        .with(csrf()))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/admin/supplier-import/7?decision=MANUAL_PRICE&page=1"))
+                .andExpect(flash().attributeExists("error"));
+    }
+
+    @Test
+    @WithMockUser(roles = "ADMIN")
+    void unsafeReturnQueryIsIgnored() throws Exception {
+        mockMvc.perform(post("/admin/supplier-import/7/items/3")
+                        .param("action", "save")
+                        .param("returnQuery", "//evil.example/")
+                        .with(csrf()))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/admin/supplier-import/7"));
+    }
+
+    @Test
+    @WithMockUser(roles = "ADMIN")
+    void applyOnWrongStateShowsErrorInsteadOfRedirectingToOrders() throws Exception {
+        doThrow(new ImportValidationException("Применить можно только после окончания обработки"))
+                .when(service).startApply(eq(7L), any());
+
+        mockMvc.perform(post("/admin/supplier-import/7/apply").with(csrf()))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/admin/supplier-import/7"))
+                .andExpect(flash().attributeExists("error"));
+    }
+
+    @Test
+    @WithMockUser(roles = "ADMIN")
+    void wrongFileTypeIsRejectedBeforeCreatingJob() throws Exception {
+        org.springframework.mock.web.MockMultipartFile file = new org.springframework.mock.web.MockMultipartFile(
+                "file", "list.txt", "text/plain", "abc".getBytes());
+
+        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart("/admin/supplier-import/upload")
+                        .file(file).with(csrf()))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/admin/supplier-import"))
+                .andExpect(flash().attributeExists("error"));
+    }
+}
