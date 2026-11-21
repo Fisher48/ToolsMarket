@@ -21,15 +21,18 @@ public class RowClassifier {
     // Проверяется ТИП товара (первое слово названия после артикула), а не подстрока:
     // «Дрель шуруповерт» и «Мотоблок ... редуктор-алюм» пропускать нельзя.
     // Паттерны сравниваются с целым словом: «шуруп» ловит «шурупы», но не «шуруповерт».
+    // Тип товара ищем среди первых HEAD_WORDS слов, пропуская определения («Монтажный уголок»,
+    // «Угольные щетки», «СТАЛЬНОЙ ШАРИК», «ПРОМ Саморез»). Любое другое слово (в том числе предлог)
+    // обрывает просмотр: «Насадка для саморезов» и «Набор для уборки… щетка» не пропускаем.
     private static final List<Pattern> STOP_WORDS = List.of(
             stop("саморез(?:ы|а|ов|ам|ами)?"),
-            stop("уголок|уголка|уголки|уголков"),
+            stop("уголок|уголка|уголки|уголков|уголком"),
             stop("стартер(?:ы|а|ов)?"),
             stop("шарик(?:и|а|ов)?"),
             stop("шуруп(?:ы|а|ов)?"),
             stop("щетк(?:а|и|е|у|ой|ами)"),
             stop("якорь|якоря|якорей"),
-            stop("фильтр(?:ы|а|ов)?"),
+            stop("фильтр(?:ы|а|ов|ом|у|е|ами)?"),
             stop("ствол(?:ы|а|ов)?"),
             stop("статор(?:ы|а|ов)?"),
             stop("сальник(?:и|а|ов)?"),
@@ -47,10 +50,19 @@ public class RowClassifier {
     private static final List<String> PART_WORD_PREFIXES = List.of(
             "собачк", "корпус", "гофр", "крышк", "шестерн", "подшипник", "пружин",
             "держател", "прокладк", "кольц", "колпачк", "патрубок", "патрубк", "шайб",
-            "гайк", "болт", "кожух", "рукоятк", "шток", "поршен", "поршн", "клапан",
-            "вкладыш", "муфт", "шкив", "ремень", "ремн", "трос", "прокладок");
-    // Короткие слова, которые нельзя сравнивать по началу («вал» ловил бы «валик», «ось» — «осветитель»).
-    private static final List<String> PART_WORDS_EXACT = List.of("вал", "вала", "ось", "оси");
+            "кожух", "рукоятк", "шток", "поршен", "поршн", "клапан", "вкладыш", "муфт",
+            "шкив", "ремень", "ремн", "трос", "фланец", "фланц", "храповик");
+    // Короткие слова, которые нельзя сравнивать по началу: «вал» ловил бы «валик», «болт» — «болторез»,
+    // «гайк» — «гайковерт».
+    private static final List<String> PART_WORDS_EXACT = List.of(
+            "вал", "вала", "ось", "оси",
+            "болт", "болты", "болта", "болтов",
+            "гайка", "гайки", "гайку", "гаек");
+
+    private static final int HEAD_WORDS = 3;
+    // Окончания прилагательных: «монтажный», «угольные», «соединительная»…
+    private static final Pattern ADJECTIVE = Pattern.compile(
+            ".{2,}(?:ый|ий|ой|ая|яя|ое|ее|ые|ие|ую|юю)");
 
     // ---------- Маршрутизация ----------
     private static final Pattern STURM_BRAND =
@@ -111,21 +123,39 @@ public class RowClassifier {
 
     private ImportItemStatus detectStatus(String nameText) {
         List<String> words = cyrillicWords(nameText);
-        if (words.isEmpty()) {
-            return ImportItemStatus.PENDING;
-        }
-        String type = words.get(0);
-        if (matchesStopWord(type)) {
-            return ImportItemStatus.SKIPPED;
-        }
-        if (isPartWord(type)) {
-            for (int i = 1; i < words.size(); i++) {
-                if (matchesStopWord(words.get(i))) {
-                    return ImportItemStatus.SKIPPED_PART;
+        int limit = Math.min(words.size(), HEAD_WORDS);
+        for (int i = 0; i < limit; i++) {
+            String original = words.get(i);
+            String word = normalizeWord(original);
+            if (matchesStopWord(word)) {
+                return ImportItemStatus.SKIPPED;
+            }
+            if (isPartWord(word)) {
+                // Запчасть: стоп-слово дальше в названии («СОБАЧКА СТАРТЕРА», «Фланец редуктора»).
+                for (int j = i + 1; j < words.size(); j++) {
+                    if (matchesStopWord(normalizeWord(words.get(j)))) {
+                        return ImportItemStatus.SKIPPED_PART;
+                    }
                 }
+                return ImportItemStatus.PENDING;
+            }
+            if (!isModifier(original, word)) {
+                return ImportItemStatus.PENDING;
             }
         }
         return ImportItemStatus.PENDING;
+    }
+
+    /** Определение перед типом товара: прилагательное или бренд капсом («ПРОМ Саморез»). */
+    private static boolean isModifier(String original, String normalized) {
+        if (ADJECTIVE.matcher(normalized).matches()) {
+            return true;
+        }
+        return original.length() >= 3 && original.equals(original.toUpperCase(Locale.ROOT));
+    }
+
+    private static String normalizeWord(String word) {
+        return word.toLowerCase(Locale.ROOT).replace('ё', 'е');
     }
 
     private static boolean matchesStopWord(String word) {
@@ -149,10 +179,10 @@ public class RowClassifier {
         return false;
     }
 
-    /** Кириллические слова в нижнем регистре, «ё» → «е». Дефис и точки разделяют слова. */
+    /** Кириллические слова в исходном регистре. Дефис и точки разделяют слова. */
     private static List<String> cyrillicWords(String text) {
         List<String> words = new ArrayList<>();
-        Matcher m = FIRST_CYRILLIC_WORD.matcher(text.toLowerCase(Locale.ROOT).replace('ё', 'е'));
+        Matcher m = FIRST_CYRILLIC_WORD.matcher(text);
         while (m.find()) {
             words.add(m.group());
         }

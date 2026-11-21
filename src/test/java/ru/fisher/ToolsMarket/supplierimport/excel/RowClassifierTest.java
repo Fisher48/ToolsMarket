@@ -51,11 +51,44 @@ class RowClassifierTest {
 
     @ParameterizedTest
     @ValueSource(strings = {
+            "Монтажный уголок, оцинк. 40х40х40х1,8 мм (50 шт.), поштучно",
+            "Усиленный уголок, оцинк. 70х70х55 мм (20 шт.), поштучно",
+            "Соединительный уголок, оцинк. 90х90х65 мм (20 шт.), поштучно",
+            "Монтажная пластина, оцинк. 200х300х1,8 мм (10 шт.), поштучно",
+            "Угольные щетки 04-132 аналог Интерскол УШМ-125/1400ЭЛ 6*9*16 мм",
+            "СТАЛЬНОЙ ШАРИК 4.8,2160028,MAKITA",
+            "ПРОМ Саморез 4,2х51 по металлу полусфера с пресс-шайбой, оцинк., острый",
+            "ПРОМ Саморезы по ГВЛ 3,9х45,потай,двухзаходная резьба,оксид"
+    })
+    void skipsWhenStopWordFollowsModifiers(String text) {
+        assertThat(classify(text).status()).isEqualTo(ImportItemStatus.SKIPPED);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {
+            "Насадка магнитная для саморезов СИЛАЧ 8х48мм, Cr-V, 6-гр гол, 2шт/уп",
+            "Набор для уборки InLoran совок и щетка",
+            "Дрель-шуруповерт аккум. ХОПЕР ДА -10/12/35-2АК (12В, 35Н*м, 2акк 2А*ч,кейс)",
+            "Болторез 450 мм СИЛАЧ (1/10)",
+            "Гайковерт ударный аккум, 650Нм, BL, 18V UNI-M, Stavr SWI 18BL-650V",
+            "Корщетка-насадка для УШМ Sturm! тип \"чашка\" М14, D100мм",
+            "Грунтозацеп для Окучивания Forza (ПАРА) ГМБ.S32 585.120 сплошной обод , 6-гранная сквозная втулка",
+            "ШАЙБА 25,3469485,MAKITA"
+    })
+    void doesNotSkipWhenStopWordIsNotTheProductType(String text) {
+        assertThat(classify(text).status()).isEqualTo(ImportItemStatus.PENDING);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {
             "00001957200 СОБАЧКА СТАРТЕРА FS-400-550,BT-121,TS-420 FARMERTEC,PJ12026,FARMERTEC",
             "HAG13125TJE-19 КОРПУС РЕДУКТОРА /HEAD SHELL/ HANSKONNER",
-            "315120110919200 UAZ Гофра воздуш.фильтра УАЗ (ОАО УАЗ )"
+            "315120110919200 UAZ Гофра воздуш.фильтра УАЗ (ОАО УАЗ )",
+            "Фланец редуктора (гайка М*10 1,25левая самоконтрящаяся, шайба редуктора, шайба ножа, чашка)",
+            "Храповик стартера б/триммера с лёгким стартом 43сс/52сс",
+            "Бензиновый патрубок 43сс/52сс с фильтром для б/триммера"
     })
-    void marksSparePartsSeparately(String text) {
+    void marksSparePartsWhenPartWordPrecedesStopWord(String text) {
         assertThat(classify(text).status()).isEqualTo(ImportItemStatus.SKIPPED_PART);
     }
 
