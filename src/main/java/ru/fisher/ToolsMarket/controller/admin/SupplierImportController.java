@@ -182,6 +182,17 @@ public class SupplierImportController {
         return "redirect:" + BASE + "/" + id;
     }
 
+    @PostMapping("/{id}/recategorize")
+    public String recategorize(@PathVariable Long id, RedirectAttributes flash) {
+        try {
+            int count = itemService.recategorize(id);
+            flash.addFlashAttribute("message", "Категории подобраны заново, изменено позиций: " + count);
+        } catch (ImportValidationException e) {
+            flash.addFlashAttribute("error", e.getMessage());
+        }
+        return "redirect:" + BASE + "/" + id;
+    }
+
     @PostMapping("/{id}/proposals/reject")
     public String rejectProposal(@PathVariable Long id,
                                  @RequestParam(required = false) Long parentId,

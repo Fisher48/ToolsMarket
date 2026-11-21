@@ -205,6 +205,17 @@ class SupplierImportControllerTest {
 
     @Test
     @WithMockUser(roles = "ADMIN")
+    void recategorizeRedirectsWithCount() throws Exception {
+        when(itemService.recategorize(7L)).thenReturn(3);
+
+        mockMvc.perform(post("/admin/supplier-import/7/recategorize").with(csrf()))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/admin/supplier-import/7"))
+                .andExpect(flash().attribute("message", org.hamcrest.Matchers.containsString("3")));
+    }
+
+    @Test
+    @WithMockUser(roles = "ADMIN")
     void wrongFileTypeIsRejectedBeforeCreatingJob() throws Exception {
         org.springframework.mock.web.MockMultipartFile file = new org.springframework.mock.web.MockMultipartFile(
                 "file", "list.txt", "text/plain", "abc".getBytes());

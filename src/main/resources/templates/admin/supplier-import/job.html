@@ -161,6 +161,10 @@
                         <button class="btn btn-sm btn-primary">Показать</button>
                     </form>
                     <div class="d-flex gap-2" th:if="${!job.status.active}">
+                        <form th:action="@{/admin/supplier-import/{id}/recategorize(id=${job.id})}" method="post"
+                              onsubmit="return confirm('Подобрать категории заново для новых, ещё не применённых товаров? Ручные изменения категорий сбросятся.');">
+                            <button class="btn btn-sm btn-outline-secondary">Пересчитать категории</button>
+                        </form>
                         <form th:action="@{/admin/supplier-import/{id}/approve-all(id=${job.id})}" method="post"
                               onsubmit="return confirm('Утвердить все позиции «Нужно согласовать»?');">
                             <input type="hidden" name="decision" value="NEEDS_APPROVAL">

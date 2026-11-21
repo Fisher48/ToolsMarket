@@ -26,7 +26,12 @@ public class ProductAttributeWriter {
         /** Новое значение заменяет прежнее. */
         REPLACE,
         /** Пишем только туда, где значения ещё нет или оно пустое; ручные правки не трогаем. */
-        FILL_EMPTY
+        FILL_EMPTY,
+        /**
+         * Как FILL_EMPTY, но новые атрибуты не создаются: заполняются только пустые значения атрибутов,
+         * которые уже есть в категории. Для существующих товаров, чью структуру характеристик не меняем.
+         */
+        FILL_EXISTING_ATTRIBUTES
     }
 
     private final AttributeRepository attributeRepository;
@@ -51,6 +56,9 @@ public class ProductAttributeWriter {
             }
             Attribute attribute = AttributeMatcher.find(attributes, spec.name(), spec.unit()).orElse(null);
             if (attribute == null) {
+                if (mode == Mode.FILL_EXISTING_ATTRIBUTES) {
+                    continue;
+                }
                 attribute = attributeRepository.save(Attribute.builder()
                         .name(spec.name().trim())
                         .unit(blankToNull(spec.unit()))

@@ -127,6 +127,7 @@ public class ItemApplier {
             }
             applySource(product, item);
             attachImages(product, images);
+            fillEmptySpecs(product, item);
             products.save(product);
         });
     }
@@ -237,6 +238,20 @@ public class ItemApplier {
             product.setSourceUrl(item.getSourceUrl());
             product.setSourceSite(item.getSourceSite());
             product.setSourceCheckedAt(Instant.now());
+        }
+    }
+
+    /**
+     * Существующему товару дозаполняются только пустые значения уже заведённых атрибутов его категорий.
+     * Новые атрибуты не создаются, непустые значения (в том числе ручные правки) не меняются.
+     */
+    private void fillEmptySpecs(Product product, ImportItem item) {
+        if (item.getSpecs() == null || item.getSpecs().isEmpty()) {
+            return;
+        }
+        for (Category category : product.getCategories()) {
+            attributeWriter.write(product, category, item.getSpecs(),
+                    ProductAttributeWriter.Mode.FILL_EXISTING_ATTRIBUTES);
         }
     }
 

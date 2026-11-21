@@ -204,6 +204,35 @@ class ProductAttributeWriterTest {
     }
 
     @Test
+    void fillExistingAttributesModeNeverCreatesAttributes() {
+        Category category = category();
+        Attribute weight = attribute(category, "Вес", "кг", 1);
+        Product product = product(category);
+
+        int changes = writer.write(product, category,
+                List.of(new SpecValue("Вес", "кг", "2,5"), new SpecValue("Цвет", null, "красный")),
+                Mode.FILL_EXISTING_ATTRIBUTES);
+
+        assertThat(changes).isEqualTo(1);
+        assertThat(attributes.findByCategoryIdOrderBySortOrder(category.getId())).hasSize(1);
+        assertThat(valueOf(product, weight)).isEqualTo("2,5");
+    }
+
+    @Test
+    void fillExistingAttributesModeKeepsFilledValues() {
+        Category category = category();
+        Attribute weight = attribute(category, "Вес", "кг", 1);
+        Product product = product(category);
+        product.getAttributeValues().add(ProductAttributeValue.builder()
+                .product(product).attribute(weight).value("вручную").sortOrder(1).build());
+
+        int changes = writer.write(product, category, List.of(new SpecValue("Вес", "кг", "9")), Mode.FILL_EXISTING_ATTRIBUTES);
+
+        assertThat(changes).isZero();
+        assertThat(valueOf(product, weight)).isEqualTo("вручную");
+    }
+
+    @Test
     void emptySpecsDoNothing() {
         Category category = category();
         Product product = product(category);
