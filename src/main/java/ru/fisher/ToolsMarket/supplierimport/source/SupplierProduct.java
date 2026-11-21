@@ -20,4 +20,8 @@ public record SupplierProduct(
         List<RawSpec> specs,
         List<String> imageUrls,
         String description) {
+
+    public SupplierProduct withPrice(BigDecimal newPrice) {
+        return new SupplierProduct(site, url, name, sku, newPrice, breadcrumbs, specs, imageUrls, description);
+    }
 }
