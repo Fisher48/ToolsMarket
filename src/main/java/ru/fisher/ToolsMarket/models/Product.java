@@ -85,6 +85,16 @@ public class Product {
     @Column(nullable = false)
     private Long views = 0L; // Количество просмотров
 
+    // Карточка-источник на сайте поставщика (заполняет импорт из Excel-списка)
+    @Column(name = "source_url", length = 1024)
+    private String sourceUrl;
+
+    @Column(name = "source_site", length = 100)
+    private String sourceSite;
+
+    @Column(name = "source_checked_at")
+    private Instant sourceCheckedAt;
+
     public Product(String sku, String title, BigDecimal price) {
         this.sku = sku;
         this.title = title;
