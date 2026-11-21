@@ -75,14 +75,16 @@ public class ItemProcessor {
         RowCandidate row = classifier.classify(item.getRowNum(), item.getRawText());
         item.setRoute(row.route());
 
-        List<String> queries = queries(row);
+        // Без артикула и модели (BOHRER, часть KRATON) остаётся искать по названию на «своём» сайте.
+        boolean byName = row.skuCandidate() == null && row.modelCandidates().isEmpty();
+        List<String> queries = byName ? nameQueries(row) : queries(row);
         if (queries.isEmpty()) {
             notFound(item, row, null, "В строке нет артикула и модели, искать нечем");
             return;
         }
 
         ProductLookup.Existing existing = findExisting(row).orElse(null);
-        Located located = locate(row, existing, queries);
+        Located located = locate(row, existing, queries, byName);
         if (located == null) {
             notFound(item, row, existing, existing == null
                     ? "Товар не найден на сайтах поставщиков"
@@ -103,7 +105,7 @@ public class ItemProcessor {
                     + ". Взята первая");
         }
         if (row.skuCandidate() == null) {
-            notes.add("Сопоставлено по модели, а не по артикулу");
+            notes.add(byName ? "Сопоставлено по названию, а не по артикулу" : "Сопоставлено по модели, а не по артикулу");
         }
         if (!official) {
             notes.add("Цена с неофициального сайта " + located.source().site());
@@ -174,6 +176,14 @@ public class ItemProcessor {
         return row.modelCandidates().stream().limit(MAX_MODEL_QUERIES).toList();
     }
 
+    /** Запрос по названию: без упаковки и только если название достаточно длинное и у маршрута есть «свой» сайт. */
+    private List<String> nameQueries(RowCandidate row) {
+        if (sources.forRoute(row.route()).isEmpty() || !HitMatcher.isUsableName(row.nameText())) {
+            return List.of();
+        }
+        return List.of(HitMatcher.stripPackaging(row.nameText()));
+    }
+
     private Optional<ProductLookup.Existing> findExisting(RowCandidate row) {
         if (row.skuCandidate() != null) {
             return lookup.bySku(row.skuCandidate());
@@ -187,7 +197,8 @@ public class ItemProcessor {
         return Optional.empty();
     }
 
-    private Located locate(RowCandidate row, ProductLookup.Existing existing, List<String> queries) throws IOException {
+    private Located locate(RowCandidate row, ProductLookup.Existing existing, List<String> queries, boolean byName)
+            throws IOException {
         // Повторный импорт: ссылка на карточку уже известна, поиск не нужен.
         if (existing != null && existing.sourceUrl() != null) {
             Optional<SupplierSource> known = sources.forUrl(existing.sourceUrl());
@@ -203,10 +214,17 @@ public class ItemProcessor {
             }
         }
         IOException lastError = null;
-        for (SupplierSource source : sources.inSearchOrder(row.route())) {
+        // По названию чужие сайты не опрашиваем: формулировки у поставщиков разные, совпадение будет случайным.
+        List<SupplierSource> candidates = byName
+                ? sources.forRoute(row.route()).map(List::of).orElse(List.of())
+                : sources.inSearchOrder(row.route());
+        for (SupplierSource source : candidates) {
             for (String query : queries) {
                 try {
-                    List<SearchHit> hits = HitMatcher.match(row.skuCandidate(), row.modelCandidates(), source.search(query));
+                    List<SearchHit> found = source.search(query);
+                    List<SearchHit> hits = byName
+                            ? HitMatcher.matchByName(row.nameText(), found)
+                            : HitMatcher.match(row.skuCandidate(), row.modelCandidates(), found);
                     if (!hits.isEmpty()) {
                         return new Located(source, source.parse(hits.get(0).url()), hits);
                     }

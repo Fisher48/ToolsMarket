@@ -295,6 +295,38 @@ class ItemProcessorTest {
     }
 
     @Test
+    void rowWithoutSkuAndModelIsSearchedByNameOnOwnSiteOnly() throws IOException {
+        String name = "Верстак универсальный Stavr складной большой";
+        when(stavr.search(name)).thenReturn(List.of(
+                new SearchHit("S-9", name + " Упаковка 1 шт.", STAVR_URL, new BigDecimal("5000"))));
+        when(stavr.parse(STAVR_URL)).thenReturn(product("stavr-tools.ru", STAVR_URL, "S-9", "5000"));
+        ImportItem item = item(name + " (10/1)");
+
+        processor.process(item, tree);
+
+        assertThat(item.getRoute()).isEqualTo(Route.STAVR);
+        assertThat(item.getStatus()).isEqualTo(ImportItemStatus.FOUND);
+        assertThat(item.getDecision()).isEqualTo(ImportDecision.NEW_NEEDS_APPROVAL);
+        assertThat(item.getSku()).isEqualTo("S-9");
+        assertThat(item.getMessage()).contains("по названию");
+        verify(sturm, never()).search(anyString());
+    }
+
+    @Test
+    void nameThatDoesNotMatchAnyCardIsNotFound() throws IOException {
+        String name = "Верстак универсальный Stavr складной большой";
+        when(stavr.search(name)).thenReturn(List.of(
+                new SearchHit("S-1", "Верстак универсальный Stavr складной малый", STAVR_URL, new BigDecimal("5000"))));
+        ImportItem item = item(name);
+
+        processor.process(item, tree);
+
+        assertThat(item.getStatus()).isEqualTo(ImportItemStatus.NOT_FOUND);
+        verify(stavr, never()).parse(anyString());
+        verify(sturm, never()).search(anyString());
+    }
+
+    @Test
     void ownSiteIsSearchedFirst() throws IOException {
         when(sturm.parse(STURM_URL)).thenReturn(product("sturmtools.ru", STURM_URL, "1010-02-FR0600", "640"));
 
