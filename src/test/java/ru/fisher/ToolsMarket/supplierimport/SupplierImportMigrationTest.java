@@ -71,7 +71,7 @@ class SupplierImportMigrationTest {
         item.setDecision(ImportDecision.NEW_NEEDS_APPROVAL);
         item.setProposedPrice(new BigDecimal("640.00"));
         item.setBreadcrumbs(List.of("Ручной инструмент", "Молотки"));
-        item.setCategoryProposal(new CategoryProposal(7L, "Молотки"));
+        item.setCategoryProposal(CategoryProposal.under(7L, "Молотки"));
         item.setSpecs(List.of(new SpecValue("Масса нетто", "кг", "0,8")));
         item.setImageUrls(List.of("https://sturmtools.ru/upload/a.jpg"));
         item.setPriceEvidence(List.of(
@@ -83,7 +83,7 @@ class SupplierImportMigrationTest {
         ImportItem loaded = em.find(ImportItem.class, item.getId());
 
         assertThat(loaded.getBreadcrumbs()).containsExactly("Ручной инструмент", "Молотки");
-        assertThat(loaded.getCategoryProposal()).isEqualTo(new CategoryProposal(7L, "Молотки"));
+        assertThat(loaded.getCategoryProposal()).isEqualTo(CategoryProposal.under(7L, "Молотки"));
         assertThat(loaded.getSpecs()).containsExactly(new SpecValue("Масса нетто", "кг", "0,8"));
         assertThat(loaded.getImageUrls()).containsExactly("https://sturmtools.ru/upload/a.jpg");
         assertThat(loaded.getPriceEvidence()).hasSize(1);
