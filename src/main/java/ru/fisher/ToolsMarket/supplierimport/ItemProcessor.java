@@ -1,0 +1,304 @@
+package ru.fisher.ToolsMarket.supplierimport;
+
+import lombok.extern.slf4j.Slf4j;
+import org.jsoup.Jsoup;
+import org.jsoup.safety.Safelist;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.stereotype.Component;
+import ru.fisher.ToolsMarket.supplierimport.attribute.NormalizedSpecs;
+import ru.fisher.ToolsMarket.supplierimport.attribute.SpecNormalizer;
+import ru.fisher.ToolsMarket.supplierimport.category.CategoryResolution;
+import ru.fisher.ToolsMarket.supplierimport.category.CategoryResolver;
+import ru.fisher.ToolsMarket.supplierimport.category.CategoryTree;
+import ru.fisher.ToolsMarket.supplierimport.excel.RowCandidate;
+import ru.fisher.ToolsMarket.supplierimport.excel.RowClassifier;
+import ru.fisher.ToolsMarket.supplierimport.http.SupplierHttpException;
+import ru.fisher.ToolsMarket.supplierimport.model.*;
+import ru.fisher.ToolsMarket.supplierimport.price.PricePolicy;
+import ru.fisher.ToolsMarket.supplierimport.source.*;
+
+import java.io.IOException;
+import java.math.BigDecimal;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
+
+/**
+ * Обрабатывает одну позицию списка: ищет товар у нас, находит карточку на сайте поставщика,
+ * определяет цену, категорию и характеристики. Результат пишется только в поля {@link ImportItem};
+ * каталог не меняется (это делает {@link ItemApplier} после согласования).
+ * <p>
+ * Не сохраняет позицию и не глотает блокировку сайта: {@link SupplierHttpException#blocked()} уходит наверх,
+ * чтобы раннер приостановил задание.
+ */
+@Slf4j
+@Component
+public class ItemProcessor {
+
+    private static final int MAX_NAME = 512;
+    private static final int MAX_SKU = 100;
+    private static final int MAX_MODEL_QUERIES = 2;
+
+    private final RowClassifier classifier;
+    private final SupplierSources sources;
+    private final ProductLookup lookup;
+    private final PricePolicy pricePolicy;
+    private final SpecNormalizer specNormalizer;
+    private final CategoryResolver categoryResolver;
+    private final int maxImages;
+
+    public ItemProcessor(RowClassifier classifier,
+                         SupplierSources sources,
+                         ProductLookup lookup,
+                         PricePolicy pricePolicy,
+                         SpecNormalizer specNormalizer,
+                         CategoryResolver categoryResolver,
+                         @Value("${app.supplier-import.max-images:10}") int maxImages) {
+        this.classifier = classifier;
+        this.sources = sources;
+        this.lookup = lookup;
+        this.pricePolicy = pricePolicy;
+        this.specNormalizer = specNormalizer;
+        this.categoryResolver = categoryResolver;
+        this.maxImages = maxImages;
+    }
+
+    /** Найденная карточка и все подходящие результаты поиска (больше одного — совпадение неоднозначно). */
+    private record Located(SupplierSource source, SupplierProduct product, List<SearchHit> hits) {
+        boolean ambiguous() {
+            return hits.size() > 1;
+        }
+    }
+
+    public void process(ImportItem item, CategoryTree tree) throws IOException {
+        reset(item);
+        RowCandidate row = classifier.classify(item.getRowNum(), item.getRawText());
+        item.setRoute(row.route());
+
+        List<String> queries = queries(row);
+        if (queries.isEmpty()) {
+            notFound(item, row, null, "В строке нет артикула и модели, искать нечем");
+            return;
+        }
+
+        ProductLookup.Existing existing = findExisting(row).orElse(null);
+        Located located = locate(row, existing, queries);
+        if (located == null) {
+            notFound(item, row, existing, existing == null
+                    ? "Товар не найден на сайтах поставщиков"
+                    : "Товар есть в базе, но карточка на сайтах поставщиков не найдена: цену нужно ввести вручную");
+            return;
+        }
+
+        SupplierProduct product = located.product();
+        if (existing == null) {
+            existing = lookup.bySku(product.sku()).or(() -> lookup.bySourceUrl(product.url())).orElse(null);
+        }
+
+        boolean official = located.source().route() == row.route();
+        boolean forceApproval = located.ambiguous() || row.skuCandidate() == null;
+        List<String> notes = new ArrayList<>();
+        if (located.ambiguous()) {
+            notes.add("Найдено несколько карточек: " + String.join(", ", located.hits().stream().map(SearchHit::url).toList())
+                    + ". Взята первая");
+        }
+        if (row.skuCandidate() == null) {
+            notes.add("Сопоставлено по модели, а не по артикулу");
+        }
+        if (!official) {
+            notes.add("Цена с неофициального сайта " + located.source().site());
+        }
+
+        item.setStatus(ImportItemStatus.FOUND);
+        item.setSourceUrl(truncate(product.url(), 1024));
+        item.setSourceSite(product.site());
+        item.setBreadcrumbs(product.breadcrumbs());
+        List<String> images = product.imageUrls() == null ? List.of()
+                : product.imageUrls().stream().limit(maxImages).toList();
+        item.setImageUrls(images);
+
+        NormalizedSpecs specs = specNormalizer.normalize(product.specs());
+        item.setSpecs(specs.specs());
+        item.setDescription(buildDescription(product.description(), specs.extraDescription(), product.url()));
+
+        BigDecimal found = product.price();
+        item.setOfficialPrice(official ? found : null);
+        item.setProposedPrice(found);
+        item.setFinalPrice(found);
+        if (found != null) {
+            item.setPriceEvidence(List.of(new PriceOffer(product.site(), product.url(), found)));
+        } else {
+            notes.add("Сайт не показывает цену");
+        }
+
+        ImportDecision decision;
+        if (existing != null) {
+            item.setProductId(existing.id());
+            item.setSku(truncate(existing.sku(), MAX_SKU));
+            item.setName(truncate(existing.name(), MAX_NAME));
+            item.setCurrentPrice(existing.price());
+            decision = pricePolicy.decideForExisting(existing.price(), found, official);
+            if (forceApproval && decision == ImportDecision.AUTO_UPDATE) {
+                decision = ImportDecision.NEEDS_APPROVAL;
+            }
+            if (located.ambiguous() && decision == ImportDecision.UNCHANGED) {
+                decision = ImportDecision.NEEDS_APPROVAL;
+            }
+        } else {
+            item.setSku(truncate(firstNonBlank(product.sku(), row.skuCandidate(), firstOrNull(row.modelCandidates())), MAX_SKU));
+            item.setName(truncate(product.name(), MAX_NAME));
+            decision = pricePolicy.decideForNew(found, official);
+            if (forceApproval && decision == ImportDecision.NEW) {
+                decision = ImportDecision.NEW_NEEDS_APPROVAL;
+            }
+            CategoryResolution resolution = categoryResolver.resolve(product.breadcrumbs(), tree);
+            if (resolution.isExisting()) {
+                item.setCategoryId(resolution.categoryId());
+            } else if (resolution.isProposal()) {
+                item.setCategoryProposal(resolution.proposal());
+            } else {
+                notes.add(resolution.note() + ": товар попадёт в «Прочие»");
+            }
+        }
+        item.setDecision(decision);
+        item.setMessage(notes.isEmpty() ? null : String.join("; ", notes));
+    }
+
+    // ---------- Поиск ----------
+
+    /** Запросы к сайтам: артикул, а без него до двух моделей. */
+    private List<String> queries(RowCandidate row) {
+        if (row.skuCandidate() != null) {
+            return List.of(row.skuCandidate());
+        }
+        return row.modelCandidates().stream().limit(MAX_MODEL_QUERIES).toList();
+    }
+
+    private Optional<ProductLookup.Existing> findExisting(RowCandidate row) {
+        if (row.skuCandidate() != null) {
+            return lookup.bySku(row.skuCandidate());
+        }
+        for (String model : row.modelCandidates()) {
+            Optional<ProductLookup.Existing> found = lookup.bySku(model);
+            if (found.isPresent()) {
+                return found;
+            }
+        }
+        return Optional.empty();
+    }
+
+    private Located locate(RowCandidate row, ProductLookup.Existing existing, List<String> queries) throws IOException {
+        // Повторный импорт: ссылка на карточку уже известна, поиск не нужен.
+        if (existing != null && existing.sourceUrl() != null) {
+            Optional<SupplierSource> known = sources.forUrl(existing.sourceUrl());
+            if (known.isPresent()) {
+                try {
+                    return new Located(known.get(), known.get().parse(existing.sourceUrl()), List.of());
+                } catch (SupplierHttpException e) {
+                    if (e.blocked()) {
+                        throw e;
+                    }
+                    log.info("Карточка {} недоступна ({}), ищем заново", existing.sourceUrl(), e.getMessage());
+                }
+            }
+        }
+        IOException lastError = null;
+        for (SupplierSource source : sources.inSearchOrder(row.route())) {
+            for (String query : queries) {
+                try {
+                    List<SearchHit> hits = HitMatcher.match(row.skuCandidate(), row.modelCandidates(), source.search(query));
+                    if (!hits.isEmpty()) {
+                        return new Located(source, source.parse(hits.get(0).url()), hits);
+                    }
+                } catch (SupplierHttpException e) {
+                    if (e.blocked()) {
+                        throw e;
+                    }
+                    lastError = e;
+                } catch (IOException e) {
+                    lastError = e;
+                }
+            }
+        }
+        // Ошибка сети не должна превращаться в «товар не найден»: позиция получит ERROR и её можно повторить.
+        if (lastError != null) {
+            throw lastError;
+        }
+        return null;
+    }
+
+    // ---------- Результат ----------
+
+    private void notFound(ImportItem item, RowCandidate row, ProductLookup.Existing existing, String message) {
+        item.setSku(truncate(row.skuCandidate(), MAX_SKU));
+        item.setName(truncate(row.nameText(), MAX_NAME));
+        item.setMessage(message);
+        if (existing == null) {
+            item.setStatus(ImportItemStatus.NOT_FOUND);
+            return;
+        }
+        // Товар у нас есть, цену на сайтах взять неоткуда: остаётся ввести вручную.
+        item.setStatus(ImportItemStatus.FOUND);
+        item.setDecision(ImportDecision.MANUAL_PRICE);
+        item.setProductId(existing.id());
+        item.setSku(truncate(existing.sku(), MAX_SKU));
+        item.setName(truncate(existing.name(), MAX_NAME));
+        item.setCurrentPrice(existing.price());
+    }
+
+    private static void reset(ImportItem item) {
+        item.setDecision(null);
+        item.setApproved(false);
+        item.setRejected(false);
+        item.setProductId(null);
+        item.setSku(null);
+        item.setName(null);
+        item.setSourceUrl(null);
+        item.setSourceSite(null);
+        item.setCurrentPrice(null);
+        item.setOfficialPrice(null);
+        item.setProposedPrice(null);
+        item.setFinalPrice(null);
+        item.setPriceEvidence(null);
+        item.setBreadcrumbs(null);
+        item.setCategoryId(null);
+        item.setCategoryProposal(null);
+        item.setSpecs(null);
+        item.setImageUrls(null);
+        item.setDescription(null);
+        item.setMessage(null);
+    }
+
+    /** HTML поставщика проходит через белый список Jsoup: чужую вёрстку и скрипты в шаблоны не пускаем. */
+    static String buildDescription(String html, String extra, String baseUrl) {
+        StringBuilder result = new StringBuilder();
+        if (html != null && !html.isBlank()) {
+            result.append(Jsoup.clean(html, baseUrl == null ? "" : baseUrl, Safelist.relaxed()));
+        }
+        if (extra != null && !extra.isBlank()) {
+            result.append("<p>").append(escape(extra).replace("\n", "<br>")).append("</p>");
+        }
+        return result.length() == 0 ? null : result.toString();
+    }
+
+    private static String escape(String text) {
+        return text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;");
+    }
+
+    private static String firstOrNull(List<String> list) {
+        return list == null || list.isEmpty() ? null : list.get(0);
+    }
+
+    private static String firstNonBlank(String... values) {
+        for (String value : values) {
+            if (value != null && !value.isBlank()) {
+                return value;
+            }
+        }
+        return null;
+    }
+
+    private static String truncate(String value, int max) {
+        return value == null || value.length() <= max ? value : value.substring(0, max);
+    }
+}

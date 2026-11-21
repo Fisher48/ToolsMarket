@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="ru" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Задание импорта - Admin Panel</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.0/font/bootstrap-icons.css">
+    <link rel="stylesheet" th:href="@{/css/admin-sidebar.css}">
+    <style>
+        .items-table td, .items-table th { font-size: .85rem; vertical-align: middle; }
+        .row-rejected { opacity: .55; }
+        .row-applied { background: #f1f8f1; }
+        .price-input { width: 110px; }
+    </style>
+</head>
+<body>
+<div class="container-fluid">
+    <div class="row">
+        <div class="col-md-3 col-lg-2 px-0">
+            <div th:replace="~{fragments/admin-panel :: admin-panel}"></div>
+        </div>
+
+        <main class="col-md-9 ms-sm-auto col-lg-10 px-md-4">
+            <div class="content pt-3">
+                <nav aria-label="breadcrumb" class="mb-3">
+                    <ol class="breadcrumb">
+                        <li class="breadcrumb-item"><a th:href="@{/admin/supplier-import}">Импорт по списку</a></li>
+                        <li class="breadcrumb-item active" th:text="'Задание № ' + ${job.id}">Задание</li>
+                    </ol>
+                </nav>
+
+                <div th:if="${error}" class="alert alert-danger" th:text="${error}"></div>
+                <div th:if="${message}" class="alert alert-success" th:text="${message}"></div>
+                <div th:if="${job.error}" class="alert alert-warning" th:text="${job.error}"></div>
+
+                <!-- Заголовок и ход обработки -->
+                <div class="card mb-3" id="jobCard" th:attr="data-job-id=${job.id}, data-active=${job.status.active}">
+                    <div class="card-body">
+                        <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
+                            <div>
+                                <h1 class="h4 mb-1" th:text="${job.fileName}">AllProducts.xlsx</h1>
+                                <span class="badge" id="jobBadge" th:classappend="'bg-' + ${job.status.badge}"
+                                      th:text="${job.status.label}">Готово</span>
+                                <span class="text-muted ms-2">
+                                    обработано <span id="processed" th:text="${job.processed}">0</span>
+                                    из <span th:text="${job.total}">0</span>
+                                </span>
+                                <span class="text-muted ms-2" th:if="${summary.applied() > 0}">
+                                    применено: <span th:text="${summary.applied()}">0</span>
+                                </span>
+                            </div>
+                            <div class="d-flex gap-2 flex-wrap">
+                                <form th:if="${job.status.name() == 'RUNNING'}"
+                                      th:action="@{/admin/supplier-import/{id}/pause(id=${job.id})}" method="post">
+                                    <button class="btn btn-outline-warning btn-sm"><i class="fas fa-pause me-1"></i> Пауза</button>
+                                </form>
+                                <form th:if="${job.status.name() == 'PAUSED' or job.status.name() == 'FAILED'}"
+                                      th:action="@{/admin/supplier-import/{id}/resume(id=${job.id})}" method="post">
+                                    <button class="btn btn-outline-primary btn-sm"><i class="fas fa-play me-1"></i> Продолжить</button>
+                                </form>
+                                <form th:if="${!job.status.active and hasErrors}"
+                                      th:action="@{/admin/supplier-import/{id}/retry(id=${job.id})}" method="post">
+                                    <button class="btn btn-outline-secondary btn-sm"><i class="fas fa-redo me-1"></i> Повторить ошибки</button>
+                                </form>
+                                <a class="btn btn-outline-success btn-sm"
+                                   th:href="@{/admin/supplier-import/{id}/manual.xlsx(id=${job.id})}">
+                                    <i class="fas fa-file-excel me-1"></i> Нужна цена (xlsx)
+                                </a>
+                                <form th:if="${job.status.name() == 'READY' or job.status.name() == 'APPLIED'}"
+                                      th:action="@{/admin/supplier-import/{id}/apply(id=${job.id})}" method="post"
+                                      onsubmit="return confirm('Записать утверждённые позиции в каталог?');">
+                                    <button class="btn btn-success btn-sm"><i class="fas fa-check me-1"></i> Применить</button>
+                                </form>
+                            </div>
+                        </div>
+                        <div class="progress mt-3" style="height: 8px;">
+                            <div class="progress-bar" id="bar" role="progressbar"
+                                 th:style="'width:' + (${job.total} == 0 ? 100 : ${job.processed} * 100 / ${job.total}) + '%'"></div>
+                        </div>
+                        <p class="text-muted small mt-2 mb-0">
+                            В каталоге ничего не меняется до кнопки «Применить». Применяются позиции с решением «Обновится»,
+                            «Новый», «Без изменений» (обновляется только ссылка на карточку) и те, что вы утвердили.
+                        </p>
+                    </div>
+                </div>
+
+                <!-- Сводка по решениям -->
+                <div class="d-flex flex-wrap gap-2 mb-3">
+                    <a th:each="d : ${decisions}" th:if="${summary.byDecision().get(d) != null}"
+                       th:href="@{/admin/supplier-import/{id}(id=${job.id},decision=${d.name()})}"
+                       class="btn btn-sm btn-outline-secondary">
+                        <span class="badge" th:classappend="'bg-' + ${d.badge}" th:text="${summary.byDecision().get(d)}">0</span>
+                        <span th:text="${d.label}">Решение</span>
+                    </a>
+                    <a th:each="s : ${statuses}"
+                       th:if="${summary.byStatus().get(s) != null and s.name() != 'FOUND'}"
+                       th:href="@{/admin/supplier-import/{id}(id=${job.id},status=${s.name()})}"
+                       class="btn btn-sm btn-outline-secondary">
+                        <span class="badge" th:classappend="'bg-' + ${s.badge}" th:text="${summary.byStatus().get(s)}">0</span>
+                        <span th:text="${s.label}">Статус</span>
+                    </a>
+                    <a th:href="@{/admin/supplier-import/{id}(id=${job.id})}" class="btn btn-sm btn-link">Сбросить фильтр</a>
+                </div>
+
+                <!-- Предложения новых категорий -->
+                <div class="card mb-3" th:if="${!#lists.isEmpty(summary.proposals())}">
+                    <div class="card-header"><strong>Новые категории</strong>
+                        <span class="text-muted small">— создаются при «Применить». Отклонённые: товары попадут в «Прочие».</span>
+                    </div>
+                    <ul class="list-group list-group-flush">
+                        <li class="list-group-item" th:each="p : ${summary.proposals()}">
+                            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+                                <div>
+                                    <strong th:text="'«' + ${p.proposal().name()} + '»'">Категория</strong>
+                                    <span class="text-muted">в</span>
+                                    <span th:text="${p.parentName()}">родитель</span>
+                                    <span class="badge bg-secondary" th:text="${p.count()} + ' поз.'">1</span>
+                                </div>
+                                <div class="d-flex gap-2">
+                                    <form th:action="@{/admin/supplier-import/{id}/proposals/rename(id=${job.id})}" method="post"
+                                          class="d-flex gap-1">
+                                        <input type="hidden" name="parentId" th:value="${p.proposal().parentId()}">
+                                        <input type="hidden" name="rootName" th:value="${p.proposal().newRootName()}">
+                                        <input type="hidden" name="name" th:value="${p.proposal().name()}">
+                                        <input type="text" name="newName" class="form-control form-control-sm"
+                                               th:value="${p.proposal().name()}" maxlength="255" required>
+                                        <button class="btn btn-sm btn-outline-primary">Переименовать</button>
+                                    </form>
+                                    <form th:action="@{/admin/supplier-import/{id}/proposals/reject(id=${job.id})}" method="post">
+                                        <input type="hidden" name="parentId" th:value="${p.proposal().parentId()}">
+                                        <input type="hidden" name="rootName" th:value="${p.proposal().newRootName()}">
+                                        <input type="hidden" name="name" th:value="${p.proposal().name()}">
+                                        <button class="btn btn-sm btn-outline-danger">Отклонить</button>
+                                    </form>
+                                </div>
+                            </div>
+                        </li>
+                    </ul>
+                </div>
+
+                <!-- Фильтры и массовое утверждение -->
+                <div class="d-flex flex-wrap justify-content-between align-items-end gap-2 mb-2">
+                    <form method="get" th:action="@{/admin/supplier-import/{id}(id=${job.id})}" class="d-flex gap-2 flex-wrap">
+                        <select name="decision" class="form-select form-select-sm" style="width:auto">
+                            <option value="">Все решения</option>
+                            <option th:each="d : ${decisions}" th:value="${d.name()}" th:text="${d.label}"
+                                    th:selected="${d.name() == fDecision}"></option>
+                        </select>
+                        <select name="status" class="form-select form-select-sm" style="width:auto">
+                            <option value="">Все статусы</option>
+                            <option th:each="s : ${statuses}" th:value="${s.name()}" th:text="${s.label}"
+                                    th:selected="${s.name() == fStatus}"></option>
+                        </select>
+                        <select name="route" class="form-select form-select-sm" style="width:auto">
+                            <option value="">Все сайты</option>
+                            <option th:each="r : ${routes}" th:value="${r.name()}" th:text="${r.name()}"
+                                    th:selected="${r.name() == fRoute}"></option>
+                        </select>
+                        <button class="btn btn-sm btn-primary">Показать</button>
+                    </form>
+                    <div class="d-flex gap-2" th:if="${!job.status.active}">
+                        <form th:action="@{/admin/supplier-import/{id}/approve-all(id=${job.id})}" method="post"
+                              onsubmit="return confirm('Утвердить все позиции «Нужно согласовать»?');">
+                            <input type="hidden" name="decision" value="NEEDS_APPROVAL">
+                            <button class="btn btn-sm btn-outline-success">Утвердить все «Нужно согласовать»</button>
+                        </form>
+                        <form th:action="@{/admin/supplier-import/{id}/approve-all(id=${job.id})}" method="post"
+                              onsubmit="return confirm('Утвердить все новые товары, требующие согласования?');">
+                            <input type="hidden" name="decision" value="NEW_NEEDS_APPROVAL">
+                            <button class="btn btn-sm btn-outline-success">Утвердить все «Новый, согласовать»</button>
+                        </form>
+                    </div>
+                </div>
+
+                <!-- Таблица позиций -->
+                <div class="table-responsive">
+                    <table class="table table-sm table-hover items-table">
+                        <thead>
+                        <tr>
+                            <th>Стр.</th>
+                            <th>Позиция</th>
+                            <th>Статус</th>
+                            <th>Было</th>
+                            <th>Найдено</th>
+                            <th>Категория</th>
+                            <th>Цена и действие</th>
+                        </tr>
+                        </thead>
+                        <tbody>
+                        <tr th:each="r : ${rows}"
+                            th:classappend="${r.item().appliedAt != null} ? 'row-applied' : (${r.item().rejected} ? 'row-rejected' : '')">
+                            <td th:text="${r.item().rowNum}">1</td>
+                            <td style="max-width: 360px;">
+                                <div th:text="${r.item().name != null} ? ${r.item().name} : ${r.item().rawText}">Название</div>
+                                <div class="text-muted small">
+                                    <span th:if="${r.item().sku}" th:text="'арт. ' + ${r.item().sku}"></span>
+                                    <span th:text="${r.item().route}">STURM</span>
+                                    <a th:if="${r.item().sourceUrl != null and #strings.startsWith(r.item().sourceUrl, 'http')}"
+                                       th:href="${r.item().sourceUrl}" target="_blank" rel="noopener noreferrer"
+                                       th:text="${r.item().sourceSite}">сайт</a>
+                                </div>
+                                <div class="small text-muted" th:if="${r.item().message}" th:text="${r.item().message}"></div>
+                            </td>
+                            <td>
+                                <span class="badge" th:classappend="'bg-' + ${r.item().status.badge}"
+                                      th:text="${r.item().status.label}">Найдено</span>
+                                <div th:if="${r.item().decision != null}">
+                                    <span class="badge mt-1" th:classappend="'bg-' + ${r.item().decision.badge}"
+                                          th:text="${r.item().decision.label}">Решение</span>
+                                </div>
+                                <div th:if="${r.item().appliedAt != null}" class="small text-success">применено</div>
+                            </td>
+                            <td th:text="${r.item().currentPrice != null} ? ${#numbers.formatDecimal(r.item().currentPrice, 1, 'WHITESPACE', 2, 'COMMA')} : '—'">0</td>
+                            <td>
+                                <span th:text="${r.item().proposedPrice != null} ? ${#numbers.formatDecimal(r.item().proposedPrice, 1, 'WHITESPACE', 2, 'COMMA')} : '—'">0</span>
+                                <div class="small" th:if="${r.delta() != ''}" th:text="${r.delta()}"
+                                     th:classappend="${#strings.startsWith(r.delta(), '+')} ? 'text-danger' : 'text-success'"></div>
+                            </td>
+                            <td th:text="${r.categoryLabel()}">Категория</td>
+                            <td>
+                                <form th:if="${r.actionable()}"
+                                      th:action="@{/admin/supplier-import/{id}/items/{itemId}(id=${job.id},itemId=${r.item().id})}"
+                                      method="post" class="d-flex gap-1 align-items-center">
+                                    <input type="hidden" name="returnQuery" th:value="${returnQuery}">
+                                    <input type="text" name="price" class="form-control form-control-sm price-input"
+                                           th:value="${r.item().finalPrice != null} ? ${r.item().finalPrice} : ''"
+                                           placeholder="цена" inputmode="decimal">
+                                    <button name="action" value="approve" class="btn btn-sm btn-success"
+                                            th:classappend="${r.item().approved} ? 'active' : ''" title="Утвердить">
+                                        <i class="fas fa-check"></i></button>
+                                    <button name="action" value="save" class="btn btn-sm btn-outline-secondary" title="Сохранить цену">
+                                        <i class="fas fa-save"></i></button>
+                                    <button name="action" value="reject" class="btn btn-sm btn-outline-danger"
+                                            th:classappend="${r.item().rejected} ? 'active' : ''" title="Отклонить">
+                                        <i class="fas fa-times"></i></button>
+                                    <button name="action" value="reset" class="btn btn-sm btn-outline-secondary" title="Сбросить">
+                                        <i class="fas fa-undo"></i></button>
+                                </form>
+                                <div th:if="${r.item().decision != null and r.item().decision.name() == 'MANUAL_PRICE'}" class="small mt-1">
+                                    Проверить:
+                                    <a th:href="${r.vseinstrumentiUrl()}" target="_blank" rel="noopener noreferrer">vseinstrumenti</a>,
+                                    <a th:href="${r.yandexUrl()}" target="_blank" rel="noopener noreferrer">Яндекс</a>
+                                </div>
+                            </td>
+                        </tr>
+                        <tr th:if="${#lists.isEmpty(rows)}">
+                            <td colspan="7" class="text-center text-muted py-4">Нет позиций по выбранному фильтру</td>
+                        </tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <!-- Страницы -->
+                <nav th:if="${page.totalPages > 1}" class="mb-4">
+                    <ul class="pagination pagination-sm">
+                        <li class="page-item" th:each="p : ${#numbers.sequence(0, page.totalPages - 1)}"
+                            th:classappend="${p == page.number} ? 'active' : ''">
+                            <a class="page-link"
+                               th:href="@{/admin/supplier-import/{id}(id=${job.id},decision=${fDecision},status=${fStatus},route=${fRoute},page=${p})}"
+                               th:text="${p + 1}">1</a>
+                        </li>
+                    </ul>
+                </nav>
+            </div>
+        </main>
+    </div>
+</div>
+
+<script>
+    (function () {
+        var card = document.getElementById('jobCard');
+        if (!card || card.dataset.active !== 'true') {
+            return;
+        }
+        var url = '/admin/supplier-import/' + card.dataset.jobId + '/progress';
+        var timer = setInterval(function () {
+            fetch(url, {headers: {'Accept': 'application/json'}, credentials: 'same-origin'})
+                .then(function (r) { return r.json(); })
+                .then(function (p) {
+                    document.getElementById('processed').textContent = p.processed;
+                    document.getElementById('bar').style.width = p.percent + '%';
+                    if (!p.active) {
+                        clearInterval(timer);
+                        location.reload();
+                    }
+                })
+                .catch(function () { /* сеть мигнула: попробуем в следующий раз */ });
+        }, 4000);
+    })();
+</script>
+</body>
+</html>

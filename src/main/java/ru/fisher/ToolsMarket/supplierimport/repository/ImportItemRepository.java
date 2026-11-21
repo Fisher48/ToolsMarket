@@ -1,0 +1,57 @@
+package ru.fisher.ToolsMarket.supplierimport.repository;
+
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
+import org.springframework.data.jpa.repository.Modifying;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+import org.springframework.transaction.annotation.Transactional;
+import ru.fisher.ToolsMarket.supplierimport.model.ImportDecision;
+import ru.fisher.ToolsMarket.supplierimport.model.ImportItem;
+import ru.fisher.ToolsMarket.supplierimport.model.ImportItemStatus;
+
+import java.util.Collection;
+import java.util.List;
+
+public interface ImportItemRepository extends JpaRepository<ImportItem, Long>, JpaSpecificationExecutor<ImportItem> {
+
+    /** Очередная порция необработанных позиций; Pageable задаёт размер порции. */
+    List<ImportItem> findByJobIdAndStatusOrderByRowNumAsc(Long jobId, ImportItemStatus status, Pageable pageable);
+
+    List<ImportItem> findByJobIdAndStatusAndAppliedAtIsNullOrderByRowNumAsc(Long jobId, ImportItemStatus status);
+
+    List<ImportItem> findByJobIdAndDecisionOrderByRowNumAsc(Long jobId, ImportDecision decision);
+
+    List<ImportItem> findByJobIdAndStatusOrderByRowNumAsc(Long jobId, ImportItemStatus status);
+
+    long countByJobIdAndAppliedAtIsNotNull(Long jobId);
+
+    @Query("SELECT i.status, COUNT(i) FROM ImportItem i WHERE i.jobId = :jobId GROUP BY i.status")
+    List<Object[]> countByStatus(@Param("jobId") Long jobId);
+
+    @Query("SELECT i.decision, COUNT(i) FROM ImportItem i WHERE i.jobId = :jobId AND i.decision IS NOT NULL GROUP BY i.decision")
+    List<Object[]> countByDecision(@Param("jobId") Long jobId);
+
+    @Query("SELECT i FROM ImportItem i WHERE i.jobId = :jobId AND i.categoryProposal IS NOT NULL AND i.appliedAt IS NULL")
+    List<ImportItem> findWithProposal(@Param("jobId") Long jobId);
+
+    /** Утверждает все найденные позиции с указанными решениями, у которых уже есть цена. */
+    @Transactional
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("UPDATE ImportItem i SET i.approved = true WHERE i.jobId = :jobId AND i.status = :found "
+            + "AND i.decision IN :decisions AND i.finalPrice IS NOT NULL "
+            + "AND i.rejected = false AND i.approved = false AND i.appliedAt IS NULL")
+    int approveAll(@Param("jobId") Long jobId,
+                   @Param("found") ImportItemStatus found,
+                   @Param("decisions") Collection<ImportDecision> decisions);
+
+    /** Возвращает позиции с ошибкой в очередь обработки; уже применённые не трогает. */
+    @Transactional
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("UPDATE ImportItem i SET i.status = :pending, i.message = NULL, i.approved = false, i.rejected = false "
+            + "WHERE i.jobId = :jobId AND i.status = :error AND i.appliedAt IS NULL")
+    int resetErrors(@Param("jobId") Long jobId,
+                    @Param("pending") ImportItemStatus pending,
+                    @Param("error") ImportItemStatus error);
+}
