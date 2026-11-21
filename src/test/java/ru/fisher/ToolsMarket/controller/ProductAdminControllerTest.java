@@ -16,6 +16,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import ru.fisher.ToolsMarket.PostgresTestConfig;
 import ru.fisher.ToolsMarket.dto.ProductDTO.ProductAdminDto;
 import ru.fisher.ToolsMarket.models.*;
+import ru.fisher.ToolsMarket.service.AttributeRemapService;
 import ru.fisher.ToolsMarket.service.AttributeService;
 import ru.fisher.ToolsMarket.service.CategoryService;
 import ru.fisher.ToolsMarket.service.ImageStorageService;
@@ -61,6 +62,8 @@ class ProductAdminControllerTest {
     private ImageStorageService imageStorageService;
     @MockitoBean
     private AttributeService attributeService;
+    @MockitoBean
+    private AttributeRemapService attributeRemapService;
     @MockitoBean
     private UserService userService;
 
@@ -574,5 +577,29 @@ class ProductAdminControllerTest {
                 .andExpect(redirectedUrl("/admin/products/" + productId));
 
         verify(attributeService).saveProductAttributes(eq(product), any(Map.class));
+    }
+
+    @Test
+    @WithMockUser(username = "testuser", roles = "ADMIN")
+    void remapSpecifications_ShouldRemapAndRedirectWithMessage() throws Exception {
+        stubAdminUser();
+        when(attributeRemapService.remap(1L, 1L)).thenReturn(new AttributeRemapService.Result(3, 1, 2));
+
+        mockMvc.perform(post("/admin/products/{id}/specifications/remap", 1L).with(csrf()))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/admin/products/1"))
+                .andExpect(flash().attribute("successMessage",
+                        "Характеристики перенесены: 3. Не перенесено из-за уже заполненных значений: 1"));
+    }
+
+    @Test
+    @WithMockUser(username = "testuser", roles = "ADMIN")
+    void remapSpecifications_NothingToMove_ShouldSayNothingToDo() throws Exception {
+        stubAdminUser();
+        when(attributeRemapService.remap(1L, 1L)).thenReturn(new AttributeRemapService.Result(0, 0, 0));
+
+        mockMvc.perform(post("/admin/products/{id}/specifications/remap", 1L).with(csrf()))
+                .andExpect(redirectedUrl("/admin/products/1"))
+                .andExpect(flash().attribute("successMessage", "Переносить нечего"));
     }
 }

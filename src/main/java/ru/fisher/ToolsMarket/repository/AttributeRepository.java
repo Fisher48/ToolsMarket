@@ -36,6 +36,16 @@ public interface AttributeRepository extends JpaRepository<Attribute, Long> {
 
     boolean existsByNameAndCategoryId(String name, Long categoryId);
 
+    /**
+     * Удаляет из списка только атрибуты категории с заданным title, на которые не осталось ни одного значения.
+     * Массовое удаление: не трогает коллекции уже загруженных сущностей.
+     */
+    @Modifying(flushAutomatically = true)
+    @Query("DELETE FROM Attribute a WHERE a.id IN :ids " +
+            "AND a.category.id IN (SELECT c.id FROM Category c WHERE c.title = :categoryTitle) " +
+            "AND NOT EXISTS (SELECT 1 FROM ProductAttributeValue pav WHERE pav.attribute.id = a.id)")
+    int deleteUnusedInCategory(@Param("ids") List<Long> ids, @Param("categoryTitle") String categoryTitle);
+
     @Modifying
     @Query("DELETE FROM Attribute a WHERE a.category.id = :categoryId")
     void deleteByCategoryId(@Param("categoryId") Long categoryId);

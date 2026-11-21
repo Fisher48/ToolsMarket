@@ -23,6 +23,12 @@ public interface ProductAttributeValueRepository extends JpaRepository<ProductAt
 
     Optional<ProductAttributeValue> findByProductIdAndAttributeId(Long productId, Long attributeId);
 
+    /** Значения товара вместе с атрибутом и его категорией: для поиска значений «чужих» категорий. */
+    @Query("SELECT pav FROM ProductAttributeValue pav " +
+            "JOIN FETCH pav.attribute a JOIN FETCH a.category " +
+            "WHERE pav.product.id = :productId")
+    List<ProductAttributeValue> findWithAttributeByProductId(@Param("productId") Long productId);
+
     @Modifying
     @Query("DELETE FROM ProductAttributeValue pav WHERE pav.product.id = :productId")
     void deleteByProductId(@Param("productId") Long productId);
