@@ -11,6 +11,7 @@ import java.io.IOException;
 import java.net.URI;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.UnaryOperator;
 
 /**
  * HTTP-клиент для сайтов поставщиков: пауза между запросами к одному хосту, таймаут и повторы при сбоях сервера.
@@ -45,12 +46,22 @@ public class PoliteHttpClient {
     }
 
     public Document get(String url) throws IOException {
-        return execute(url, false, 0).parse();
+        return execute(url, false, 0, UnaryOperator.identity()).parse();
+    }
+
+    /** POST формы (application/x-www-form-urlencoded) как AJAX-запрос; возвращает тело ответа как текст. */
+    public String postForm(String url, Map<String, String> form, String referer) throws IOException {
+        return execute(url, false, 0, connection -> connection
+                .method(Connection.Method.POST)
+                .data(form)
+                .referrer(referer)
+                .header("X-Requested-With", "XMLHttpRequest")
+                .ignoreContentType(true)).body();
     }
 
     /** Скачивает файл; если он больше {@code maxBytes}, бросает IOException. */
     public Binary getBinary(String url, int maxBytes) throws IOException {
-        Connection.Response response = execute(url, true, maxBytes);
+        Connection.Response response = execute(url, true, maxBytes, UnaryOperator.identity());
         byte[] body = response.bodyAsBytes();
         if (body.length > maxBytes) {
             throw new IOException("Файл больше " + maxBytes + " байт: " + url);
@@ -58,7 +69,8 @@ public class PoliteHttpClient {
         return new Binary(body, response.contentType());
     }
 
-    private Connection.Response execute(String url, boolean binary, int maxBytes) throws IOException {
+    private Connection.Response execute(String url, boolean binary, int maxBytes,
+                                        UnaryOperator<Connection> customizer) throws IOException {
         String host = hostOf(url);
         String key = binary ? "img:" + host : host;
         long delay = binary ? imageDelayMs : hostDelayMs;
@@ -75,7 +87,7 @@ public class PoliteHttpClient {
                     // Jsoup молча обрезает тело по maxBodySize, поэтому просим на байт больше и сверяем длину.
                     connection.ignoreContentType(true).maxBodySize(maxBytes + 1);
                 }
-                Connection.Response response = connection.execute();
+                Connection.Response response = customizer.apply(connection).execute();
                 int status = response.statusCode();
                 if (status == 403 || status == 429) {
                     throw new SupplierHttpException(status, true,

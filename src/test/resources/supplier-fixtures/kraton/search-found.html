@@ -1,0 +1,796 @@
+<html><body><main class="container">
+<ul class="breadcrumb" itemscope itemtype="http://schema.org/BreadcrumbList">
+        <li class="breadcrumb-item" itemprop="itemListElement" itemscope itemtype="http://schema.org/ListItem">
+                    <a href="/" itemprop="item">
+                <span itemprop="name">Главная</span>
+            </a>
+                <meta itemprop="position" content="1" />
+    </li>
+        <li class="breadcrumb-item" itemprop="itemListElement" itemscope itemtype="http://schema.org/ListItem">
+                    <span class="active" itemprop="name">Поиск</span>
+                <meta itemprop="position" content="2" />
+    </li>
+    </ul>
+    <div class="modal fade" id="feedbackModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered modal-lg">
+            <div class="modal-content">
+                <div class="modal-body">
+                    <div class="card-body-modal d-flex flex-column">
+                        <div class="d-flex justify-content-between align-items-center mb-2">
+                            <h2 class="modal-title m-0">Есть вопрос?</h2>
+                            <button type="button" class="close-button" data-bs-dismiss="modal"
+                                    aria-label="Сlose"></button>
+                        </div>
+                        <div class="modal-tabs" role="tablist">
+                            <span class="modal-tabs__indicator"></span>
+                            <button class="modal-tabs__item modal-tabs__item--active" role="tab" data-tab="partnership">
+                                По партнерству
+                            </button>
+                            <button class="modal-tabs__item" role="tab" data-tab="service">
+                               По сервису
+                            </button>
+                        </div>
+                        <div class="feedback-content">
+        <div id="afbf_err_FID1" class="alx-feedb-error"></div>
+        <div class="afbf alx_feed_back "
+         id="alx_feed_back_FID1">
+                        <div class="afbf_feedback_poles">
+            <br>                    <form id="f_feedback_FID1" name="f_feedback_FID1" action="/search/?q=3+02+01+040" method="post"
+          enctype="multipart/form-data">
+        <input type="hidden" name="FEEDBACK_FORM_FID1" value="Y"/>
+                    <input type="hidden" name="HREF_LINK_FID1" value="/search/?q=3+02+01+040"/>
+                        <div id="afbf_name_fid1" class="afbf_item_pole required">
+                <div class="afbf_name">
+                    <div class="afbf_hint"></div>
+                </div>
+                                                                                    <div class="afbf_inputtext_bg" id="error_NAME_FID1">
+                                                    <input type="text" size="40" id="NAME_FID11"
+                                   placeholder="Ваше Имя*"
+                                   name="FIELDS[NAME_FID1]" value=""
+                                   class="afbf_inputtext"
+                                   onblur="if(this.value==''){this.value=''}"
+                                   onclick="if(this.value==''){this.value=''}"/>
+                                                    <div class="afbf_error_text">Это поле обязательно для заполнения</div>
+                                            </div>
+                                                                    </div>
+                        <div id="afbf_city_fid1" class="afbf_item_pole required">
+                <div class="afbf_name">
+                    <div class="afbf_hint"></div>
+                </div>
+                                                                                    <div class="afbf_inputtext_bg is_filled" id="error_CITY_FID1">
+                                <input type="text" size="40" id="CITY_FID1_val"
+                                       name="FIELDS[CITY_FID1]" value=""
+                                       class="afbf_inputtext" style="display:none;"/>
+                                <div class="custom-select-wrapper">
+                                    <div class="custom-select-display">Выберите город*</div>
+                                </div>
+                                                                    <div class="afbf_error_text">Это поле обязательно для заполнения</div>
+                                                            </div>
+                                                                        </div>
+                        <div id="afbf_phone_fid1" class="afbf_item_pole required">
+                <div class="afbf_name">
+                    <div class="afbf_hint"></div>
+                </div>
+                                                                                    <div class="afbf_inputtext_bg" id="error_PHONE_FID1">
+                                                                                <input type="text" size="40" id="PHONE_FID11"
+                                   placeholder="+7 (___) ___-__-__*"
+                                   name="FIELDS[PHONE_FID1]" value=""
+                                   class="afbf_inputtext"
+                                   onblur="if(this.value==''){this.value=''}"
+                                   onclick="if(this.value==''){this.value=''}"/>
+                                                    <div class="afbf_error_text">Это поле обязательно для заполнения</div>
+                                            </div>
+                                                                    </div>
+                        <div id="afbf_email_fid1" class="afbf_item_pole required is_email">
+                <div class="afbf_name">
+                    <div class="afbf_hint"></div>
+                </div>
+                                                                                    <div class="afbf_inputtext_bg" id="error_EMAIL_FID1">
+                                                    <input type="text" size="40" id="EMAIL_FID11"
+                                   placeholder="Email*"
+                                   name="FIELDS[EMAIL_FID1]" value=""
+                                   class="afbf_inputtext"
+                                   onblur="if(this.value==''){this.value=''}"
+                                   onclick="if(this.value==''){this.value=''}"/>
+                                                    <div class="afbf_error_text">Введён некорректный e-mail</div>
+                                            </div>
+                                                                    </div>
+            <div class="afbf_item_pole required">
+        <div class="afbf_inputtext_bg" id="error_EMPTY_TEXT">
+            <textarea class="afbf_textarea" placeholder="Ваш вопрос*" cols="10" rows="10" id="EMPTY_TEXTFID1" name="FEEDBACK_TEXT_FID1"></textarea>
+        </div>
+        <div class="afbf_error_text">Это поле обязательно для заполнения</div>
+    </div>
+        <div class="afbf_item_pole required">
+            <div class="captcha-responsive">
+                <div id="smart-captcha-FID1"
+                     class="smart-captcha"
+                     data-sitekey="ysc1_7El2Ttpvg6OIEC1SDDd9CPgnRXnd1kzy0Zbhd5en86c05f80"
+                     data-callback="onSmartCaptchaSuccess_FID1">
+                </div>
+            </div>
+            <div id="smart-captcha-error-FID1" class="afbf_error_text" style="display:none;"></div>
+            <input type="hidden" name="smart-token" id="smart-token-FID1" value="">
+        </div>
+                        <label class="afbf-checkbox">
+            <input type="checkbox" name="agree" required>
+            <span class="checkmark"></span>
+            <span class="afbf-checkbox-text">Я согласен(а) с обработкой моих персональных данных и ознакомлен(а) с условиями
+				<a href="/politika-konfidentsialnosti"
+                   target="_blank"
+                   style="text-decoration: none; border-bottom: 1px solid #539E53; padding-bottom: 2px; color: #B9B9B9;">
+					Политики конфиденциальности
+				</a>
+        </label>
+        <input type="hidden" name="sessid" id="sessid" value="0dd15c321f6d2f07dd5766bddbafb920" />        <div class="afbf_submit_block">
+            <input type="submit" class="afbf-form__submit btn btn-success w-100 mt-3" id="fb_close_FID1" name="SEND_FORM"
+                   value="Отправить"/>
+        </div>
+    </form>
+</div>
+    </div>
+                                    </div>
+                        <div class="feedback-service">
+        <div id="afbf_err_FID2" class="alx-feedb-error"></div>
+        <div class="afbf alx_feed_back "
+         id="alx_feed_back_FID2">
+                        <div class="afbf_feedback_poles">
+            <br>                    <form id="f_feedback_FID2" name="f_feedback_FID2" action="/search/?q=3+02+01+040" method="post"
+          enctype="multipart/form-data">
+        <input type="hidden" name="FEEDBACK_FORM_FID2" value="Y"/>
+                    <input type="hidden" name="HREF_LINK_FID2" value="/search/?q=3+02+01+040"/>
+                        <div id="afbf_name_fid2" class="afbf_item_pole required">
+                <div class="afbf_name">
+                    <div class="afbf_hint"></div>
+                </div>
+                                                                            <div class="afbf_inputtext_bg" id="error_NAME_FID2">
+                                                            <input type="text" size="40" id="NAME_FID21"
+                                       placeholder="Имя*"
+                                       name="FIELDS[NAME_FID2]" value=""
+                                       class="afbf_inputtext"
+                                       onblur="if(this.value==''){this.value=''}"
+                                       onclick="if(this.value==''){this.value=''}"/>
+                                                            <div class="afbf_error_text">Это поле обязательно для заполнения</div>
+                                                    </div>
+                                                                    </div>
+                        <div id="afbf_city_fid2" class="afbf_item_pole required">
+                <div class="afbf_name">
+                    <div class="afbf_hint"></div>
+                </div>
+                                                                            <div class="afbf_inputtext_bg is_filled" id="error_CITY_FID2">
+                            <input type="text" size="40" id="CITY_FID2_val"
+                                   name="FIELDS[CITY_FID2]" value=""
+                                   class="afbf_inputtext" style="display:none;"/>
+                            <div class="custom-select-wrapper">
+                                <div class="custom-select-display">Выберите город*</div>
+                            </div>
+                                                            <div class="afbf_error_text">Это поле обязательно для заполнения</div>
+                                                    </div>
+                                                                    </div>
+                        <div id="afbf_phone_fid2" class="afbf_item_pole required">
+                <div class="afbf_name">
+                    <div class="afbf_hint"></div>
+                </div>
+                                                                            <div class="afbf_inputtext_bg" id="error_PHONE_FID2">
+                                                                                            <input type="text" size="40" id="PHONE_FID21"
+                                       placeholder="+7 (___) ___-__-__*"
+                                       name="FIELDS[PHONE_FID2]" value=""
+                                       class="afbf_inputtext"
+                                       onblur="if(this.value==''){this.value=''}"
+                                       onclick="if(this.value==''){this.value=''}"/>
+                                                            <div class="afbf_error_text">Это поле обязательно для заполнения</div>
+                                                    </div>
+                                                                    </div>
+                        <div id="afbf_email_fid2" class="afbf_item_pole required is_email">
+                <div class="afbf_name">
+                    <div class="afbf_hint"></div>
+                </div>
+                                                                            <div class="afbf_inputtext_bg" id="error_EMAIL_FID2">
+                                                            <input type="text" size="40" id="EMAIL_FID21"
+                                       placeholder="Email*"
+                                       name="FIELDS[EMAIL_FID2]" value=""
+                                       class="afbf_inputtext"
+                                       onblur="if(this.value==''){this.value=''}"
+                                       onclick="if(this.value==''){this.value=''}"/>
+                                                            <div class="afbf_error_text">Введён некорректный e-mail</div>
+                                                    </div>
+                                                                    </div>
+            <div class="afbf_item_pole required">
+        <div class="afbf_inputtext_bg" id="error_EMPTY_TEXT">
+            <textarea class="afbf_textarea" placeholder="Ваш вопрос*" cols="10" rows="10" id="EMPTY_TEXTFID2" name="FEEDBACK_TEXT_FID2"></textarea>
+        </div>
+        <div class="afbf_error_text">Это поле обязательно для заполнения</div>
+    </div>
+        <div class="afbf_item_pole required">
+            <div class="captcha-responsive">
+                <div id="smart-captcha-FID2"
+                     class="smart-captcha"
+                     data-sitekey="ysc1_7El2Ttpvg6OIEC1SDDd9CPgnRXnd1kzy0Zbhd5en86c05f80"
+                     data-callback="onSmartCaptchaSuccess_FID2">
+                </div>
+            </div>
+            <div id="smart-captcha-error-FID2" class="afbf_error_text" style="display:none;"></div>
+            <input type="hidden" name="smart-token" id="smart-token-FID2" value="">
+        </div>
+                        <label class="afbf-checkbox">
+            <input type="checkbox" name="agree" required>
+            <span class="checkmark"></span>
+            <span class="afbf-checkbox-text">Я согласен(а) с обработкой моих персональных данных и ознакомлен(а) с условиями
+				<a href="/politika-konfidentsialnosti"
+                   target="_blank"
+                   style="text-decoration: none; border-bottom: 1px solid #539E53; padding-bottom: 2px; color: #B9B9B9;">
+					Политики конфиденциальности
+				</a>
+        </label>
+        <input type="hidden" name="sessid" id="sessid_1" value="0dd15c321f6d2f07dd5766bddbafb920" />        <div class="afbf_submit_block">
+            <input type="submit" class="afbf-form__submit btn btn-success w-100 mt-3" id="fb_close_FID2"
+                   name="SEND_FORM"
+                   value="Отправить"/>
+        </div>
+    </form>
+</div>
+    </div>
+                                    </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+        <h1></h1>
+    <div class="row section_container">
+        <div class="col-xl-12">
+            <h2 class="title2 mb-4">
+                 &laquo;3 02 01 040&raquo;
+            </h2>
+            <div class="catalog-line mb-4">
+                <div class="bx_filter_title">
+                    Фильтр                </div>
+                <div class="catalog-sort-view">
+                    <div class="catalog-count-product">
+                        Найдено товаров:&nbsp;
+                        <div id="catalog-total-count" class="catalog-total-count-class">
+                                                        6                        </div>
+                    </div>
+                </div>
+            </div>
+                    </div>
+                            <div class="col-xl-3 col-lg-4">
+<div class="smart-filter container-fluid ps-lg-0">
+    <div class="row">
+        <form name="arrFilter_form"
+              action="/search/?q=3%2002%2001%20040"
+              method="get"
+        >
+                <div class="smart-filter__box" data-filter-id="6794">
+        <div class="smart-filter__box-header">
+            <div class="smart-filter__box-title">
+                Линейка            </div>
+        </div>
+        <div class="smart-filter__box-content">
+                    <div class="smart-filter-form-check smart-filter__popup-box">
+            <span class="bx-filter-container-modef"></span>
+            <input type="checkbox"
+                   class="visually-hidden"
+                   value="Y"
+                   name="arrFilter_6794_2690426410"
+                   id="arrFilter_6794_2690426410"
+                                                   onclick="BX.smartFilter.click(this)"
+            />
+            <label class="smart-filter-form-check__label d-flex align-items-center user-select-none"
+                   for="arrFilter_6794_2690426410"
+            >
+                <span class="smart-filter-form-check__icon">
+                </span>
+                <span class="smart-filter-form-check__label-content d-flex align-items-center">
+                    <span class="smart-filter-form-check__label-value">
+                        ProSeries                    </span>
+                                </span>
+            </label>
+        </div>
+            </div>
+    </div>
+        <div class="smart-filter__box" data-filter-id="6659">
+        <div class="smart-filter__box-header">
+            <div class="smart-filter__box-title">
+                Диаметр посадочного отверстия, мм            </div>
+        </div>
+        <div class="smart-filter__box-content">
+    <div class="smart-filter-form-number-slide">
+            <div class="smart-filter-form-number-range smart-filter__popup-box">
+        <span class="bx-filter-container-modef"></span>
+        <div class="smart-filter-form-number-range__content">
+            <div class="smart-filter-form-text">
+                <input class="min-price form-control text-center"
+                       type="number"
+                       name="arrFilter_6659_MIN"
+                       id="arrFilter_6659_MIN"
+                       value=""
+                    min="20"                    max="30"                       placeholder="от 20"
+                       onkeyup="BX.smartFilter.keyup(this)"
+                />
+            </div>
+            <div class="smart-filter-form-text">
+                <input class="max-price form-control text-center"
+                       type="number"
+                       name="arrFilter_6659_MAX"
+                       id="arrFilter_6659_MAX"
+                       value=""
+                    min="20"                    max="30"                       placeholder="до 30"
+                       onkeyup="BX.smartFilter.keyup(this)"
+                />
+            </div>
+        </div>
+    </div>
+            <div class="smart-filter-form-track">
+            <div class="smart-filter-track" id="drag_track_6659">
+                <div class="smart-filter-track__bar-vd" style="left: 0;right: 0;"
+                     id="colorUnavailableActive_6659"></div>
+                <div class="smart-filter-track__bar-vn" style="left: 0;right: 0;"
+                     id="colorAvailableInactive_6659"></div>
+                <div class="smart-filter-track__bar-v" style="left: 0;right: 0;"
+                     id="colorAvailableActive_6659"></div>
+                <div class="smart-filter-track__range" id="drag_tracker_6659"
+                     style="left: 0;right: 0;"
+                >
+                    <a class="smart-filter-track__handle-control left"
+                       style="left:0;"
+                       href="javascript:void(0)"
+                       id="left_slider_6659"
+                    >
+                    </a>
+                    <a class="smart-filter-track__handle-control right"
+                       style="right:0;"
+                       href="javascript:void(0)"
+                       id="right_slider_6659"
+                    >
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+                    </div>
+    </div>
+        <div class="smart-filter__box" data-filter-id="5864">
+        <div class="smart-filter__box-header">
+            <div class="smart-filter__box-title">
+                Наружный диаметр, мм            </div>
+        </div>
+        <div class="smart-filter__box-content">
+    <div class="smart-filter-form-number-slide">
+            <div class="smart-filter-form-number-range smart-filter__popup-box">
+        <span class="bx-filter-container-modef"></span>
+        <div class="smart-filter-form-number-range__content">
+            <div class="smart-filter-form-text">
+                <input class="min-price form-control text-center"
+                       type="number"
+                       name="arrFilter_5864_MIN"
+                       id="arrFilter_5864_MIN"
+                       value=""
+                    min="140"                    max="185"                       placeholder="от 140"
+                       onkeyup="BX.smartFilter.keyup(this)"
+                />
+            </div>
+            <div class="smart-filter-form-text">
+                <input class="max-price form-control text-center"
+                       type="number"
+                       name="arrFilter_5864_MAX"
+                       id="arrFilter_5864_MAX"
+                       value=""
+                    min="140"                    max="185"                       placeholder="до 185"
+                       onkeyup="BX.smartFilter.keyup(this)"
+                />
+            </div>
+        </div>
+    </div>
+            <div class="smart-filter-form-track">
+            <div class="smart-filter-track" id="drag_track_5864">
+                <div class="smart-filter-track__bar-vd" style="left: 0;right: 0;"
+                     id="colorUnavailableActive_5864"></div>
+                <div class="smart-filter-track__bar-vn" style="left: 0;right: 0;"
+                     id="colorAvailableInactive_5864"></div>
+                <div class="smart-filter-track__bar-v" style="left: 0;right: 0;"
+                     id="colorAvailableActive_5864"></div>
+                <div class="smart-filter-track__range" id="drag_tracker_5864"
+                     style="left: 0;right: 0;"
+                >
+                    <a class="smart-filter-track__handle-control left"
+                       style="left:0;"
+                       href="javascript:void(0)"
+                       id="left_slider_5864"
+                    >
+                    </a>
+                    <a class="smart-filter-track__handle-control right"
+                       style="right:0;"
+                       href="javascript:void(0)"
+                       id="right_slider_5864"
+                    >
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+                    </div>
+    </div>
+        <div class="smart-filter__box" data-filter-id="6366">
+        <div class="smart-filter__box-header">
+            <div class="smart-filter__box-title">
+                Число зубьев, шт            </div>
+        </div>
+        <div class="smart-filter__box-content">
+    <div class="smart-filter-form-number-slide">
+            <div class="smart-filter-form-number-range smart-filter__popup-box">
+        <span class="bx-filter-container-modef"></span>
+        <div class="smart-filter-form-number-range__content">
+            <div class="smart-filter-form-text">
+                <input class="min-price form-control text-center"
+                       type="number"
+                       name="arrFilter_6366_MIN"
+                       id="arrFilter_6366_MIN"
+                       value=""
+                    min="24"                    max="36"                       placeholder="от 24"
+                       onkeyup="BX.smartFilter.keyup(this)"
+                />
+            </div>
+            <div class="smart-filter-form-text">
+                <input class="max-price form-control text-center"
+                       type="number"
+                       name="arrFilter_6366_MAX"
+                       id="arrFilter_6366_MAX"
+                       value=""
+                    min="24"                    max="36"                       placeholder="до 36"
+                       onkeyup="BX.smartFilter.keyup(this)"
+                />
+            </div>
+        </div>
+    </div>
+            <div class="smart-filter-form-track">
+            <div class="smart-filter-track" id="drag_track_6366">
+                <div class="smart-filter-track__bar-vd" style="left: 0;right: 0;"
+                     id="colorUnavailableActive_6366"></div>
+                <div class="smart-filter-track__bar-vn" style="left: 0;right: 0;"
+                     id="colorAvailableInactive_6366"></div>
+                <div class="smart-filter-track__bar-v" style="left: 0;right: 0;"
+                     id="colorAvailableActive_6366"></div>
+                <div class="smart-filter-track__range" id="drag_tracker_6366"
+                     style="left: 0;right: 0;"
+                >
+                    <a class="smart-filter-track__handle-control left"
+                       style="left:0;"
+                       href="javascript:void(0)"
+                       id="left_slider_6366"
+                    >
+                    </a>
+                    <a class="smart-filter-track__handle-control right"
+                       style="right:0;"
+                       href="javascript:void(0)"
+                       id="right_slider_6366"
+                    >
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+                    </div>
+    </div>
+            <div class="smart-filter__box">
+                <div class="smart-filter__box-content text-center">
+                    <input class="btn btn-themes"
+                           type="submit"
+                           id="set_filter"
+                           name="set_filter"
+                           value="Показать"
+                    />
+                    <input class="btn btn-link"
+                           type="submit"
+                           id="del_filter"
+                           name="del_filter"
+                           value="Сбросить"
+                    />
+                    <div
+                        class="bx_filter_popup_result "
+                        id="modef" style="display:none"                        style="display: inline-block;"
+                    >
+                        Выбрано: <span id="modef_num">0</span>                        <span class="arrow"></span>
+                        <br/>
+                        <a class="btn btn-link btn-sm" role="button" href="/search/?q=3%2002%2001%20040&amp;set_filter=y"
+                           target="">Показать</a>
+                    </div>
+                </div>
+            </div>
+                            <input type="hidden"
+                       id="q"
+                       name="q"
+                       value="3 02 01 040"
+                />
+                    </form>
+    </div>
+</div>
+            </div>
+            <div class="col-xl-9 col-lg-8">
+            <div id="catalog" >
+                <div class="catalog-section">
+            <div class="catalog-section__content mb-4" data-entity="container-4">
+        <div class="catalog-section__content-item">
+<div class="catalog-item-container catalog-item-container-id__95616 card">
+    <div class="catalog-item card-body in-compare in-favorite">
+        <div class="catalog-item-body position-relative d-flex flex-column justify-content-between align-items-stretch h-100">
+            <div class="catalog-item-image-container position-relative flex-grow-1 mb-4 mb-xl-5 js-hover-slider">
+                                <a class="d-block h-100 position-relative"
+                   href="/catalog/instrument/elektroinstrument/perforatory_i_otboynye_molotki/perforator_kraton_pro_series_psrh_1100_26_sds_1100vt_26mm_3_0dzh_4_rezhima_keys/"
+                   title="Перфоратор Кратон “Pro Series” PSRH-1100-26-SDS+(1100Вт, 26мм, 3.0Дж, 4 режима, кейс)">
+                        <img class="position-absolute object-fit-cover mw-100 mh-100 top-50 start-50 translate-middle"
+                             src="https://cdn.100del.ru/7a57a344-02f2-11f1-8284-9cb654851f30_small.webp"
+                             alt="Перфоратор Кратон “Pro Series” PSRH-1100-26-SDS+(1100Вт, 26мм, 3.0Дж, 4 режима, кейс)">
+                                    </a>
+                        </div>
+            <div class="catalog-item-content-container mb-xl-3">
+                <h3 class="catalog-item-title">
+                                        <a class="d-block"
+                       href="/catalog/instrument/elektroinstrument/perforatory_i_otboynye_molotki/perforator_kraton_pro_series_psrh_1100_26_sds_1100vt_26mm_3_0dzh_4_rezhima_keys/"
+                       title="Перфоратор Кратон “Pro Series” PSRH-1100-26-SDS+(1100Вт, 26мм, 3.0Дж, 4 режима, кейс)"
+                    >
+                                                Перфоратор Кратон “Pro Series” PSRH-1100-26-SDS+(1100Вт, 26мм, 3.0Дж, 4 режима, кейс)                                            </a>
+                                </h3>
+                <div class="catalog-item-sku-number">
+                                            Арт. 3 07 01 040                                    </div>
+            </div>
+            <div class="catalog-item-action-container">
+<div class="catalog-sku-action-container" data-catalog-sku-actions-id="95616">
+    <div class="catalog-sku-action-box" data-action-box-type="compare">
+        <button
+            class="catalog-sku-action__button catalog-sku-action__button--iconized btn h-100 d-flex align-items-center "
+            type="button"
+        >
+            <span class="catalog-sku-action__button-text">Сравнение</span>
+        </button>
+    </div>
+    <div class="catalog-sku-action-box catalog-sku-action-favorite" data-action-box-type="favorites">
+        <button class="catalog-sku-action__button catalog-sku-action__button--iconized btn h-100"
+                type="button"
+                aria-label="Избранное"
+        >
+        </button>
+    </div>
+</div>
+            </div>
+                    </div>
+    </div>
+</div>
+</div><div class="catalog-section__content-item">
+<div class="catalog-item-container catalog-item-container-id__95077 card">
+    <div class="catalog-item card-body in-compare in-favorite">
+        <div class="catalog-item-body position-relative d-flex flex-column justify-content-between align-items-stretch h-100">
+            <div class="catalog-item-image-container position-relative flex-grow-1 mb-4 mb-xl-5 js-hover-slider">
+                                <a class="d-block h-100 position-relative"
+                   href="/catalog/instrument/elektroinstrument/dreli_i_shurupoverty/drel_almaznogo_bureniya_kraton_dsd_1800_120/"
+                   title="Дрель алмазного бурения КРАТОН DСD-1800-120">
+                        <img class="position-absolute object-fit-cover mw-100 mh-100 top-50 start-50 translate-middle"
+                             src="https://cdn.100del.ru/81cde799-6d47-11ee-8280-9cb654851f30_small.webp"
+                             alt="Дрель алмазного бурения КРАТОН DСD-1800-120">
+                                    </a>
+                        </div>
+            <div class="catalog-item-content-container mb-xl-3">
+                <h3 class="catalog-item-title">
+                                        <a class="d-block"
+                       href="/catalog/instrument/elektroinstrument/dreli_i_shurupoverty/drel_almaznogo_bureniya_kraton_dsd_1800_120/"
+                       title="Дрель алмазного бурения КРАТОН DСD-1800-120"
+                    >
+                                                Дрель алмазного бурения КРАТОН DСD-1800-120                                            </a>
+                                </h3>
+                <div class="catalog-item-sku-number">
+                                            Арт. 3 02 01 040                                    </div>
+            </div>
+            <div class="catalog-item-action-container">
+<div class="catalog-sku-action-container" data-catalog-sku-actions-id="95077">
+    <div class="catalog-sku-action-box" data-action-box-type="compare">
+        <button
+            class="catalog-sku-action__button catalog-sku-action__button--iconized btn h-100 d-flex align-items-center "
+            type="button"
+        >
+            <span class="catalog-sku-action__button-text">Сравнение</span>
+        </button>
+    </div>
+    <div class="catalog-sku-action-box catalog-sku-action-favorite" data-action-box-type="favorites">
+        <button class="catalog-sku-action__button catalog-sku-action__button--iconized btn h-100"
+                type="button"
+                aria-label="Избранное"
+        >
+        </button>
+    </div>
+</div>
+            </div>
+                    </div>
+    </div>
+</div>
+</div><div class="catalog-section__content-item">
+<div class="catalog-item-container catalog-item-container-id__89155 card">
+    <div class="catalog-item card-body in-compare in-favorite">
+        <div class="catalog-item-body position-relative d-flex flex-column justify-content-between align-items-stretch h-100">
+            <div class="catalog-item-image-container position-relative flex-grow-1 mb-4 mb-xl-5 js-hover-slider">
+                                <a class="d-block h-100 position-relative"
+                   href="/catalog/stanki/stanki_po_metallu/otreznye_stanki/stanok_otreznoy_kraton_cos_3000_400_3p/"
+                   title="Станок отрезной Кратон COS-3000/400-3P">
+                        <img class="position-absolute object-fit-cover mw-100 mh-100 top-50 start-50 translate-middle"
+                             src="https://cdn.100del.ru/01bb16fb-3e62-11eb-9c7a-1458d057f898_small.webp"
+                             alt="Станок отрезной Кратон COS-3000/400-3P">
+                                    </a>
+                        </div>
+            <div class="catalog-item-content-container mb-xl-3">
+                <h3 class="catalog-item-title">
+                                        <a class="d-block"
+                       href="/catalog/stanki/stanki_po_metallu/otreznye_stanki/stanok_otreznoy_kraton_cos_3000_400_3p/"
+                       title="Станок отрезной Кратон COS-3000/400-3P"
+                    >
+                                                Станок отрезной Кратон COS-3000/400-3P                                            </a>
+                                </h3>
+                <div class="catalog-item-sku-number">
+                                            Арт. 4 02 01 010                                    </div>
+            </div>
+            <div class="catalog-item-action-container">
+<div class="catalog-sku-action-container" data-catalog-sku-actions-id="89155">
+    <div class="catalog-sku-action-box" data-action-box-type="compare">
+        <button
+            class="catalog-sku-action__button catalog-sku-action__button--iconized btn h-100 d-flex align-items-center "
+            type="button"
+        >
+            <span class="catalog-sku-action__button-text">Сравнение</span>
+        </button>
+    </div>
+    <div class="catalog-sku-action-box catalog-sku-action-favorite" data-action-box-type="favorites">
+        <button class="catalog-sku-action__button catalog-sku-action__button--iconized btn h-100"
+                type="button"
+                aria-label="Избранное"
+        >
+        </button>
+    </div>
+</div>
+            </div>
+                    </div>
+    </div>
+</div>
+</div><div class="catalog-section__content-item">
+<div class="catalog-item-container catalog-item-container-id__87265 card">
+    <div class="catalog-item card-body in-compare in-favorite">
+        <div class="catalog-item-body position-relative d-flex flex-column justify-content-between align-items-stretch h-100">
+            <div class="catalog-item-image-container position-relative flex-grow-1 mb-4 mb-xl-5 js-hover-slider">
+                                <a class="d-block h-100 position-relative"
+                   href="/catalog/raskhodnye_materialy/diski_pilnye/disk_pilnyy_po_derevu_chistyy_rez_kraton_140kh20_16_12_7kh2_3_mm_36_t/"
+                   title="Диск пильный по дереву, чистый рез Кратон Ø140х20/16/12,7х2,3 мм, 36 Т">
+                        <img class="position-absolute object-fit-cover mw-100 mh-100 top-50 start-50 translate-middle"
+                             src="https://cdn.100del.ru/e2cae6d9-d5e7-11ea-8df7-1458d057f898_small.webp"
+                             alt="Диск пильный по дереву, чистый рез Кратон Ø140х20/16/12,7х2,3 мм, 36 Т">
+                                    </a>
+                        </div>
+            <div class="catalog-item-content-container mb-xl-3">
+                <h3 class="catalog-item-title">
+                                        <a class="d-block"
+                       href="/catalog/raskhodnye_materialy/diski_pilnye/disk_pilnyy_po_derevu_chistyy_rez_kraton_140kh20_16_12_7kh2_3_mm_36_t/"
+                       title="Диск пильный по дереву, чистый рез Кратон Ø140х20/16/12,7х2,3 мм, 36 Т"
+                    >
+                                                Диск пильный по дереву, чистый рез Кратон Ø140х20/16/12,7х2,3 мм, 36 Т                                            </a>
+                                </h3>
+                <div class="catalog-item-sku-number">
+                                            Арт. 1 06 02 040                                    </div>
+            </div>
+            <div class="catalog-item-action-container">
+<div class="catalog-sku-action-container" data-catalog-sku-actions-id="87265">
+    <div class="catalog-sku-action-box" data-action-box-type="compare">
+        <button
+            class="catalog-sku-action__button catalog-sku-action__button--iconized btn h-100 d-flex align-items-center "
+            type="button"
+        >
+            <span class="catalog-sku-action__button-text">Сравнение</span>
+        </button>
+    </div>
+    <div class="catalog-sku-action-box catalog-sku-action-favorite" data-action-box-type="favorites">
+        <button class="catalog-sku-action__button catalog-sku-action__button--iconized btn h-100"
+                type="button"
+                aria-label="Избранное"
+        >
+        </button>
+    </div>
+</div>
+            </div>
+                    </div>
+    </div>
+</div>
+</div><div class="catalog-section__content-item">
+<div class="catalog-item-container catalog-item-container-id__86764 card">
+    <div class="catalog-item card-body in-compare in-favorite">
+        <div class="catalog-item-body position-relative d-flex flex-column justify-content-between align-items-stretch h-100">
+            <div class="catalog-item-image-container position-relative flex-grow-1 mb-4 mb-xl-5 js-hover-slider">
+                                <a class="d-block h-100 position-relative"
+                   href="/catalog/avtomobilnyy_instrument/shpritsy_i_shlangi/shprits_plunzhernyy_kraton_gg_600_400/"
+                   title="Шприц плунжерный Кратон GG-600/400">
+                        <img class="position-absolute object-fit-cover mw-100 mh-100 top-50 start-50 translate-middle"
+                             src="https://cdn.100del.ru/2c95acdc-aaa4-11e7-81e4-005056a22c3a_small.webp"
+                             alt="Шприц плунжерный Кратон GG-600/400">
+                                    </a>
+                        </div>
+            <div class="catalog-item-content-container mb-xl-3">
+                <h3 class="catalog-item-title">
+                                        <a class="d-block"
+                       href="/catalog/avtomobilnyy_instrument/shpritsy_i_shlangi/shprits_plunzhernyy_kraton_gg_600_400/"
+                       title="Шприц плунжерный Кратон GG-600/400"
+                    >
+                                                Шприц плунжерный Кратон GG-600/400                                            </a>
+                                </h3>
+                <div class="catalog-item-sku-number">
+                                            Арт. 2 31 01 002                                    </div>
+            </div>
+            <div class="catalog-item-action-container">
+<div class="catalog-sku-action-container" data-catalog-sku-actions-id="86764">
+    <div class="catalog-sku-action-box" data-action-box-type="compare">
+        <button
+            class="catalog-sku-action__button catalog-sku-action__button--iconized btn h-100 d-flex align-items-center "
+            type="button"
+        >
+            <span class="catalog-sku-action__button-text">Сравнение</span>
+        </button>
+    </div>
+    <div class="catalog-sku-action-box catalog-sku-action-favorite" data-action-box-type="favorites">
+        <button class="catalog-sku-action__button catalog-sku-action__button--iconized btn h-100"
+                type="button"
+                aria-label="Избранное"
+        >
+        </button>
+    </div>
+</div>
+            </div>
+                    </div>
+    </div>
+</div>
+</div><div class="catalog-section__content-item">
+<div class="catalog-item-container catalog-item-container-id__85514 card">
+    <div class="catalog-item card-body in-compare in-favorite">
+        <div class="catalog-item-body position-relative d-flex flex-column justify-content-between align-items-stretch h-100">
+            <div class="catalog-item-image-container position-relative flex-grow-1 mb-4 mb-xl-5 js-hover-slider">
+                                <a class="d-block h-100 position-relative"
+                   href="/catalog/raskhodnye_materialy/diski_pilnye/disk_pilnyy_po_derevu_bystryy_rez_kraton_professional_185x30_20_16kh2_4_mm_24t/"
+                   title="Диск пильный по дереву, быстрый рез Кратон PROFESSIONAL Ø185x30/20/16х2,4 мм, 24Т">
+                        <img class="position-absolute object-fit-cover mw-100 mh-100 top-50 start-50 translate-middle"
+                             src="https://cdn.100del.ru/a6400bba-ba5b-11e7-81e4-005056a22c3a_small.webp"
+                             alt="Диск пильный по дереву, быстрый рез Кратон PROFESSIONAL Ø185x30/20/16х2,4 мм, 24Т">
+                                    </a>
+                        </div>
+            <div class="catalog-item-content-container mb-xl-3">
+                <h3 class="catalog-item-title">
+                                        <a class="d-block"
+                       href="/catalog/raskhodnye_materialy/diski_pilnye/disk_pilnyy_po_derevu_bystryy_rez_kraton_professional_185x30_20_16kh2_4_mm_24t/"
+                       title="Диск пильный по дереву, быстрый рез Кратон PROFESSIONAL Ø185x30/20/16х2,4 мм, 24Т"
+                    >
+                                                Диск пильный по дереву, быстрый рез Кратон PROFESSIONAL Ø185x30/20/16х2,4 мм, 24Т                                            </a>
+                                </h3>
+                <div class="catalog-item-sku-number">
+                                            Арт. 1 06 03 040                                    </div>
+            </div>
+            <div class="catalog-item-action-container">
+<div class="catalog-sku-action-container" data-catalog-sku-actions-id="85514">
+    <div class="catalog-sku-action-box" data-action-box-type="compare">
+        <button
+            class="catalog-sku-action__button catalog-sku-action__button--iconized btn h-100 d-flex align-items-center "
+            type="button"
+        >
+            <span class="catalog-sku-action__button-text">Сравнение</span>
+        </button>
+    </div>
+    <div class="catalog-sku-action-box catalog-sku-action-favorite" data-action-box-type="favorites">
+        <button class="catalog-sku-action__button catalog-sku-action__button--iconized btn h-100"
+                type="button"
+                aria-label="Избранное"
+        >
+        </button>
+    </div>
+</div>
+            </div>
+                    </div>
+    </div>
+</div>
+</div>
+                </div>
+    </div>
+            </div>
+        </div>
+    </div>
+</div>
+</main></body></html>

@@ -1,0 +1,254 @@
+<html><body><main class="container">
+<ul class="breadcrumb" itemscope itemtype="http://schema.org/BreadcrumbList">
+        <li class="breadcrumb-item" itemprop="itemListElement" itemscope itemtype="http://schema.org/ListItem">
+                    <a href="/" itemprop="item">
+                <span itemprop="name">Главная</span>
+            </a>
+                <meta itemprop="position" content="1" />
+    </li>
+        <li class="breadcrumb-item" itemprop="itemListElement" itemscope itemtype="http://schema.org/ListItem">
+                    <span class="active" itemprop="name">Поиск</span>
+                <meta itemprop="position" content="2" />
+    </li>
+    </ul>
+    <div class="modal fade" id="feedbackModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered modal-lg">
+            <div class="modal-content">
+                <div class="modal-body">
+                    <div class="card-body-modal d-flex flex-column">
+                        <div class="d-flex justify-content-between align-items-center mb-2">
+                            <h2 class="modal-title m-0">Есть вопрос?</h2>
+                            <button type="button" class="close-button" data-bs-dismiss="modal"
+                                    aria-label="Сlose"></button>
+                        </div>
+                        <div class="modal-tabs" role="tablist">
+                            <span class="modal-tabs__indicator"></span>
+                            <button class="modal-tabs__item modal-tabs__item--active" role="tab" data-tab="partnership">
+                                По партнерству
+                            </button>
+                            <button class="modal-tabs__item" role="tab" data-tab="service">
+                               По сервису
+                            </button>
+                        </div>
+                        <div class="feedback-content">
+        <div id="afbf_err_FID1" class="alx-feedb-error"></div>
+        <div class="afbf alx_feed_back "
+         id="alx_feed_back_FID1">
+                        <div class="afbf_feedback_poles">
+            <br>                    <form id="f_feedback_FID1" name="f_feedback_FID1" action="/search/?q=zzqqxx999" method="post"
+          enctype="multipart/form-data">
+        <input type="hidden" name="FEEDBACK_FORM_FID1" value="Y"/>
+                    <input type="hidden" name="HREF_LINK_FID1" value="/search/?q=zzqqxx999"/>
+                        <div id="afbf_name_fid1" class="afbf_item_pole required">
+                <div class="afbf_name">
+                    <div class="afbf_hint"></div>
+                </div>
+                                                                                    <div class="afbf_inputtext_bg" id="error_NAME_FID1">
+                                                    <input type="text" size="40" id="NAME_FID11"
+                                   placeholder="Ваше Имя*"
+                                   name="FIELDS[NAME_FID1]" value=""
+                                   class="afbf_inputtext"
+                                   onblur="if(this.value==''){this.value=''}"
+                                   onclick="if(this.value==''){this.value=''}"/>
+                                                    <div class="afbf_error_text">Это поле обязательно для заполнения</div>
+                                            </div>
+                                                                    </div>
+                        <div id="afbf_city_fid1" class="afbf_item_pole required">
+                <div class="afbf_name">
+                    <div class="afbf_hint"></div>
+                </div>
+                                                                                    <div class="afbf_inputtext_bg is_filled" id="error_CITY_FID1">
+                                <input type="text" size="40" id="CITY_FID1_val"
+                                       name="FIELDS[CITY_FID1]" value=""
+                                       class="afbf_inputtext" style="display:none;"/>
+                                <div class="custom-select-wrapper">
+                                    <div class="custom-select-display">Выберите город*</div>
+                                </div>
+                                                                    <div class="afbf_error_text">Это поле обязательно для заполнения</div>
+                                                            </div>
+                                                                        </div>
+                        <div id="afbf_phone_fid1" class="afbf_item_pole required">
+                <div class="afbf_name">
+                    <div class="afbf_hint"></div>
+                </div>
+                                                                                    <div class="afbf_inputtext_bg" id="error_PHONE_FID1">
+                                                                                <input type="text" size="40" id="PHONE_FID11"
+                                   placeholder="+7 (___) ___-__-__*"
+                                   name="FIELDS[PHONE_FID1]" value=""
+                                   class="afbf_inputtext"
+                                   onblur="if(this.value==''){this.value=''}"
+                                   onclick="if(this.value==''){this.value=''}"/>
+                                                    <div class="afbf_error_text">Это поле обязательно для заполнения</div>
+                                            </div>
+                                                                    </div>
+                        <div id="afbf_email_fid1" class="afbf_item_pole required is_email">
+                <div class="afbf_name">
+                    <div class="afbf_hint"></div>
+                </div>
+                                                                                    <div class="afbf_inputtext_bg" id="error_EMAIL_FID1">
+                                                    <input type="text" size="40" id="EMAIL_FID11"
+                                   placeholder="Email*"
+                                   name="FIELDS[EMAIL_FID1]" value=""
+                                   class="afbf_inputtext"
+                                   onblur="if(this.value==''){this.value=''}"
+                                   onclick="if(this.value==''){this.value=''}"/>
+                                                    <div class="afbf_error_text">Введён некорректный e-mail</div>
+                                            </div>
+                                                                    </div>
+            <div class="afbf_item_pole required">
+        <div class="afbf_inputtext_bg" id="error_EMPTY_TEXT">
+            <textarea class="afbf_textarea" placeholder="Ваш вопрос*" cols="10" rows="10" id="EMPTY_TEXTFID1" name="FEEDBACK_TEXT_FID1"></textarea>
+        </div>
+        <div class="afbf_error_text">Это поле обязательно для заполнения</div>
+    </div>
+        <div class="afbf_item_pole required">
+            <div class="captcha-responsive">
+                <div id="smart-captcha-FID1"
+                     class="smart-captcha"
+                     data-sitekey="ysc1_7El2Ttpvg6OIEC1SDDd9CPgnRXnd1kzy0Zbhd5en86c05f80"
+                     data-callback="onSmartCaptchaSuccess_FID1">
+                </div>
+            </div>
+            <div id="smart-captcha-error-FID1" class="afbf_error_text" style="display:none;"></div>
+            <input type="hidden" name="smart-token" id="smart-token-FID1" value="">
+        </div>
+                        <label class="afbf-checkbox">
+            <input type="checkbox" name="agree" required>
+            <span class="checkmark"></span>
+            <span class="afbf-checkbox-text">Я согласен(а) с обработкой моих персональных данных и ознакомлен(а) с условиями
+				<a href="/politika-konfidentsialnosti"
+                   target="_blank"
+                   style="text-decoration: none; border-bottom: 1px solid #539E53; padding-bottom: 2px; color: #B9B9B9;">
+					Политики конфиденциальности
+				</a>
+        </label>
+        <input type="hidden" name="sessid" id="sessid" value="f82ab4daf6b579f0d759a0ef614d3420" />        <div class="afbf_submit_block">
+            <input type="submit" class="afbf-form__submit btn btn-success w-100 mt-3" id="fb_close_FID1" name="SEND_FORM"
+                   value="Отправить"/>
+        </div>
+    </form>
+</div>
+    </div>
+                                    </div>
+                        <div class="feedback-service">
+        <div id="afbf_err_FID2" class="alx-feedb-error"></div>
+        <div class="afbf alx_feed_back "
+         id="alx_feed_back_FID2">
+                        <div class="afbf_feedback_poles">
+            <br>                    <form id="f_feedback_FID2" name="f_feedback_FID2" action="/search/?q=zzqqxx999" method="post"
+          enctype="multipart/form-data">
+        <input type="hidden" name="FEEDBACK_FORM_FID2" value="Y"/>
+                    <input type="hidden" name="HREF_LINK_FID2" value="/search/?q=zzqqxx999"/>
+                        <div id="afbf_name_fid2" class="afbf_item_pole required">
+                <div class="afbf_name">
+                    <div class="afbf_hint"></div>
+                </div>
+                                                                            <div class="afbf_inputtext_bg" id="error_NAME_FID2">
+                                                            <input type="text" size="40" id="NAME_FID21"
+                                       placeholder="Имя*"
+                                       name="FIELDS[NAME_FID2]" value=""
+                                       class="afbf_inputtext"
+                                       onblur="if(this.value==''){this.value=''}"
+                                       onclick="if(this.value==''){this.value=''}"/>
+                                                            <div class="afbf_error_text">Это поле обязательно для заполнения</div>
+                                                    </div>
+                                                                    </div>
+                        <div id="afbf_city_fid2" class="afbf_item_pole required">
+                <div class="afbf_name">
+                    <div class="afbf_hint"></div>
+                </div>
+                                                                            <div class="afbf_inputtext_bg is_filled" id="error_CITY_FID2">
+                            <input type="text" size="40" id="CITY_FID2_val"
+                                   name="FIELDS[CITY_FID2]" value=""
+                                   class="afbf_inputtext" style="display:none;"/>
+                            <div class="custom-select-wrapper">
+                                <div class="custom-select-display">Выберите город*</div>
+                            </div>
+                                                            <div class="afbf_error_text">Это поле обязательно для заполнения</div>
+                                                    </div>
+                                                                    </div>
+                        <div id="afbf_phone_fid2" class="afbf_item_pole required">
+                <div class="afbf_name">
+                    <div class="afbf_hint"></div>
+                </div>
+                                                                            <div class="afbf_inputtext_bg" id="error_PHONE_FID2">
+                                                                                            <input type="text" size="40" id="PHONE_FID21"
+                                       placeholder="+7 (___) ___-__-__*"
+                                       name="FIELDS[PHONE_FID2]" value=""
+                                       class="afbf_inputtext"
+                                       onblur="if(this.value==''){this.value=''}"
+                                       onclick="if(this.value==''){this.value=''}"/>
+                                                            <div class="afbf_error_text">Это поле обязательно для заполнения</div>
+                                                    </div>
+                                                                    </div>
+                        <div id="afbf_email_fid2" class="afbf_item_pole required is_email">
+                <div class="afbf_name">
+                    <div class="afbf_hint"></div>
+                </div>
+                                                                            <div class="afbf_inputtext_bg" id="error_EMAIL_FID2">
+                                                            <input type="text" size="40" id="EMAIL_FID21"
+                                       placeholder="Email*"
+                                       name="FIELDS[EMAIL_FID2]" value=""
+                                       class="afbf_inputtext"
+                                       onblur="if(this.value==''){this.value=''}"
+                                       onclick="if(this.value==''){this.value=''}"/>
+                                                            <div class="afbf_error_text">Введён некорректный e-mail</div>
+                                                    </div>
+                                                                    </div>
+            <div class="afbf_item_pole required">
+        <div class="afbf_inputtext_bg" id="error_EMPTY_TEXT">
+            <textarea class="afbf_textarea" placeholder="Ваш вопрос*" cols="10" rows="10" id="EMPTY_TEXTFID2" name="FEEDBACK_TEXT_FID2"></textarea>
+        </div>
+        <div class="afbf_error_text">Это поле обязательно для заполнения</div>
+    </div>
+        <div class="afbf_item_pole required">
+            <div class="captcha-responsive">
+                <div id="smart-captcha-FID2"
+                     class="smart-captcha"
+                     data-sitekey="ysc1_7El2Ttpvg6OIEC1SDDd9CPgnRXnd1kzy0Zbhd5en86c05f80"
+                     data-callback="onSmartCaptchaSuccess_FID2">
+                </div>
+            </div>
+            <div id="smart-captcha-error-FID2" class="afbf_error_text" style="display:none;"></div>
+            <input type="hidden" name="smart-token" id="smart-token-FID2" value="">
+        </div>
+                        <label class="afbf-checkbox">
+            <input type="checkbox" name="agree" required>
+            <span class="checkmark"></span>
+            <span class="afbf-checkbox-text">Я согласен(а) с обработкой моих персональных данных и ознакомлен(а) с условиями
+				<a href="/politika-konfidentsialnosti"
+                   target="_blank"
+                   style="text-decoration: none; border-bottom: 1px solid #539E53; padding-bottom: 2px; color: #B9B9B9;">
+					Политики конфиденциальности
+				</a>
+        </label>
+        <input type="hidden" name="sessid" id="sessid_1" value="f82ab4daf6b579f0d759a0ef614d3420" />        <div class="afbf_submit_block">
+            <input type="submit" class="afbf-form__submit btn btn-success w-100 mt-3" id="fb_close_FID2"
+                   name="SEND_FORM"
+                   value="Отправить"/>
+        </div>
+    </form>
+</div>
+    </div>
+                                    </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+        <h1></h1>
+    <div id="empty">
+        <div class="emptyWrapper">
+            <div class="pictureContainer">
+                <img src="/local/templates/new/images/emptyFolder.png"
+                     alt="" class="emptyImg">
+            </div>
+            <div class="info">
+                <h3></h3>
+                <p></p>
+                <a href="/" class="back"></a>
+            </div>
+        </div>
+    </div>
+</div>
+</main></body></html>
