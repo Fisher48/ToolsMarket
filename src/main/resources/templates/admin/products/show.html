@@ -111,12 +111,26 @@
                                           class="badge bg-primary ms-2"
                                           th:text="${product.attributeValues.size()}"></span>
                                 </h5>
-                                <a th:href="@{/admin/products/{id}/specifications(id=${product.id})}"
-                                   class="btn btn-outline-primary btn-sm">
-                                    <i class="fas fa-edit me-1"></i>
-                                    <span th:if="${#lists.isEmpty(product.attributeValues)}">Добавить</span>
-                                    <span th:unless="${#lists.isEmpty(product.attributeValues)}">Редактировать</span>
-                                </a>
+                                <div class="d-flex gap-2">
+                                    <form th:if="${foreignAttributeCount != null and foreignAttributeCount > 0}"
+                                          th:action="@{/admin/products/{id}/specifications/remap(id=${product.id})}"
+                                          method="post"
+                                          onsubmit="return confirm('Перенести характеристики в атрибуты текущей категории товара?');">
+                                        <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
+                                        <button type="submit" class="btn btn-outline-warning btn-sm"
+                                                title="Значения висят на атрибутах других категорий и не показываются в форме характеристик">
+                                            <i class="fas fa-right-left me-1"></i>
+                                            Перенести в новую категорию
+                                            (<span th:text="${foreignAttributeCount}"></span>)
+                                        </button>
+                                    </form>
+                                    <a th:href="@{/admin/products/{id}/specifications(id=${product.id})}"
+                                       class="btn btn-outline-primary btn-sm">
+                                        <i class="fas fa-edit me-1"></i>
+                                        <span th:if="${#lists.isEmpty(product.attributeValues)}">Добавить</span>
+                                        <span th:unless="${#lists.isEmpty(product.attributeValues)}">Редактировать</span>
+                                    </a>
+                                </div>
                             </div>
                             <div class="card-body">
                                 <div th:if="${not #lists.isEmpty(product.attributeValues)}">

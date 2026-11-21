@@ -128,6 +128,9 @@ public interface ProductRepository extends JpaRepository<Product, Long>, JpaSpec
             "WHERE p.id = :id")
     Optional<Product> findWithDetailsById(@Param("id") Long id);
 
+    @Query("SELECT c.id FROM Product p JOIN p.categories c WHERE p.id = :productId")
+    List<Long> findCategoryIdsByProductId(@Param("productId") Long productId);
+
     // Метод для страницы характеристик
     @EntityGraph(attributePaths = {"attributeValues", "attributeValues.attribute"})
     @Query("SELECT p FROM Product p WHERE p.id = :id")

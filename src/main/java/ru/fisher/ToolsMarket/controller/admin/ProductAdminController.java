@@ -50,6 +50,7 @@ public class ProductAdminController {
     private final AttributeService attributeService;
     private final CurrentUserService currentUserService;
     private final ProductParserService parserService;
+    private final AttributeRemapService attributeRemapService;
 
     // Список
     @GetMapping
@@ -101,6 +102,7 @@ public class ProductAdminController {
         Map<Attribute, String> productAttributes = attributeService.getProductAttributes(product);
         model.addAttribute("product", product);
         model.addAttribute("productAttributes", productAttributes);
+        model.addAttribute("foreignAttributeCount", attributeRemapService.countForeignValues(id));
         model.addAttribute("returnUrl", getReturnUrl(session));
 
         return "admin/products/show";
@@ -657,6 +659,31 @@ public class ProductAdminController {
                     "Ошибка при сохранении характеристик: " + e.getMessage());
         }
 
+        return "redirect:/admin/products/" + id;
+    }
+
+    /** Перенос значений с атрибутов «чужих» категорий на атрибуты текущих. Только по кнопке: форма характеристик его не вызывает. */
+    @PostMapping("/{id}/specifications/remap")
+    public String remapSpecifications(@PathVariable Long id,
+                                      @AuthenticationPrincipal UserDetails userDetails,
+                                      RedirectAttributes redirectAttributes) {
+        Long currentUserId = currentUserService.findCurrentUser(userDetails)
+                .map(User::getId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "User not found"));
+        try {
+            AttributeRemapService.Result result = attributeRemapService.remap(id, currentUserId);
+            if (result.nothingToDo()) {
+                redirectAttributes.addFlashAttribute("successMessage", "Переносить нечего");
+            } else {
+                StringBuilder message = new StringBuilder("Характеристики перенесены: ").append(result.moved());
+                if (result.dropped() > 0) {
+                    message.append(". Не перенесено из-за уже заполненных значений: ").append(result.dropped());
+                }
+                redirectAttributes.addFlashAttribute("successMessage", message.toString());
+            }
+        } catch (ValidationException e) {
+            redirectAttributes.addFlashAttribute("errorMessage", e.getMessage());
+        }
         return "redirect:/admin/products/" + id;
     }
 
