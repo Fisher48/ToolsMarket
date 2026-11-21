@@ -224,7 +224,7 @@ main {
     display: inline-flex;
     align-items: center;
 }
-.premium-logo img { height: 54px; width: auto; display: block; }
+.premium-logo img { height: 48px; width: auto; display: block; }
 
 /* !important: иначе display:block у .premium-logo img / .footer-logo перебивает скрытие */
 :root:not([data-theme="light"]) .logo-for-light { display: none !important; }
