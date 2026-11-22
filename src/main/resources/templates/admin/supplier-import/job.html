@@ -108,6 +108,20 @@
                     <a th:href="@{/admin/supplier-import/{id}(id=${job.id})}" class="btn btn-sm btn-link">Сбросить фильтр</a>
                 </div>
 
+                <!-- Почему не найдено -->
+                <div class="card mb-3" th:if="${!#lists.isEmpty(summary.notFoundReasons())}">
+                    <div class="card-header"><strong>Почему не найдено</strong>
+                        <span class="text-muted small">— по сообщениям позиций</span>
+                    </div>
+                    <ul class="list-group list-group-flush">
+                        <li class="list-group-item d-flex justify-content-between align-items-center gap-2"
+                            th:each="r : ${summary.notFoundReasons()}">
+                            <span class="text-truncate" th:text="${r.reason()}" th:title="${r.reason()}">причина</span>
+                            <span class="badge bg-dark" th:text="${r.count()}">0</span>
+                        </li>
+                    </ul>
+                </div>
+
                 <!-- Предложения новых категорий -->
                 <div class="card mb-3" th:if="${!#lists.isEmpty(summary.proposals())}">
                     <div class="card-header"><strong>Новые категории</strong>

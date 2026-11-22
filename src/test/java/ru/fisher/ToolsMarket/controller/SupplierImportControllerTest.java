@@ -1,15 +1,18 @@
 package ru.fisher.ToolsMarket.controller;
 
+import org.hamcrest.Matchers;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
+import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.ContextConfiguration;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 import ru.fisher.ToolsMarket.PostgresTestConfig;
 import ru.fisher.ToolsMarket.service.CurrentUserService;
 import ru.fisher.ToolsMarket.supplierimport.ImportItemService;
@@ -98,7 +101,8 @@ class SupplierImportControllerTest {
                 Map.of(ImportItemStatus.FOUND, 4L, ImportItemStatus.ERROR, 1L, ImportItemStatus.SKIPPED, 3L),
                 Map.of(ImportDecision.NEEDS_APPROVAL, 1L, ImportDecision.NEW_NEEDS_APPROVAL, 1L),
                 1L,
-                List.of(new ImportItemService.ProposalGroup(CategoryProposal.under(106L, "Зубила"), "Слесарный инструмент", 1))));
+                List.of(new ImportItemService.ProposalGroup(CategoryProposal.under(106L, "Зубила"), "Слесарный инструмент", 1)),
+                List.of(new ImportItemService.ReasonCount("Товар не найден на сайтах поставщиков", 2))));
     }
 
     @Test
@@ -109,14 +113,15 @@ class SupplierImportControllerTest {
         mockMvc.perform(get("/admin/supplier-import/7").with(csrf()))
                 .andExpect(status().isOk())
                 .andExpect(view().name("admin/supplier-import/job"))
-                .andExpect(content().string(org.hamcrest.Matchers.containsString("AllProducts.xlsx")))
-                .andExpect(content().string(org.hamcrest.Matchers.containsString("Молоток слесарный 600 г")))
-                .andExpect(content().string(org.hamcrest.Matchers.containsString("Нужно согласовать")))
-                .andExpect(content().string(org.hamcrest.Matchers.containsString("«Зубила»")))
-                .andExpect(content().string(org.hamcrest.Matchers.containsString("Слесарный инструмент")))
-                .andExpect(content().string(org.hamcrest.Matchers.containsString("Применить")))
-                .andExpect(content().string(org.hamcrest.Matchers.containsString("Повторить ошибки")))
-                .andExpect(content().string(org.hamcrest.Matchers.containsString("+6,7 %")));
+                .andExpect(content().string(Matchers.containsString("AllProducts.xlsx")))
+                .andExpect(content().string(Matchers.containsString("Молоток слесарный 600 г")))
+                .andExpect(content().string(Matchers.containsString("Нужно согласовать")))
+                .andExpect(content().string(Matchers.containsString("«Зубила»")))
+                .andExpect(content().string(Matchers.containsString("Слесарный инструмент")))
+                .andExpect(content().string(Matchers.containsString("Почему не найдено")))
+                .andExpect(content().string(Matchers.containsString("Применить")))
+                .andExpect(content().string(Matchers.containsString("Повторить ошибки")))
+                .andExpect(content().string(Matchers.containsString("+6,7 %")));
     }
 
     @Test
@@ -126,9 +131,9 @@ class SupplierImportControllerTest {
 
         mockMvc.perform(get("/admin/supplier-import/7").with(csrf()))
                 .andExpect(status().isOk())
-                .andExpect(content().string(org.hamcrest.Matchers.containsString("Пауза")))
-                .andExpect(content().string(org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString("name=\"price\""))))
-                .andExpect(content().string(org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString("Утвердить все"))));
+                .andExpect(content().string(Matchers.containsString("Пауза")))
+                .andExpect(content().string(Matchers.not(Matchers.containsString("name=\"price\""))))
+                .andExpect(content().string(Matchers.not(Matchers.containsString("Утвердить все"))));
     }
 
     @Test
@@ -148,8 +153,8 @@ class SupplierImportControllerTest {
         mockMvc.perform(get("/admin/supplier-import").with(csrf()))
                 .andExpect(status().isOk())
                 .andExpect(view().name("admin/supplier-import/index"))
-                .andExpect(content().string(org.hamcrest.Matchers.containsString("AllProducts.xlsx")))
-                .andExpect(content().string(org.hamcrest.Matchers.containsString("4 / 10")));
+                .andExpect(content().string(Matchers.containsString("AllProducts.xlsx")))
+                .andExpect(content().string(Matchers.containsString("4 / 10")));
     }
 
     @Test
@@ -225,16 +230,16 @@ class SupplierImportControllerTest {
         mockMvc.perform(post("/admin/supplier-import/7/recategorize").with(csrf()))
                 .andExpect(status().is3xxRedirection())
                 .andExpect(redirectedUrl("/admin/supplier-import/7"))
-                .andExpect(flash().attribute("message", org.hamcrest.Matchers.containsString("3")));
+                .andExpect(flash().attribute("message", Matchers.containsString("3")));
     }
 
     @Test
     @WithMockUser(roles = "ADMIN")
     void wrongFileTypeIsRejectedBeforeCreatingJob() throws Exception {
-        org.springframework.mock.web.MockMultipartFile file = new org.springframework.mock.web.MockMultipartFile(
+        org.springframework.mock.web.MockMultipartFile file = new MockMultipartFile(
                 "file", "list.txt", "text/plain", "abc".getBytes());
 
-        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart("/admin/supplier-import/upload")
+        mockMvc.perform(MockMvcRequestBuilders.multipart("/admin/supplier-import/upload")
                         .file(file).with(csrf()))
                 .andExpect(status().is3xxRedirection())
                 .andExpect(redirectedUrl("/admin/supplier-import"))
