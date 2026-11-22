@@ -35,6 +35,11 @@ public interface ImportItemRepository extends JpaRepository<ImportItem, Long>, J
     @Query("SELECT i.decision, COUNT(i) FROM ImportItem i WHERE i.jobId = :jobId AND i.decision IS NOT NULL GROUP BY i.decision")
     List<Object[]> countByDecision(@Param("jobId") Long jobId);
 
+    /** Причины по статусу, от частых к редким: показывает, почему позиции не найдены. */
+    @Query("SELECT i.message, COUNT(i) FROM ImportItem i WHERE i.jobId = :jobId AND i.status = :status "
+            + "GROUP BY i.message ORDER BY COUNT(i) DESC")
+    List<Object[]> countByMessage(@Param("jobId") Long jobId, @Param("status") ImportItemStatus status);
+
     @Query("SELECT i FROM ImportItem i WHERE i.jobId = :jobId AND i.categoryProposal IS NOT NULL AND i.appliedAt IS NULL")
     List<ImportItem> findWithProposal(@Param("jobId") Long jobId);
 

@@ -11,6 +11,7 @@ import ru.fisher.ToolsMarket.models.Category;
 import ru.fisher.ToolsMarket.models.Product;
 import ru.fisher.ToolsMarket.repository.CategoryRepository;
 import ru.fisher.ToolsMarket.repository.ProductRepository;
+import ru.fisher.ToolsMarket.supplierimport.category.CategoryResolution;
 import ru.fisher.ToolsMarket.supplierimport.model.*;
 import ru.fisher.ToolsMarket.supplierimport.repository.ImportItemRepository;
 import ru.fisher.ToolsMarket.supplierimport.repository.ImportJobRepository;
@@ -214,6 +215,15 @@ class ImportItemServiceTest {
         b.setCategoryProposal(CategoryProposal.newBranch("Мебель", "Стеллажи"));
         items.save(b);
         item(job, 3, ImportItemStatus.ERROR, null);
+        ImportItem missing1 = item(job, 4, ImportItemStatus.NOT_FOUND, null);
+        missing1.setMessage("Товар не найден на сайтах поставщиков");
+        items.save(missing1);
+        ImportItem missing2 = item(job, 5, ImportItemStatus.NOT_FOUND, null);
+        missing2.setMessage("Товар не найден на сайтах поставщиков");
+        items.save(missing2);
+        ImportItem missing3 = item(job, 6, ImportItemStatus.NOT_FOUND, null);
+        missing3.setMessage("В строке нет артикула и модели, искать нечем");
+        items.save(missing3);
 
         ImportItemService.JobSummary summary = service.summary(job);
 
@@ -222,6 +232,9 @@ class ImportItemServiceTest {
         assertThat(summary.proposals()).hasSize(1);
         assertThat(summary.proposals().get(0).count()).isEqualTo(2);
         assertThat(summary.proposals().get(0).parentName()).contains("Мебель");
+        assertThat(summary.notFoundReasons()).extracting(ImportItemService.ReasonCount::reason).containsExactly(
+                "Товар не найден на сайтах поставщиков", "В строке нет артикула и модели, искать нечем");
+        assertThat(summary.notFoundReasons().get(0).count()).isEqualTo(2);
     }
 
     // ---------- Пересчёт категорий ----------
@@ -249,7 +262,7 @@ class ImportItemServiceTest {
         ImportItem fresh = item(job, 1, ImportItemStatus.FOUND, ImportDecision.NEW);
         fresh.setBreadcrumbs(List.of("Импорттест аккумуляторные шуруповёрты"));
         fresh.setCategoryProposal(CategoryProposal.newBranch("Импорттест аккумуляторные шуруповёрты", "Импорттест аккумуляторные шуруповёрты"));
-        fresh.setMessage("Цена с неофициального сайта x; Нет хлебных крошек" + ru.fisher.ToolsMarket.supplierimport.category.CategoryResolution.OTHER_SUFFIX);
+        fresh.setMessage("Цена с неофициального сайта x; Нет хлебных крошек" + CategoryResolution.OTHER_SUFFIX);
         items.save(fresh);
         ImportItem existing = item(job, 2, ImportItemStatus.FOUND, ImportDecision.AUTO_UPDATE);
         Product product = new Product();

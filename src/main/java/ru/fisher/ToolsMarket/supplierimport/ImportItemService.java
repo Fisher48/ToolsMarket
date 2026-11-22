@@ -38,10 +38,15 @@ public class ImportItemService {
     public record ProposalGroup(CategoryProposal proposal, String parentName, long count) {
     }
 
+    /** Сводная причина по статусу (например, «Товар не найден на сайтах поставщиков»). */
+    public record ReasonCount(String reason, long count) {
+    }
+
     public record JobSummary(Map<ImportItemStatus, Long> byStatus,
                              Map<ImportDecision, Long> byDecision,
                              long applied,
-                             List<ProposalGroup> proposals) {
+                             List<ProposalGroup> proposals,
+                             List<ReasonCount> notFoundReasons) {
     }
 
     private final ImportItemRepository items;
@@ -94,7 +99,16 @@ public class ImportItemService {
         List<ProposalGroup> groups = counts.entrySet().stream()
                 .map(e -> new ProposalGroup(e.getKey(), parentName(e.getKey()), e.getValue()))
                 .toList();
-        return new JobSummary(byStatus, byDecision, items.countByJobIdAndAppliedAtIsNotNull(jobId), groups);
+        return new JobSummary(byStatus, byDecision, items.countByJobIdAndAppliedAtIsNotNull(jobId), groups,
+                notFoundReasons(jobId));
+    }
+
+    /** Топ причин «не найдено»: по ним видно, чего не хватает — сайта, артикула в строке или карточки на сайте. */
+    private List<ReasonCount> notFoundReasons(Long jobId) {
+        return items.countByMessage(jobId, ImportItemStatus.NOT_FOUND).stream()
+                .limit(10)
+                .map(row -> new ReasonCount(row[0] == null ? "Без причины" : (String) row[0], (Long) row[1]))
+                .toList();
     }
 
     /** Названия категорий для таблицы (одним запросом). */
