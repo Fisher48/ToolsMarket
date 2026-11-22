@@ -50,6 +50,16 @@ public class ImportItemService {
     private final CategoryTreeLoader treeLoader;
     private final CategoryResolver categoryResolver;
 
+    /** Сколько позиций задания уже записано в каталог: ход применения. */
+    public long appliedCount(Long jobId) {
+        return items.countByJobIdAndAppliedAtIsNotNull(jobId);
+    }
+
+    /** Знаменатель хода применения: найденные позиции. После применения статус остаётся FOUND. */
+    public long foundCount(Long jobId) {
+        return items.countByJobIdAndStatus(jobId, ImportItemStatus.FOUND);
+    }
+
     public Page<ImportItem> page(Long jobId, ItemFilter filter, int page) {
         Specification<ImportItem> spec = (root, query, cb) -> {
             List<jakarta.persistence.criteria.Predicate> predicates = new ArrayList<>();

@@ -18,8 +18,9 @@ import java.util.List;
 import java.util.Set;
 
 /**
- * kraton.ru: описание и характеристики берём с сайта производителя, цену — со страницы 100del.ru
- * по ссылке «Купить онлайн». В выдаче поиска цены нет.
+ * kraton.ru: описание и характеристики берём с сайта производителя. Цену — тоже с него (скрытый блок
+ * «Рекомендованная розничная цена»), а если её нет, со страницы 100del.ru по ссылке «Купить онлайн»:
+ * там тот же товар бывает заметно дороже РРЦ производителя. В выдаче поиска цены нет.
  */
 @Component
 public class KratonSource implements SupplierSource {
@@ -60,7 +61,21 @@ public class KratonSource implements SupplierSource {
     public SupplierProduct parse(String url) throws IOException {
         Document doc = http.get(url);
         SupplierProduct product = parseProduct(doc, url);
-        return product.withPrice(lookupPrice(doc, url));
+        BigDecimal official = parseOfficialPrice(doc);
+        return product.withPrice(official != null ? official : lookupPrice(doc, url));
+    }
+
+    /**
+     * «Рекомендованная розничная цена» со страницы производителя. Блок скрыт в разметке ({@code d-none}),
+     * но цена в нём есть; она предпочтительнее цены 100del.
+     */
+    BigDecimal parseOfficialPrice(Document doc) {
+        Element block = doc.selectFirst(".content-price-block");
+        if (block == null) {
+            return null;
+        }
+        Element price = block.selectFirst(".catalog-element-detail__price");
+        return price == null ? null : PriceParser.parse(price.text());
     }
 
     /** Сбой 100del не должен ронять позицию: без цены она уйдёт на ручной ввод. */

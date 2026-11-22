@@ -96,6 +96,7 @@ public class SupplierImportController {
         model.addAttribute("rows", items.getContent().stream().map(i -> row(i, categoryNames, job)).toList());
         model.addAttribute("page", items);
         model.addAttribute("summary", summary);
+        model.addAttribute("applyTotal", itemService.foundCount(id));
         model.addAttribute("hasErrors", summary.byStatus().containsKey(ImportItemStatus.ERROR));
         model.addAttribute("fDecision", decision == null ? "" : decision.name());
         model.addAttribute("fStatus", status == null ? "" : status.name());
@@ -118,6 +119,13 @@ public class SupplierImportController {
         body.put("total", job.getTotal());
         body.put("processed", job.getProcessed());
         body.put("percent", job.getTotal() == 0 ? 100 : job.getProcessed() * 100 / job.getTotal());
+        // Во время применения «обработано» уже равно всего: показываем, сколько позиций реально записано в каталог.
+        if (job.getStatus() == ImportJobStatus.APPLYING) {
+            long applied = itemService.appliedCount(id);
+            long found = itemService.foundCount(id);
+            body.put("applied", applied);
+            body.put("percent", found == 0 ? 100 : (int) (applied * 100 / found));
+        }
         return body;
     }
 

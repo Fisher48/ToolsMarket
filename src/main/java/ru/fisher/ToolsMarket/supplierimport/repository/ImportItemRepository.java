@@ -27,6 +27,8 @@ public interface ImportItemRepository extends JpaRepository<ImportItem, Long>, J
 
     long countByJobIdAndAppliedAtIsNotNull(Long jobId);
 
+    long countByJobIdAndStatus(Long jobId, ImportItemStatus status);
+
     @Query("SELECT i.status, COUNT(i) FROM ImportItem i WHERE i.jobId = :jobId GROUP BY i.status")
     List<Object[]> countByStatus(@Param("jobId") Long jobId);
 
