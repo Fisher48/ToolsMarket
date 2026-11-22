@@ -38,6 +38,16 @@ public class ProductLookup {
         return count == null ? 0 : count;
     }
 
+    /**
+     * Протухшая ссылка на карточку (сайт ответил 404): сбрасываем её, чтобы следующая попытка
+     * шла сразу в поиск, а не спотыкалась о тот же адрес. Условие по значению — чтобы не затереть
+     * ссылку, которую успели обновить параллельно.
+     */
+    public void clearSourceUrl(long productId, String url) {
+        jdbc.update("UPDATE product SET source_url = NULL, source_site = NULL, source_checked_at = NULL "
+                + "WHERE id = ? AND source_url = ?", productId, url);
+    }
+
     private Optional<Existing> first(String where, Object arg) {
         return jdbc.query(
                 "SELECT id, sku, name, price, source_url FROM product " + where + " ORDER BY id LIMIT 1",

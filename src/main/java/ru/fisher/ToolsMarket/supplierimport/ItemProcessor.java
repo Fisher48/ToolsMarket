@@ -209,7 +209,13 @@ public class ItemProcessor {
                     if (e.blocked()) {
                         throw e;
                     }
-                    log.info("Карточка {} недоступна ({}), ищем заново", existing.sourceUrl(), e.getMessage());
+                    if (e.status() == 404) {
+                        // Ссылка протухла: без сброса каждая следующая попытка снова упрётся в тот же 404.
+                        lookup.clearSourceUrl(existing.id(), existing.sourceUrl());
+                        log.info("Сохранённая ссылка {} больше не отвечает, ищем заново", existing.sourceUrl());
+                    } else {
+                        log.info("Карточка {} недоступна ({}), ищем заново", existing.sourceUrl(), e.getMessage());
+                    }
                 }
             }
         }

@@ -19,6 +19,7 @@ import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.*;
 
@@ -149,6 +150,20 @@ class ItemProcessorTest {
 
         assertThat(item.getStatus()).isEqualTo(ImportItemStatus.FOUND);
         verify(sturm).search("1010-02-FR0600");
+        verify(lookup).clearSourceUrl(15L, STURM_URL);
+    }
+
+    @Test
+    void serverErrorOnKnownUrlDoesNotClearSourceUrl() throws IOException {
+        when(lookup.bySku("1010-02-FR0600")).thenReturn(Optional.of(existing("640.00", STURM_URL)));
+        when(sturm.parse(STURM_URL))
+                .thenThrow(new SupplierHttpException(500, false, "сбой сервера"))
+                .thenReturn(product("sturmtools.ru", STURM_URL, "1010-02-FR0600", "640"));
+        when(sturm.search("1010-02-FR0600")).thenReturn(List.of(hit("1010-02-FR0600", STURM_URL)));
+
+        processor.process(item(ROW), tree);
+
+        verify(lookup, never()).clearSourceUrl(anyLong(), anyString());
     }
 
     @Test
