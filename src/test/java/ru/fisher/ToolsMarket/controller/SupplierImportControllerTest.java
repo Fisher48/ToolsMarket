@@ -167,6 +167,20 @@ class SupplierImportControllerTest {
 
     @Test
     @WithMockUser(roles = "ADMIN")
+    void progressDuringApplyingShowsAppliedItems() throws Exception {
+        when(service.findJob(7L)).thenReturn(Optional.of(job(ImportJobStatus.APPLYING)));
+        when(itemService.appliedCount(7L)).thenReturn(3L);
+        when(itemService.foundCount(7L)).thenReturn(12L);
+
+        mockMvc.perform(get("/admin/supplier-import/7/progress"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("APPLYING"))
+                .andExpect(jsonPath("$.applied").value(3))
+                .andExpect(jsonPath("$.percent").value(25));
+    }
+
+    @Test
+    @WithMockUser(roles = "ADMIN")
     void validationErrorOnItemActionRedirectsBackWithMessage() throws Exception {
         doThrow(new ImportValidationException("Укажите цену перед утверждением"))
                 .when(itemService).act(eq(7L), eq(3L), eq("approve"), any());

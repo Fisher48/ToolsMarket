@@ -103,6 +103,16 @@ class KratonSourceTest {
     }
 
     @Test
+    void takesOfficialRetailPriceFromManufacturerPage() throws IOException {
+        assertThat(source.parseOfficialPrice(fixture("product.html"))).isEqualByComparingTo("16764");
+    }
+
+    @Test
+    void pageWithoutRetailBlockGivesNoOfficialPrice() {
+        assertThat(source.parseOfficialPrice(Jsoup.parse("<html><body><h1>Товар</h1></body></html>"))).isNull();
+    }
+
+    @Test
     void findsBuyOnlineLink() throws IOException {
         assertThat(source.parseBuyOnlineUrl(fixture("product.html"))).isEqualTo(
                 "https://100del.ru/catalog/instrumenty-i-oborudovanie/elektroinstrumenty/almaznoe-burenie/"

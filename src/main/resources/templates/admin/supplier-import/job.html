@@ -50,6 +50,10 @@
                                 <span class="text-muted ms-2" th:if="${summary.applied() > 0}">
                                     применено: <span th:text="${summary.applied()}">0</span>
                                 </span>
+                                <span class="text-muted ms-2" th:if="${job.status.name() == 'APPLYING'}">
+                                    записано в каталог: <span id="appliedCount" th:text="${summary.applied()}">0</span>
+                                    из <span th:text="${applyTotal}">0</span>
+                                </span>
                             </div>
                             <div class="d-flex gap-2 flex-wrap">
                                 <form th:if="${job.status.name() == 'RUNNING'}"
@@ -284,6 +288,10 @@
                 .then(function (r) { return r.json(); })
                 .then(function (p) {
                     document.getElementById('processed').textContent = p.processed;
+                    var applied = document.getElementById('appliedCount');
+                    if (applied && p.applied != null) {
+                        applied.textContent = p.applied;
+                    }
                     document.getElementById('bar').style.width = p.percent + '%';
                     if (!p.active) {
                         clearInterval(timer);
