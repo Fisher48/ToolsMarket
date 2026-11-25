@@ -17,6 +17,10 @@ class StavrSourceTest {
 
     private static final String PRODUCT_URL = "https://stavr-tools.ru/catalog/setevye-dreli-2/drel-stavr-sed-650-10/";
 
+    /** Каталоговый поиск {@code /catalog/?q=}: карточки в разметке {@code .catalog_item .item-title}. */
+    private static final String CATALOG_PRODUCT_URL =
+            "https://stavr-tools.ru/catalog/setevye-dreli-2/drel-mikser-stavr-sdm-1300-16v/";
+
     private static final String BASE_URI = "https://stavr-tools.ru/search/";
 
     private final StavrSource source = new StavrSource(null);
@@ -37,6 +41,11 @@ class StavrSourceTest {
     @Test
     void searchLinksDropTrackingParameter() throws IOException {
         assertThat(source.parseSearchLinks(fixture("search-found.html"))).containsExactly(PRODUCT_URL);
+    }
+
+    @Test
+    void catalogSearchLinksAreParsed() throws IOException {
+        assertThat(source.parseSearchLinks(fixture("search-catalog.html"))).containsExactly(CATALOG_PRODUCT_URL);
     }
 
     @Test

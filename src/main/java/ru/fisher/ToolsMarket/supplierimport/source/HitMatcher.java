@@ -64,34 +64,59 @@ public final class HitMatcher {
         return CUT_BRACKET_TAIL.matcher(result).replaceFirst("").trim();
     }
 
+    private static final Pattern LATIN_DIAMETER = Pattern.compile("(?<![\\p{L}\\p{N}])d(?=\\d)", Pattern.CASE_INSENSITIVE);
+
+    /**
+     * Запрос для сайтов, где диаметр пишут знаком «Ø» (kraton.ru): в списке он записан латинской «d» («d14х600»),
+     * и по такому запросу сайт ничего не находит.
+     */
+    public static String withDiameterSign(String name) {
+        return name == null ? "" : LATIN_DIAMETER.matcher(name).replaceAll("Ø");
+    }
+
     /** Годится ли название для поиска: слишком короткое даёт случайные совпадения. */
     public static boolean isUsableName(String name) {
         return key(stripPackaging(name)).length() >= MIN_NAME_KEY;
     }
 
     /**
-     * Сопоставление по названию для позиций без артикула и модели. Точное совпадение ключей приоритетнее.
-     * Иначе берётся карточка, название которой начинается с названия из списка (сайт дописывает «Упаковка 5 шт.»),
-     * но только если такая одна: при нескольких выбирать нечем, и позиция остаётся «не найдена».
+     * Сопоставление по названию для позиций без артикула и модели.
+     * <p>
+     * Точное совпадение ключей приоритетнее. Иначе берётся карточка, название которой начинается с названия
+     * из списка (сайт дописывает «Упаковка 5 шт.») или, наоборот, название из списка начинается с названия
+     * карточки (в списке бывают лишние уточнения вроде «(круглый боек, белая резина)», которых на сайте нет).
+     * В обоих случаях карточка должна быть одна: при нескольких выбирать нечем, и позиция остаётся «не найдена».
      */
     public static List<SearchHit> matchByName(String name, List<SearchHit> hits) {
-        String key = key(stripPackaging(name));
-        if (key.length() < MIN_NAME_KEY || hits == null || hits.isEmpty()) {
+        String nameKey = key(stripPackaging(name));
+        if (nameKey.length() < MIN_NAME_KEY || hits == null || hits.isEmpty()) {
             return List.of();
         }
-        List<SearchHit> exact = hits.stream().filter(h -> key(h.title()).equals(key)).toList();
+        List<SearchHit> exact = hits.stream().filter(h -> key(h.title()).equals(nameKey)).toList();
         if (!exact.isEmpty()) {
             return exact;
         }
-        List<SearchHit> prefixed = hits.stream().filter(h -> key(h.title()).startsWith(key)).toList();
+        List<SearchHit> prefixed = hits.stream()
+                .filter(h -> {
+                    String titleKey = key(h.title());
+                    return titleKey.startsWith(nameKey)
+                            || (titleKey.length() >= MIN_NAME_KEY && nameKey.startsWith(titleKey));
+                })
+                .toList();
         return prefixed.size() == 1 ? prefixed : List.of();
     }
 
-    /** Верхний регистр, только буквы и цифры: «1010-02-fr0600» и «1010 02 FR0600» дают один ключ. */
+    /**
+     * Верхний регистр, только буквы и цифры: «1010-02-fr0600» и «1010 02 FR0600» дают один ключ.
+     * «Ø» — это знак диаметра, а не буква: в списке диаметр пишут через «d» («d10х1000»), поэтому оба
+     * варианта приводятся к «D».
+     */
     static String key(String value) {
         if (value == null) {
             return "";
         }
-        return value.toUpperCase(Locale.ROOT).replaceAll("[^\\p{L}\\p{N}]", "");
+        return value.toUpperCase(Locale.ROOT)
+                .replace('Ø', 'D')
+                .replaceAll("[^\\p{L}\\p{N}]", "");
     }
 }

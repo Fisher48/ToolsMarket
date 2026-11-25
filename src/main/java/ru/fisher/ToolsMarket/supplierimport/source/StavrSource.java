@@ -15,9 +15,9 @@ import java.util.List;
 import java.util.Set;
 
 /**
- * stavr-tools.ru (Bitrix). Выдача поиска содержит только ссылки с текстом вперемешку с категориями:
- * ни артикула, ни цены в ней нет. Поэтому {@link #search} открывает до {@value #MAX_CANDIDATES} первых ссылок
- * и оставляет те, где есть блок «Артикул» (у категорий его нет).
+ * stavr-tools.ru (Bitrix). Каталоговый поиск {@code /catalog/?q=} возвращает карточки товаров: в отличие от
+ * {@code /search/}, он находит и русские названия, и модели. Артикула в выдаче нет, поэтому {@link #search}
+ * открывает до {@value #MAX_CANDIDATES} первых карточек и оставляет те, где есть блок «Артикул».
  */
 @Component
 public class StavrSource implements SupplierSource {
@@ -25,6 +25,8 @@ public class StavrSource implements SupplierSource {
     static final String BASE_URL = "https://stavr-tools.ru";
     static final String SITE = "stavr-tools.ru";
     static final int MAX_CANDIDATES = 5;
+    /** Без этого параметра {@code /catalog/} показывает обычный список категории, а не результаты поиска. */
+    private static final String SEARCH_MODE = "Поиск";
 
     private final PoliteHttpClient http;
 
@@ -44,7 +46,8 @@ public class StavrSource implements SupplierSource {
 
     @Override
     public List<SearchHit> search(String query) throws IOException {
-        String url = BASE_URL + "/search/?q=" + URLEncoder.encode(query, StandardCharsets.UTF_8);
+        String url = BASE_URL + "/catalog/?q=" + URLEncoder.encode(query, StandardCharsets.UTF_8)
+                + "&s=" + URLEncoder.encode(SEARCH_MODE, StandardCharsets.UTF_8);
         List<SearchHit> hits = new ArrayList<>();
         for (String candidate : parseSearchLinks(http.get(url))) {
             SupplierProduct product = parse(candidate);
@@ -60,10 +63,14 @@ public class StavrSource implements SupplierSource {
         return parseProduct(http.get(url), url);
     }
 
-    /** Ссылки каталога из выдачи без служебного {@code ?sphrase_id=}; порядок сохраняется, повторы убираются. */
+    /**
+     * Ссылки карточек из выдачи каталога ({@code .catalog_item .item-title}) и из старого поиска
+     * ({@code .search-result}): у ссылок убирается служебный {@code ?sphrase_id=}, порядок сохраняется,
+     * повторы убираются.
+     */
     List<String> parseSearchLinks(Document doc) {
         Set<String> links = new LinkedHashSet<>();
-        for (Element link : doc.select(".search-result .search-item h4 a[href]")) {
+        for (Element link : doc.select(".catalog_item .item-title a[href], .search-result .search-item h4 a[href]")) {
             String href = link.absUrl("href");
             int query = href.indexOf('?');
             if (query >= 0) {

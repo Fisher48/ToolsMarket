@@ -183,6 +183,11 @@ public class ItemApplier {
             product.getCategories().add(category);
             applySource(product, item);
             attachImages(product, images);
+            // Категория, созданная этим прогоном из предложения, получает картинку первого товара, если своей нет.
+            if (!images.isEmpty() && category.getImageUrl() == null && context.createdCategories.containsValue(categoryId)) {
+                category.setImageUrl(images.get(0).getUrl());
+                category.setThumbnailUrl(images.get(0).getUrl());
+            }
             Product saved = products.save(product);
             if (item.getSpecs() != null) {
                 attributeWriter.write(saved, category, item.getSpecs(), ProductAttributeWriter.Mode.REPLACE);
