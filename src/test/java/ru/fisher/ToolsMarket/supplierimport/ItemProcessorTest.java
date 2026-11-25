@@ -284,6 +284,39 @@ class ItemProcessorTest {
         assertThat(item.getMessage()).contains("по модели");
     }
 
+    /** «Модель», вытащенная из названия, часто моделью не является — тогда позиция ищется по названию. */
+    @Test
+    void unsuccessfulModelSearchFallsBackToNameOnOwnSite() throws IOException {
+        String row = "Верстак универсальный Stavr ST 1000, складной";
+        when(stavr.search("ST 1000")).thenReturn(List.of(
+                new SearchHit("S-7", "Дрель ударная STAVR SID 1000-13M", STAVR_URL, new BigDecimal("5000"))));
+        when(stavr.search(row)).thenReturn(List.of(
+                new SearchHit("S-9", row + " Упаковка 1 шт.", STAVR_URL, new BigDecimal("5000"))));
+        when(stavr.parse(STAVR_URL)).thenReturn(product("stavr-tools.ru", STAVR_URL, "S-9", "5000"));
+        ImportItem item = item(row);
+
+        processor.process(item, tree);
+
+        assertThat(item.getStatus()).isEqualTo(ImportItemStatus.FOUND);
+        assertThat(item.getDecision()).isEqualTo(ImportDecision.NEW_NEEDS_APPROVAL);
+        assertThat(item.getSku()).isEqualTo("S-9");
+        assertThat(item.getMessage()).contains("по названию");
+        verify(sturm, never()).search(row);
+    }
+
+    @Test
+    void rowWithSkuIsNotSearchedByName() throws IOException {
+        when(sturm.search("1010-02-FR0600")).thenReturn(List.of());
+        when(stavr.search("1010-02-FR0600")).thenReturn(List.of());
+        ImportItem item = item(ROW);
+
+        processor.process(item, tree);
+
+        assertThat(item.getStatus()).isEqualTo(ImportItemStatus.NOT_FOUND);
+        verify(sturm, times(1)).search(anyString());
+        verify(stavr, times(1)).search(anyString());
+    }
+
     @Test
     void notFoundAnywhereWithoutExistingProduct() throws IOException {
         when(sturm.search("1010-02-FR0600")).thenReturn(List.of());

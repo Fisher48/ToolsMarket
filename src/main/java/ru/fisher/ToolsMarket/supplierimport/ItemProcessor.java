@@ -85,6 +85,15 @@ public class ItemProcessor {
 
         ProductLookup.Existing existing = findExisting(row).orElse(null);
         Located located = locate(row, existing, queries, byName);
+        // Модель, вытащенная из названия, часто не модель («Cr-V 150» → «V 150», «d14-30» — это размер):
+        // если по ней ничего не нашлось, у позиции без артикула остаётся запасной заход по названию.
+        if (located == null && !byName && row.skuCandidate() == null) {
+            List<String> nameQueries = nameQueries(row);
+            if (!nameQueries.isEmpty()) {
+                located = search(row, nameQueries, true);
+                byName = true;
+            }
+        }
         if (located == null) {
             notFound(item, row, existing, existing == null
                     ? "Товар не найден на сайтах поставщиков"
@@ -181,7 +190,8 @@ public class ItemProcessor {
         if (sources.forRoute(row.route()).isEmpty() || !HitMatcher.isUsableName(row.nameText())) {
             return List.of();
         }
-        return List.of(HitMatcher.stripPackaging(row.nameText()));
+        String name = HitMatcher.stripPackaging(row.nameText());
+        return List.of(row.route() == Route.KRATON ? HitMatcher.withDiameterSign(name) : name);
     }
 
     private Optional<ProductLookup.Existing> findExisting(RowCandidate row) {
@@ -219,6 +229,11 @@ public class ItemProcessor {
                 }
             }
         }
+        return search(row, queries, byName);
+    }
+
+    /** Перебор сайтов и запросов. Пустой результат — не найдено; ошибка сети уходит наверх. */
+    private Located search(RowCandidate row, List<String> queries, boolean byName) throws IOException {
         IOException lastError = null;
         // По названию чужие сайты не опрашиваем: формулировки у поставщиков разные, совпадение будет случайным.
         List<SupplierSource> candidates = byName

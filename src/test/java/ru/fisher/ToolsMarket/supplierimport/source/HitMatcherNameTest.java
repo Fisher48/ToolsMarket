@@ -44,6 +44,29 @@ class HitMatcherNameTest {
         assertThat(HitMatcher.matchByName(LISTED, List.of(plain, white))).containsExactly(white);
     }
 
+    /** В списке бывают лишние уточнения, которых нет в названии карточки: сравниваем и в обратную сторону. */
+    @Test
+    void listedNameWithExtraDetailsMatchesShorterSiteTitle() {
+        SearchHit plain = hit("1", "Киянка Bohrer 450 г. рукоятка фибергласс с резиновым покрытием");
+
+        assertThat(HitMatcher.matchByName(LISTED, List.of(plain))).containsExactly(plain);
+    }
+
+    /** Обратное сравнение не должно срабатывать на слишком коротком названии карточки. */
+    @Test
+    void tooShortSiteTitleIsNotUsedForPrefixMatch() {
+        assertThat(HitMatcher.matchByName(LISTED, List.of(hit("1", "Киянка")))).isEmpty();
+    }
+
+    /** На kraton диаметр пишут через «Ø», в списке — через «d»: ключи должны совпадать. */
+    @Test
+    void diameterSignAndLatinDGiveTheSameKey() {
+        SearchHit hit = hit("1", "Бур Кратон SDS-plus S2 Ø10х1000 мм");
+
+        assertThat(HitMatcher.matchByName("Бур Кратон SDS-plus S2 d10х1000 мм", List.of(hit))).containsExactly(hit);
+        assertThat(HitMatcher.matchByName("Бур Кратон SDS-plus S2 d14х1000 мм", List.of(hit))).isEmpty();
+    }
+
     @Test
     void takesSingleCardWhoseTitleExtendsTheListedName() {
         SearchHit hit = hit("1", "Круг Bohrer отрезной Мастер 125х0,8х22,2 мм (металл + нерж.) T41 A60R-BF Упаковка 5 шт.");
@@ -68,6 +91,15 @@ class HitMatcherNameTest {
 
         assertThat(HitMatcher.matchByName("Сверло Bohrer перовое по дереву 14 х 152 мм (в блистере) (300/75/1)",
                 List.of(other))).isEmpty();
+    }
+
+    @Test
+    void latinDiameterBecomesDiameterSignForSearch() {
+        assertThat(HitMatcher.withDiameterSign("Бур Кратон SDS-plus S2 d14х600 мм"))
+                .isEqualTo("Бур Кратон SDS-plus S2 Ø14х600 мм");
+        assertThat(HitMatcher.withDiameterSign("Сверло по металлу Кратон d3,0 х 100 мм"))
+                .isEqualTo("Сверло по металлу Кратон Ø3,0 х 100 мм");
+        assertThat(HitMatcher.withDiameterSign("Коронка Bohrer 19 мм")).isEqualTo("Коронка Bohrer 19 мм");
     }
 
     @Test
