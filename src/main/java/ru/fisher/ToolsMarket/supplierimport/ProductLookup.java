@@ -32,6 +32,19 @@ public class ProductLookup {
         return first("WHERE source_url = ?", url);
     }
 
+    /**
+     * Товар, к которому привязывали точно такой же текст строки в прошлом импорте. У строк без артикула
+     * это единственный способ узнать товар, а вместе с ним подхватывается и сохранённая ссылка на карточку.
+     */
+    public Optional<Existing> byRowText(String rawText) {
+        if (rawText == null || rawText.isBlank()) {
+            return Optional.empty();
+        }
+        return first("WHERE id = (SELECT i.product_id FROM import_item i "
+                + "WHERE i.raw_text = ? AND i.applied_at IS NOT NULL AND i.product_id IS NOT NULL "
+                + "ORDER BY i.applied_at DESC LIMIT 1)", rawText);
+    }
+
     public int imageCount(long productId) {
         Integer count = jdbc.queryForObject(
                 "SELECT COUNT(*) FROM product_image WHERE product_id = ?", Integer.class, productId);

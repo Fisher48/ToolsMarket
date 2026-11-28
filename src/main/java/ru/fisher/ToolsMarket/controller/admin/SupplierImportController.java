@@ -23,6 +23,7 @@ import ru.fisher.ToolsMarket.supplierimport.ManualExport;
 import ru.fisher.ToolsMarket.supplierimport.ManualSearch;
 import ru.fisher.ToolsMarket.supplierimport.SupplierImportService;
 import ru.fisher.ToolsMarket.supplierimport.model.*;
+import ru.fisher.ToolsMarket.supplierimport.source.SupplierSources;
 
 import java.io.IOException;
 import java.math.BigDecimal;
@@ -41,13 +42,14 @@ public class SupplierImportController {
 
     /** Строка таблицы: позиция и вычисленные для показа поля. */
     public record ItemRow(ImportItem item, String delta, String categoryLabel,
-                          String vseinstrumentiUrl, String yandexUrl, boolean actionable) {
+                          String vseinstrumentiUrl, String yandexUrl, boolean actionable, boolean linkable) {
     }
 
     private final SupplierImportService service;
     private final ImportItemService itemService;
     private final ManualExport manualExport;
     private final CurrentUserService currentUserService;
+    private final SupplierSources sources;
 
     @GetMapping
     public String index(Model model) {
@@ -105,6 +107,7 @@ public class SupplierImportController {
         model.addAttribute("decisions", ImportDecision.values());
         model.addAttribute("statuses", ImportItemStatus.values());
         model.addAttribute("routes", Route.values());
+        model.addAttribute("supplierSites", String.join(", ", sources.siteNames()));
         return "admin/supplier-import/job";
     }
 
@@ -175,6 +178,23 @@ public class SupplierImportController {
             itemService.act(id, itemId, action, price);
         } catch (ImportValidationException e) {
             flash.addFlashAttribute("error", "Строка " + itemId + ": " + e.getMessage());
+        }
+        return "redirect:" + BASE + "/" + id + safeQuery(returnQuery);
+    }
+
+    /** Ручная ссылка на карточку: админ нашёл товар сам, цена и категория берутся из этой карточки. */
+    @PostMapping("/{id}/items/{itemId}/source-url")
+    public String sourceUrl(@PathVariable Long id, @PathVariable Long itemId,
+                            @RequestParam(required = false) String url,
+                            @RequestParam(required = false) String returnQuery,
+                            RedirectAttributes flash) {
+        try {
+            itemService.linkSourceUrl(id, itemId, url);
+            flash.addFlashAttribute("message", "Строка " + itemId + ": карточка привязана по ссылке");
+        } catch (ImportValidationException e) {
+            flash.addFlashAttribute("error", "Строка " + itemId + ": " + e.getMessage());
+        } catch (IOException e) {
+            flash.addFlashAttribute("error", "Строка " + itemId + ": сайт не ответил, " + e.getMessage());
         }
         return "redirect:" + BASE + "/" + id + safeQuery(returnQuery);
     }
@@ -252,10 +272,12 @@ public class SupplierImportController {
 
     private ItemRow row(ImportItem item, Map<Long, String> categoryNames, ImportJob job) {
         String query = ManualSearch.queryFor(item);
-        boolean actionable = item.getStatus() == ImportItemStatus.FOUND && item.getAppliedAt() == null
-                && !job.getStatus().isActive();
+        boolean idle = !job.getStatus().isActive() && item.getAppliedAt() == null;
+        boolean actionable = idle && item.getStatus() == ImportItemStatus.FOUND;
+        boolean linkable = idle && (item.getStatus() == ImportItemStatus.NOT_FOUND
+                || item.getDecision() == ImportDecision.MANUAL_PRICE);
         return new ItemRow(item, delta(item), categoryLabel(item, categoryNames),
-                ManualSearch.vseinstrumenti(query), ManualSearch.yandex(query), actionable);
+                ManualSearch.vseinstrumenti(query), ManualSearch.yandex(query), actionable, linkable);
     }
 
     /** Изменение цены в процентах относительно текущей, например «+5,0 %». */

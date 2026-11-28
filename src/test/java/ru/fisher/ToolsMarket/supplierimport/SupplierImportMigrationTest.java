@@ -41,6 +41,20 @@ class SupplierImportMigrationTest {
     }
 
     @Test
+    void importItemRowTextIndexIsPartial() {
+        String def = jdbc.queryForObject("""
+                SELECT indexdef FROM pg_indexes
+                WHERE schemaname = 'public' AND indexname = ?
+                """, new Object[]{"idx_import_item_raw_text_applied"}, String.class);
+
+        assertThat(def)
+                .contains("(raw_text)")
+                .contains("WHERE")
+                .contains("applied_at IS NOT NULL")
+                .contains("product_id IS NOT NULL");
+    }
+
+    @Test
     void importItemFollowsJobDeletion() {
         assertThat(deleteRule("import_item", "job_id")).isEqualTo("c");
     }

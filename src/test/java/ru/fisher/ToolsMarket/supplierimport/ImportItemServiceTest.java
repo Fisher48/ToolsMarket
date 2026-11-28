@@ -37,6 +37,8 @@ class ImportItemServiceTest {
     private CategoryRepository categories;
     @Autowired
     private ProductRepository products;
+    @Autowired
+    private ProductLookup lookup;
 
     private Long jobId() {
         ImportJob job = new ImportJob();
@@ -151,6 +153,71 @@ class ImportItemServiceTest {
 
         assertThatThrownBy(() -> service.act(job, item.getId(), "delete", null))
                 .isInstanceOf(ImportValidationException.class);
+    }
+
+    // ---------- Ручная ссылка ----------
+
+    @Test
+    void linkSourceUrlRefusesBlankUrlAndActiveJob() {
+        Long job = jobId();
+
+        assertThatThrownBy(() -> service.linkSourceUrl(job, 1L, "  "))
+                .isInstanceOf(ImportValidationException.class)
+                .hasMessageContaining("ссылку");
+        assertThatThrownBy(() -> service.linkSourceUrl(job, 1L, "https://stavr-tools.ru/catalog/y/"))
+                .isInstanceOf(ImportValidationException.class)
+                .hasMessageContaining("Дождитесь");
+    }
+
+    @Test
+    void linkSourceUrlRefusesForeignAppliedAndSuitableItems() {
+        Long job = readyJobId();
+        Long otherJob = jobId();
+        ImportItem found = item(job, 1, ImportItemStatus.FOUND, ImportDecision.NEEDS_APPROVAL);
+        ImportItem applied = item(job, 2, ImportItemStatus.NOT_FOUND, null);
+        applied.setAppliedAt(java.time.Instant.now());
+        items.save(applied);
+        ImportItem foreign = item(otherJob, 3, ImportItemStatus.NOT_FOUND, null);
+
+        assertThatThrownBy(() -> service.linkSourceUrl(job, found.getId(), "https://stavr-tools.ru/catalog/y/"))
+                .isInstanceOf(ImportValidationException.class)
+                .hasMessageContaining("Не найдено");
+        assertThatThrownBy(() -> service.linkSourceUrl(job, applied.getId(), "https://stavr-tools.ru/catalog/y/"))
+                .isInstanceOf(ImportValidationException.class)
+                .hasMessageContaining("уже применена");
+        assertThatThrownBy(() -> service.linkSourceUrl(job, foreign.getId(), "https://stavr-tools.ru/catalog/y/"))
+                .isInstanceOf(ImportValidationException.class)
+                .hasMessageContaining("не найдена");
+    }
+
+    /** Повторный импорт той же строки узнаёт товар по тексту — вместе с сохранённой ссылкой на карточку. */
+    @Test
+    void byRowTextFindsProductFromAppliedItem() {
+        Product product = new Product();
+        product.setSku("IMPORTTEST-ROW");
+        product.setName("Тонкогубцы Кратон");
+        product.setTitle("importtest-row");
+        product.setPrice(new BigDecimal("450.00"));
+        product.setSourceUrl("https://stavr-tools.ru/catalog/x/");
+        product = products.saveAndFlush(product);
+
+        String row = "Тонкогубцы Кратон Agressor Cr-V 150 мм";
+        Long oldJob = readyJobId();
+        ImportItem applied = item(oldJob, 1, ImportItemStatus.FOUND, ImportDecision.NEW_NEEDS_APPROVAL);
+        applied.setRawText(row);
+        applied.setProductId(product.getId());
+        applied.setAppliedAt(java.time.Instant.now());
+        items.saveAndFlush(applied);
+        // Неприменённая позиция с тем же текстом товаром не считается.
+        Long freshJob = readyJobId();
+        ImportItem fresh = item(freshJob, 1, ImportItemStatus.NOT_FOUND, null);
+        fresh.setRawText(row);
+        items.saveAndFlush(fresh);
+
+        assertThat(lookup.byRowText(row)).map(ProductLookup.Existing::id).contains(product.getId());
+        assertThat(lookup.byRowText(row)).map(ProductLookup.Existing::sourceUrl)
+                .contains("https://stavr-tools.ru/catalog/x/");
+        assertThat(lookup.byRowText("другой текст")).isEmpty();
     }
 
     // ---------- Массовое утверждение ----------
