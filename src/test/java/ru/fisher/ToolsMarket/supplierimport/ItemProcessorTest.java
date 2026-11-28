@@ -383,6 +383,98 @@ class ItemProcessorTest {
         verify(stavr, never()).search(anyString());
     }
 
+    // ---------- Ручная ссылка ----------
+
+    @Test
+    void manualUrlFillsItemAndAlwaysNeedsApproval() throws IOException {
+        String cardUrl = "https://stavr-tools.ru/catalog/verstaki/st-1000/";
+        when(stavr.parse(cardUrl)).thenReturn(product("stavr-tools.ru", cardUrl, "S-1000", "5000"));
+        ImportItem item = item(ROW);
+
+        processor.processFromUrl(item, tree, cardUrl);
+
+        assertThat(item.getStatus()).isEqualTo(ImportItemStatus.FOUND);
+        assertThat(item.getDecision()).isEqualTo(ImportDecision.NEW_NEEDS_APPROVAL);
+        assertThat(item.getSku()).isEqualTo("S-1000");
+        assertThat(item.getSourceUrl()).isEqualTo(cardUrl);
+        assertThat(item.getFinalPrice()).isEqualByComparingTo("5000");
+        assertThat(item.getMessage()).contains("указана вручную");
+        verify(sturm, never()).search(anyString());
+    }
+
+    @Test
+    void manualUrlKeepsExistingProductAndRecomputesPrice() throws IOException {
+        when(lookup.bySku("1010-02-FR0600")).thenReturn(Optional.of(existing("700.00", null)));
+        when(sturm.parse(STURM_URL)).thenReturn(product("sturmtools.ru", STURM_URL, "1010-02-FR0600", "640"));
+        ImportItem item = item(ROW);
+
+        processor.processFromUrl(item, tree, STURM_URL);
+
+        assertThat(item.getProductId()).isEqualTo(15L);
+        assertThat(item.getDecision()).isEqualTo(ImportDecision.NEEDS_APPROVAL);
+        assertThat(item.getCurrentPrice()).isEqualByComparingTo("700");
+    }
+
+    @Test
+    void manualUrlSamePriceStillNeedsApproval() throws IOException {
+        when(lookup.bySku("1010-02-FR0600")).thenReturn(Optional.of(existing("640.00", null)));
+        when(sturm.parse(STURM_URL)).thenReturn(product("sturmtools.ru", STURM_URL, "1010-02-FR0600", "640"));
+        ImportItem item = item(ROW);
+
+        processor.processFromUrl(item, tree, STURM_URL);
+
+        assertThat(item.getProductId()).isEqualTo(15L);
+        assertThat(item.getDecision()).isEqualTo(ImportDecision.NEEDS_APPROVAL);
+        assertThat(ItemApplier.isApplicable(item)).isFalse();
+    }
+
+    @Test
+    void manualUrlFromUnknownSiteIsRefused() {
+        ImportItem item = item(ROW);
+
+        assertThatThrownBy(() -> processor.processFromUrl(item, tree, "https://example.com/catalog/x/"))
+                .isInstanceOf(ImportValidationException.class)
+                .hasMessageContaining("сайта поставщика");
+    }
+
+    // ---------- Повторный импорт ----------
+
+    /** Строка без артикула узнаётся по тексту из прошлого импорта: берётся сохранённая ссылка, поиск не нужен. */
+    @Test
+    void rowTextFromPreviousImportReusesSavedCardLink() throws IOException {
+        String row = "Тонкогубцы Кратон Agressor Cr-V 150 мм";
+        when(lookup.byRowText(row)).thenReturn(Optional.of(
+                new ProductLookup.Existing(21L, "KR-150", "Тонкогубцы Кратон", new BigDecimal("450.00"), STAVR_URL)));
+        when(stavr.parse(STAVR_URL)).thenReturn(product("stavr-tools.ru", STAVR_URL, "KR-150", "460"));
+        ImportItem item = item(row);
+
+        processor.process(item, tree);
+
+        assertThat(item.getStatus()).isEqualTo(ImportItemStatus.FOUND);
+        assertThat(item.getProductId()).isEqualTo(21L);
+        assertThat(item.getSourceUrl()).isEqualTo(STAVR_URL);
+        verify(sturm, never()).search(anyString());
+        verify(stavr, never()).search(anyString());
+    }
+
+    /** Короткое имя не годится для поиска, но сохранённая ссылка из прошлого импорта всё равно узнаёт товар. */
+    @Test
+    void shortNameFromPreviousImportReusesSavedCardLink() throws IOException {
+        String row = "Напильник";
+        when(lookup.byRowText(row)).thenReturn(Optional.of(
+                new ProductLookup.Existing(21L, "NP-1", "Напильник", new BigDecimal("450.00"), STAVR_URL)));
+        when(stavr.parse(STAVR_URL)).thenReturn(product("stavr-tools.ru", STAVR_URL, "NP-1", "460"));
+        ImportItem item = item(row);
+
+        processor.process(item, tree);
+
+        assertThat(item.getStatus()).isEqualTo(ImportItemStatus.FOUND);
+        assertThat(item.getProductId()).isEqualTo(21L);
+        assertThat(item.getSourceUrl()).isEqualTo(STAVR_URL);
+        verify(sturm, never()).search(anyString());
+        verify(stavr, never()).search(anyString());
+    }
+
     // ---------- Ошибки сети ----------
 
     @Test

@@ -17,6 +17,7 @@ import ru.fisher.ToolsMarket.supplierimport.model.*;
 import ru.fisher.ToolsMarket.supplierimport.repository.ImportItemRepository;
 import ru.fisher.ToolsMarket.supplierimport.repository.ImportJobRepository;
 
+import java.io.IOException;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.*;
@@ -54,6 +55,7 @@ public class ImportItemService {
     private final ImportJobRepository jobs;
     private final CategoryTreeLoader treeLoader;
     private final CategoryResolver categoryResolver;
+    private final ItemProcessor processor;
 
     /** Сколько позиций задания уже записано в каталог: ход применения. */
     public long appliedCount(Long jobId) {
@@ -164,6 +166,31 @@ public class ImportItemService {
             }
             default -> throw new ImportValidationException("Неизвестное действие: " + action);
         }
+        items.save(item);
+    }
+
+    /**
+     * Привязывает позицию к карточке по ссылке, которую админ нашёл вручную: цена, категория и характеристики
+     * берутся из этой карточки, решение всегда требует согласования. Сеть не держит транзакцию — метод без неё.
+     */
+    public void linkSourceUrl(Long jobId, Long itemId, String url) throws IOException {
+        if (url == null || url.isBlank()) {
+            throw new ImportValidationException("Укажите ссылку на карточку товара");
+        }
+        ImportJobStatus status = jobs.statusOf(jobId);
+        if (status == null || status.isActive()) {
+            throw new ImportValidationException("Дождитесь окончания текущей операции");
+        }
+        ImportItem item = items.findById(itemId)
+                .filter(i -> jobId.equals(i.getJobId()))
+                .orElseThrow(() -> new ImportValidationException("Позиция не найдена"));
+        if (item.getAppliedAt() != null) {
+            throw new ImportValidationException("Позиция уже применена");
+        }
+        if (item.getStatus() != ImportItemStatus.NOT_FOUND && item.getDecision() != ImportDecision.MANUAL_PRICE) {
+            throw new ImportValidationException("Ссылку можно указать только для позиции «Не найдено» или «Нужна цена»");
+        }
+        processor.processFromUrl(item, treeLoader.load(), url.trim());
         items.save(item);
     }
 

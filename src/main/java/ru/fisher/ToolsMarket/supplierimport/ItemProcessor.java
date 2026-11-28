@@ -78,12 +78,15 @@ public class ItemProcessor {
         // Без артикула и модели (BOHRER, часть KRATON) остаётся искать по названию на «своём» сайте.
         boolean byName = row.skuCandidate() == null && row.modelCandidates().isEmpty();
         List<String> queries = byName ? nameQueries(row) : queries(row);
-        if (queries.isEmpty()) {
-            notFound(item, row, null, "В строке нет артикула и модели, искать нечем");
+        ProductLookup.Existing existing = findExisting(item, row).orElse(null);
+        // Строку без артикула и модели иногда можно узнать только по тексту из прошлого импорта:
+        // сохранённая ссылка позволяет разобрать карточку даже когда искать по названию нечем.
+        if (queries.isEmpty() && (existing == null || existing.sourceUrl() == null)) {
+            notFound(item, row, existing, existing == null
+                    ? "В строке нет артикула и модели, искать нечем"
+                    : "Товар есть в базе, но карточка на сайтах поставщиков не найдена: цену нужно ввести вручную");
             return;
         }
-
-        ProductLookup.Existing existing = findExisting(row).orElse(null);
         Located located = locate(row, existing, queries, byName);
         // Модель, вытащенная из названия, часто не модель («Cr-V 150» → «V 150», «d14-30» — это размер):
         // если по ней ничего не нашлось, у позиции без артикула остаётся запасной заход по названию.
@@ -100,21 +103,47 @@ public class ItemProcessor {
                     : "Товар есть в базе, но карточка на сайтах поставщиков не найдена: цену нужно ввести вручную");
             return;
         }
+        String matchNote = row.skuCandidate() != null ? null
+                : byName ? "Сопоставлено по названию, а не по артикулу" : "Сопоставлено по модели, а не по артикулу";
+        fill(item, tree, row, existing, located, located.ambiguous() || row.skuCandidate() == null, matchNote);
+    }
 
+    /**
+     * Разбирает карточку по ссылке, которую админ нашёл вручную. Сопоставление не проверяется — он выбрал сам,
+     * поэтому из карточки берутся цена, категория и характеристики, а решение всегда требует согласования.
+     */
+    public void processFromUrl(ImportItem item, CategoryTree tree, String url) throws IOException {
+        SupplierSource source = sources.forUrl(url).orElseThrow(() -> new ImportValidationException(
+                "Ссылка должна быть с сайта поставщика: " + String.join(", ", sources.siteNames())));
+        SupplierProduct product = source.parse(url);
+        reset(item);
+        RowCandidate row = classifier.classify(item.getRowNum(), item.getRawText());
+        item.setRoute(row.route());
+        Located located = new Located(source, product, List.of());
+        ProductLookup.Existing existing = findExisting(item, row).orElse(null);
+        fill(item, tree, row, existing, located, true, "Карточка указана вручную");
+        // Ручная привязка не должна применяться сама, даже если цена не изменилась.
+        if (item.getDecision() == ImportDecision.UNCHANGED) {
+            item.setDecision(ImportDecision.NEEDS_APPROVAL);
+        }
+    }
+
+    /** Заполняет позицию по найденной карточке. */
+    private void fill(ImportItem item, CategoryTree tree, RowCandidate row, ProductLookup.Existing existing,
+                      Located located, boolean forceApproval, String matchNote) {
         SupplierProduct product = located.product();
         if (existing == null) {
             existing = lookup.bySku(product.sku()).or(() -> lookup.bySourceUrl(product.url())).orElse(null);
         }
 
         boolean official = located.source().route() == row.route();
-        boolean forceApproval = located.ambiguous() || row.skuCandidate() == null;
         List<String> notes = new ArrayList<>();
         if (located.ambiguous()) {
             notes.add("Найдено несколько карточек: " + String.join(", ", located.hits().stream().map(SearchHit::url).toList())
                     + ". Взята первая");
         }
-        if (row.skuCandidate() == null) {
-            notes.add(byName ? "Сопоставлено по названию, а не по артикулу" : "Сопоставлено по модели, а не по артикулу");
+        if (matchNote != null) {
+            notes.add(matchNote);
         }
         if (!official) {
             notes.add("Цена с неофициального сайта " + located.source().site());
@@ -192,6 +221,14 @@ public class ItemProcessor {
         }
         String name = HitMatcher.stripPackaging(row.nameText());
         return List.of(row.route() == Route.KRATON ? HitMatcher.withDiameterSign(name) : name);
+    }
+
+    /**
+     * Товар этой строки: сначала по артикулу или модели, а если так не нашлось — по точному тексту строки
+     * из прошлого импорта. У строк без артикула это единственный способ узнать товар и его сохранённую ссылку на карточку.
+     */
+    private Optional<ProductLookup.Existing> findExisting(ImportItem item, RowCandidate row) {
+        return findExisting(row).or(() -> lookup.byRowText(item.getRawText()));
     }
 
     private Optional<ProductLookup.Existing> findExisting(RowCandidate row) {

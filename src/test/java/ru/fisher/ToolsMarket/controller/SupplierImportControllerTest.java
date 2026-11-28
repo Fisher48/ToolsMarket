@@ -29,6 +29,7 @@ import java.util.Optional;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -121,7 +122,9 @@ class SupplierImportControllerTest {
                 .andExpect(content().string(Matchers.containsString("Почему не найдено")))
                 .andExpect(content().string(Matchers.containsString("Применить")))
                 .andExpect(content().string(Matchers.containsString("Повторить ошибки")))
-                .andExpect(content().string(Matchers.containsString("+6,7 %")));
+                .andExpect(content().string(Matchers.containsString("+6,7 %")))
+                .andExpect(content().string(Matchers.containsString("/source-url")))
+                .andExpect(content().string(Matchers.containsString("ссылка на карточку")));
     }
 
     @Test
@@ -196,6 +199,34 @@ class SupplierImportControllerTest {
                         .with(csrf()))
                 .andExpect(status().is3xxRedirection())
                 .andExpect(redirectedUrl("/admin/supplier-import/7?decision=MANUAL_PRICE&page=1"))
+                .andExpect(flash().attributeExists("error"));
+    }
+
+    @Test
+    @WithMockUser(roles = "ADMIN")
+    void manualUrlActionPassesUrlAndRedirectsBack() throws Exception {
+        mockMvc.perform(post("/admin/supplier-import/7/items/3/source-url")
+                        .param("url", "https://stavr-tools.ru/catalog/y/")
+                        .param("returnQuery", "status=NOT_FOUND&page=1")
+                        .with(csrf()))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/admin/supplier-import/7?status=NOT_FOUND&page=1"))
+                .andExpect(flash().attributeExists("message"));
+
+        verify(itemService).linkSourceUrl(7L, 3L, "https://stavr-tools.ru/catalog/y/");
+    }
+
+    @Test
+    @WithMockUser(roles = "ADMIN")
+    void manualUrlValidationErrorRedirectsBackWithMessage() throws Exception {
+        doThrow(new ImportValidationException("Укажите ссылку на карточку товара"))
+                .when(itemService).linkSourceUrl(eq(7L), eq(3L), eq(""));
+
+        mockMvc.perform(post("/admin/supplier-import/7/items/3/source-url")
+                        .param("url", "")
+                        .with(csrf()))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/admin/supplier-import/7"))
                 .andExpect(flash().attributeExists("error"));
     }
 

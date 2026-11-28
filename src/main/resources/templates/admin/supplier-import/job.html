@@ -13,6 +13,7 @@
         .row-rejected { opacity: .55; }
         .row-applied { background: #f1f8f1; }
         .price-input { width: 110px; }
+        .url-input { width: 220px; }
     </style>
 </head>
 <body>
@@ -265,6 +266,16 @@
                                     <a th:href="${r.vseinstrumentiUrl()}" target="_blank" rel="noopener noreferrer">vseinstrumenti</a>,
                                     <a th:href="${r.yandexUrl()}" target="_blank" rel="noopener noreferrer">Яндекс</a>
                                 </div>
+                                <form th:if="${r.linkable()}"
+                                      th:action="@{/admin/supplier-import/{id}/items/{itemId}/source-url(id=${job.id},itemId=${r.item().id})}"
+                                      method="post" class="d-flex gap-1 align-items-center mt-1">
+                                    <input type="hidden" name="returnQuery" th:value="${returnQuery}">
+                                    <input type="url" name="url" class="form-control form-control-sm url-input"
+                                           placeholder="ссылка на карточку" required
+                                           th:title="'Подходят сайты: ' + ${supplierSites}">
+                                    <button class="btn btn-sm btn-outline-primary" title="Привязать карточку по ссылке">
+                                        <i class="fas fa-link"></i></button>
+                                </form>
                             </td>
                         </tr>
                         <tr th:if="${#lists.isEmpty(rows)}">

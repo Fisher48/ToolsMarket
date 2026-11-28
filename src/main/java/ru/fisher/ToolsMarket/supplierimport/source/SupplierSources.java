@@ -23,6 +23,11 @@ public class SupplierSources {
         return sources.stream().filter(s -> s.route() == route).findFirst();
     }
 
+    /** Домены поддерживаемых сайтов: подсказка в форме ручной ссылки и в сообщении об ошибке. */
+    public List<String> siteNames() {
+        return sources.stream().map(SupplierSource::site).toList();
+    }
+
     /** Сайт, которому принадлежит адрес карточки (по домену). */
     public Optional<SupplierSource> forUrl(String url) {
         String host = hostOf(url);
