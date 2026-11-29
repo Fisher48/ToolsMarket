@@ -15,16 +15,15 @@
 
   <!-- HERO -->
   <section class="hero">
+    <div class="hero-bg" aria-hidden="true">
+      <img th:src="@{/img/banners/Header_banner_1.jpg}" alt="">
+    </div>
+
     <div class="hero-inner">
       <div class="hero-main">
         <span class="hero-eyebrow">Магазин профессионального инструмента · Липецк</span>
         <h1>Инструмент, который <em>не подведёт</em></h1>
         <p class="hero-lead">Удобство и надёжность, испытанное в самых тяжёлых условиях.</p>
-
-<!--        <form class="hero-search" th:action="@{/search}" method="get" role="search">-->
-<!--          <input type="search" name="q" placeholder="Например, шуруповерт" aria-label="Найти инструмент" autocomplete="off">-->
-<!--          <button type="submit">Найти</button>-->
-<!--        </form>-->
 
         <div class="hero-tags">
           <span>Часто ищут:</span>
@@ -32,12 +31,6 @@
           <a th:href="@{/search(q='дрель')}">Дрель</a>
           <a th:href="@{/search(q='болгарка')}">Болгарка</a>
           <a th:href="@{/search(q='перфоратор')}">Перфоратор</a>
-        </div>
-      </div>
-
-      <div class="hero-side">
-        <div class="hero-logo-panel">
-          <img th:src="@{/img/logos/whiteTextLogo.png}" alt="18Вольт">
         </div>
       </div>
     </div>

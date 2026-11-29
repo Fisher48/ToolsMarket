@@ -69,7 +69,7 @@
     --info-border: rgba(77, 208, 225, 0.32);
 
     --header-bg: rgba(11, 13, 16, 0.88);
-    --img-bg: #F1F3F5;              /* подложка под фото товаров */
+    --img-bg: #FFFFFF;              /* подложка под фото товаров */
     --hero-bg: radial-gradient(60% 90% at 85% 20%, rgba(255, 214, 0, 0.16), transparent 62%), #0F1216;
     --hero-border: #232830;
     --shadow: 0 8px 28px rgba(0, 0, 0, 0.45);
@@ -118,7 +118,7 @@
     --info-border: #b6effb;
 
     --header-bg: rgba(255, 255, 255, 0.9);
-    --img-bg: #F4F5F7;
+    --img-bg: #FFFFFF;
     --hero-bg: radial-gradient(60% 90% at 85% 15%, rgba(255, 214, 0, 0.28), transparent 62%), linear-gradient(135deg, #0B0D10 0%, #171B23 60%, #303843 100%);
     --hero-border: transparent;
     --shadow: 0 8px 28px rgba(13, 27, 42, 0.12);
@@ -989,6 +989,40 @@ a.product-link:hover { color: var(--accent-text); }
     .hero-inner { padding: 40px 24px; }
     .hero-logo-panel { max-width: 220px; padding: 24px; }
     .hero-search button { padding: 0 18px; }
+}
+
+/* Hero: фото на весь баннер, текст поверх.
+   Работает при любом положении блока .hero-bg внутри .hero (перед .hero-inner или внутри него):
+   текст всегда выше фото за счёт z-index, а не за счёт порядка в разметке. */
+.hero {
+    --hero-shade-left: 0.70;    /* под текстом: меньше число — ярче фото */
+    --hero-shade-right: 0.25;
+}
+.hero-bg { position: absolute; inset: 0; z-index: 0; overflow: hidden; }
+.hero-bg img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: scale-down;
+    object-position: right 50%;   /* какую часть фото показывать при обрезке: 0% верх, 100% низ */
+}
+.hero-bg::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(90deg,
+    rgba(11, 13, 16, var(--hero-shade-left)) 0%,
+    rgba(11, 13, 16, calc(var(--hero-shade-left) * 0.85)) 50%,
+    rgba(11, 13, 16, var(--hero-shade-right)) 100%);
+}
+.hero-inner { position: relative; z-index: 1; min-height: 440px; }
+.hero-main { position: relative; z-index: 2; flex: 1 1 auto; max-width: 720px; }
+.hero h1,
+.hero .hero-lead { text-shadow: 0 2px 14px rgba(0, 0, 0, 0.55); }
+
+@media (max-width: 768px) {
+    .hero-inner { min-height: 0; }
+    .hero-bg::after { background: linear-gradient(180deg, rgba(11, 13, 16, 0.72) 0%, rgba(11, 13, 16, 0.62) 100%); }
 }
 
 /* Полоса преимуществ */
