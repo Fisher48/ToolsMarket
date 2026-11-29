@@ -62,7 +62,13 @@ public class KratonSource implements SupplierSource {
         Document doc = http.get(url);
         SupplierProduct product = parseProduct(doc, url);
         BigDecimal official = parseOfficialPrice(doc);
-        return product.withPrice(official != null ? official : lookupPrice(doc, url));
+        if (official != null) {
+            return product.withPriceDetails(official, official, SITE, url);
+        }
+        String buyUrl = parseBuyOnlineUrl(doc);
+        BigDecimal fallback = lookupPrice(buyUrl, url);
+        return fallback == null ? product
+                : product.withPriceDetails(fallback, null, Del100PriceSource.HOST, buyUrl);
     }
 
     /**
@@ -79,8 +85,7 @@ public class KratonSource implements SupplierSource {
     }
 
     /** Сбой 100del не должен ронять позицию: без цены она уйдёт на ручной ввод. */
-    private BigDecimal lookupPrice(Document doc, String url) {
-        String buyUrl = parseBuyOnlineUrl(doc);
+    private BigDecimal lookupPrice(String buyUrl, String url) {
         if (buyUrl == null) {
             return null;
         }

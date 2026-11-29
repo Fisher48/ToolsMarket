@@ -16,6 +16,11 @@ class HitMatcherNameTest {
         return new SearchHit(sku, title, "https://b2b.bohrer.ru/catalog/" + sku + "/", null);
     }
 
+    private static SupplierProduct product(String sku, String name, RawSpec... specs) {
+        return new SupplierProduct("b2b.bohrer.ru", "https://b2b.bohrer.ru/catalog/" + sku + "/", name, sku,
+                null, List.of(), List.of(specs), List.of(), null);
+    }
+
     @Test
     void stripsPackagingTail() {
         assertThat(HitMatcher.stripPackaging(LISTED))
@@ -108,5 +113,101 @@ class HitMatcherNameTest {
         assertThat(HitMatcher.isUsableName(null)).isFalse();
         assertThat(HitMatcher.matchByName("Молоток", List.of(hit("1", "Молоток слесарный")))).isEmpty();
         assertThat(HitMatcher.isUsableName(LISTED)).isTrue();
+    }
+
+    @Test
+    void coreNameRemovesAllBracketDetails() {
+        assertThat(HitMatcher.coreName("Круг Bohrer лепестковый торцевой КЛТ1 Мастер 125х22 мм P60 "
+                + "(прям.) (прокаленный оксид алюминия)"))
+                .isEqualTo("Круг Bohrer лепестковый торцевой КЛТ1 Мастер 125х22 мм P60");
+        assertThat(HitMatcher.coreName("Ключ разводной Bohrer 250 мм /10 (сталь CrV, никелевое покры"))
+                .isEqualTo("Ключ разводной Bohrer 250 мм /10");
+        assertThat(HitMatcher.coreName("Киянка Bohrer 450 г. (36/6/1)"))
+                .isEqualTo("Киянка Bohrer 450 г.");
+    }
+
+    @Test
+    void matchesRiveterSizeFromSpecsWhenTitleHasAnotherSize() {
+        String listed = "Заклёпочник Bohrer 430 мм силовой (заклепки 3,2; 4,0; 4,8) "
+                + "с удлиненными обрезиненными рукоятками (2";
+        SupplierProduct card = product("47015430",
+                "Заклёпочник Bohrer 430 мм силовой (заклепки 3,4, 4,0, 4,8) "
+                        + "с удлиненными обрезиненными рукоятками",
+                new RawSpec("Вид инструмента", "Силовой"),
+                new RawSpec("Материал корпуса", "Сталь"),
+                new RawSpec("Материал / исполнение рукояти", "Обрезиненная"),
+                new RawSpec("Размеры заклёпок", "3,2 мм; 4 мм; 4,8 мм"));
+
+        assertThat(HitMatcher.matchByNameWithSpecs(listed, List.of(card))).containsExactly(card);
+    }
+
+    @Test
+    void distinguishesCrVWithNickelFromSteel45() {
+        String steelListed = "Ключ разводной Bohrer  250 мм / 10\" "
+                + "(30 мм макс. расстояние между губками) (сталь 45) обрезиненная р";
+        String crvListed = "Ключ разводной Bohrer 250 мм /10\" "
+                + "(30 мм макс. расстояние между губками) (сталь CrV, никелевое покры";
+        String steelTitle = "Ключ разводной Bohrer  250 мм / 10";
+        String crvTitle = "Ключ разводной Bohrer 250 мм /10";
+        SupplierProduct steel = product("48012125", steelTitle,
+                new RawSpec("Материал корпуса", "Сталь 45"),
+                new RawSpec("Максимальное раскрытие губок", "30 мм"),
+                new RawSpec("Материал / исполнение рукояти", "Обрезиненная"),
+                new RawSpec("Материал рабочей части", "Сталь 45"));
+        SupplierProduct crv = product("48012225", crvTitle,
+                new RawSpec("Материал корпуса", "CrV"),
+                new RawSpec("Покрытие", "Никелированное"),
+                new RawSpec("Максимальное раскрытие губок", "30 мм"),
+                new RawSpec("Материал / исполнение рукояти", "Обрезиненная"),
+                new RawSpec("Материал рабочей части", "CrV"));
+
+        assertThat(HitMatcher.matchByNameWithSpecs(steelListed, List.of(steel, crv))).containsExactly(steel);
+        assertThat(HitMatcher.matchByNameWithSpecs(crvListed, List.of(steel, crv))).containsExactly(crv);
+    }
+
+    @Test
+    void matchesFlapDiscByCoreTokensWhenSoftDetailsAreMissingOnCard() {
+        String listed = "Круг Bohrer лепестковый торцевой КЛТ1 (прям.) Мастер 125х22 мм  P60 "
+                + "(прокаленный оксид алюминия) (20";
+        String p24 = "Круг Bohrer лепестковый торцевой КЛТ1 (прям.) Мастер 125х22 мм P24 "
+                + "(прокаленный оксид алюминия) Упаковка 10 шт.";
+        String p40 = "Круг Bohrer лепестковый торцевой КЛТ1 (прям.) Мастер 125х22 мм  P40 "
+                + "(прокаленный оксид алюминия) Упаковка 10 шт.";
+        String p60 = "Круг Bohrer лепестковый торцевой КЛТ1 Мастер 125х22 мм  P60 Упаковка 10 шт.";
+        SupplierProduct card24 = product("51212502", p24, new RawSpec("Зернистость", "P24"));
+        SupplierProduct card40 = product("51212504", p40, new RawSpec("Зернистость", "P40"));
+        SupplierProduct card60 = product("51212506", p60, new RawSpec("Зернистость", "P60"));
+
+        assertThat(HitMatcher.matchByNameWithSpecs(listed, List.of(card24, card40))).isEmpty();
+        assertThat(HitMatcher.matchByNameWithSpecs(HitMatcher.coreName(listed),
+                List.of(card24, card40, card60))).containsExactly(card60);
+    }
+
+    @Test
+    void matchesSegmentedBladeBySpecInsteadOfSiteTitle() {
+        String listed = "Лезвия Bohrer для ножей сегментированные 18 х 0,5 мм "
+                + "(сталь SK4) двойная заточка (10шт. в пластиково";
+        SupplierProduct card = product("43118181",
+                "Лезвия Bohrer для ножей с выдвижными лезвиями 18 х 0,5 мм "
+                        + "(сталь SK4) двойная заточка (10шт. в пластиковой уп.)",
+                new RawSpec("Вид инструмента", "Сегментированное лезвие"),
+                new RawSpec("Заточка", "Двойная"),
+                new RawSpec("Материал рабочей части", "SK4"),
+                new RawSpec("Толщина лезвия", "0,5 мм"),
+                new RawSpec("Ширина лезвия", "18 мм"));
+        SupplierProduct other = product("5421018",
+                "Лезвия для ножей MosTek сегментированные 18 х 0,5 мм (10шт.) (упаковка 10 шт)");
+
+        assertThat(HitMatcher.matchByNameWithSpecs(listed, List.of(card, other))).containsExactly(card);
+    }
+
+    @Test
+    void equalSpecCoverageIsNotGuessed() {
+        String listed = "Верстак универсальный Stavr 1000 складной (большой)";
+        String title = "Верстак универсальный Stavr 1000 складной";
+        SupplierProduct size = product("S-1", title, new RawSpec("Размер", "Большой"));
+        SupplierProduct dimension = product("S-2", title, new RawSpec("Габарит", "Большой"));
+
+        assertThat(HitMatcher.matchByNameWithSpecs(listed, List.of(size, dimension))).isEmpty();
     }
 }

@@ -193,6 +193,53 @@ class RowClassifierTest {
     }
 
     @Test
+    void uniqueColumnBBecomesSku() {
+        RowCandidate c = classifier.classify(1, "Молоток Sturm!", "1010-02-FR0600", false);
+
+        assertThat(c.skuCandidate()).isEqualTo("1010-02-FR0600");
+        assertThat(c.modelCandidates()).isEmpty();
+        assertThat(c.nameText()).isEqualTo("Молоток Sturm!");
+    }
+
+    @Test
+    void repeatedColumnBBecomesModelAndKeepsName() {
+        RowCandidate c = classifier.classify(1, "Коронка C30TBF 30 мм", "C30TBF", true);
+
+        assertThat(c.skuCandidate()).isNull();
+        assertThat(c.modelCandidates()).contains("C30TBF");
+        assertThat(c.nameText()).isEqualTo("Коронка C30TBF 30 мм");
+    }
+
+    @Test
+    void stavrColumnBBecomesModelEvenWhenUnique() {
+        RowCandidate c = classifier.classify(3113,
+                "Лобзик 90мм, 800Вт, Stavr SJS 90-800L, БЗП патрон, 800-3000об/мин, ход 23мм",
+                "SJS 90-800L", false);
+
+        assertThat(c.route()).isEqualTo(Route.STAVR);
+        assertThat(c.skuCandidate()).isNull();
+        assertThat(c.modelCandidates()).contains("SJS 90-800L");
+        assertThat(c.sourceSkuIsModel()).isTrue();
+        assertThat(c.nameText()).startsWith("Лобзик");
+    }
+
+    @Test
+    void numericStavrColumnBStaysSku() {
+        RowCandidate c = classifier.classify(1, "Лобзик Stavr SJS 90-800L", "9031200146", false);
+
+        assertThat(c.route()).isEqualTo(Route.STAVR);
+        assertThat(c.skuCandidate()).isEqualTo("9031200146");
+        assertThat(c.modelCandidates()).isEmpty();
+        assertThat(c.sourceSkuIsModel()).isFalse();
+    }
+
+    @Test
+    void numberOneBrandRoutesToNumberOne() {
+        assertThat(classify("Пила Number One NO-777").route()).isEqualTo(Route.NUMBER_ONE);
+        assertThat(classify("Триммер Onemoto 52cc").route()).isEqualTo(Route.NUMBER_ONE);
+    }
+
+    @Test
     void blankTextIsHandled() {
         RowCandidate c = classify("   ");
 

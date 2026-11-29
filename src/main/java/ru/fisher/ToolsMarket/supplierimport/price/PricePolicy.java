@@ -39,11 +39,11 @@ public class PricePolicy {
         if (found == null || found.signum() <= 0) {
             return ImportDecision.MANUAL_PRICE;
         }
-        if (current != null && current.compareTo(found) == 0) {
-            return ImportDecision.UNCHANGED;
-        }
         if (!official || current == null || current.signum() <= 0) {
             return ImportDecision.NEEDS_APPROVAL;
+        }
+        if (current.compareTo(found) == 0) {
+            return ImportDecision.UNCHANGED;
         }
         if (found.compareTo(current) < 0) {
             return ImportDecision.NEEDS_APPROVAL;

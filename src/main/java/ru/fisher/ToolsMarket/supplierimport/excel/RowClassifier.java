@@ -78,7 +78,11 @@ public class RowClassifier {
     private static final Pattern BRAIT_BRAND =
             Pattern.compile("(?<![\\p{L}\\p{N}])(?:brait|брайт)(?![\\p{L}\\p{N}])", Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
     private static final Pattern BOHRER_BRAND =
-            Pattern.compile("(?<![\\p{L}\\p{N}])bohrer", Pattern.CASE_INSENSITIVE);
+            Pattern.compile("(?<![\\p{L}\\p{N}])(?:bohrer|mostek|mos\\s*tek|ritter)(?![\\p{L}\\p{N}])",
+                    Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
+    private static final Pattern NUMBER_ONE_BRAND =
+            Pattern.compile("(?<![\\p{L}\\p{N}])(?:onemoto|number\\s*one|№\\s*1|industrial)(?![\\p{L}\\p{N}])",
+                    Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
 
     // ---------- Артикул и модель ----------
     private static final int MIN_SKU_LENGTH = 4;
@@ -93,30 +97,92 @@ public class RowClassifier {
     private static final Pattern FIRST_CYRILLIC_WORD = Pattern.compile("\\p{IsCyrillic}+");
 
     public RowCandidate classify(ExcelRow row) {
-        return classify(row.rowNum(), row.text());
+        return classify(row.rowNum(), row.text(), row.sourceSku(), row.sourceSkuIsModel());
     }
 
     public RowCandidate classify(int rowNum, String text) {
+        return classify(rowNum, text, null, false);
+    }
+
+    /**
+     * B из списка поставщика важнее первого токена A: уникальное значение — артикул,
+     * повторяющееся — модель (у C30TBF на сайте разные артикулы по размерам).
+     * У STAVR B всегда модель: артикул на сайте внутренний и числовой.
+     */
+    public RowCandidate classify(int rowNum, String text, String sourceSku, boolean sourceSkuIsModel) {
         String raw = text == null ? "" : text.trim();
+        String source = sourceSku == null || sourceSku.isBlank() ? null : sourceSku.trim();
         String[] tokens = raw.isEmpty() ? new String[0] : raw.split("\\s+");
 
         String sku = null;
         int nameStart = 0;
-        if (tokens.length > 0 && looksLikeSku(tokens[0])) {
+        boolean sourceIsModel = sourceSkuIsModel;
+        List<String> models = new ArrayList<>();
+        if (source != null) {
+            if (sourceIsModel) {
+                models.add(source);
+            } else {
+                sku = source;
+            }
+            int sourceTokens = leadingTokens(tokens, source);
+            if (sourceTokens > 0) {
+                nameStart = sourceTokens;
+            } else if (tokens.length > 0 && looksLikeSku(tokens[0])) {
+                // В A остался прежний артикул, а B — более точное значение.
+                nameStart = 1;
+            }
+        } else if (tokens.length > 0 && looksLikeSku(tokens[0])) {
             sku = trimPunctuation(tokens[0]);
             nameStart = 1;
-            // Служебный токен после артикула («1041-05-12 rus Насадка…») в название не берём.
-            if (tokens.length > 1 && tokens[1].equalsIgnoreCase("rus")) {
-                nameStart = 2;
-            }
+        }
+        // Служебный токен после артикула («1041-05-12 rus Насадка…») в название не берём.
+        if (nameStart > 0 && nameStart < tokens.length && tokens[nameStart].equalsIgnoreCase("rus")) {
+            nameStart++;
         }
         String nameText = String.join(" ", java.util.Arrays.copyOfRange(tokens, nameStart, tokens.length));
 
         Route route = detectRoute(raw, sku);
-        ImportItemStatus status = detectStatus(nameText);
-        List<String> models = sku == null ? extractModels(nameText) : List.of();
+        if (source != null && !sourceIsModel && route == Route.STAVR && !isNumeric(source)) {
+            sourceIsModel = true;
+            sku = null;
+            if (!models.contains(source)) {
+                models.add(source);
+            }
+        }
+        if (source != null && sourceIsModel) {
+            for (String model : extractModels(nameText)) {
+                if (models.stream().noneMatch(m -> m.equalsIgnoreCase(model))) {
+                    models.add(model);
+                }
+            }
+        } else if (source == null && sku == null) {
+            models.addAll(extractModels(nameText));
+        }
 
-        return new RowCandidate(rowNum, raw, sku, models, nameText, route, status);
+        ImportItemStatus status = detectStatus(nameText);
+
+        return new RowCandidate(rowNum, raw, sku, List.copyOf(models), nameText, route, status,
+                source, sourceIsModel);
+    }
+
+    /** Сколько первых токенов A совпадает с B (B может быть из нескольких слов: «SID 750-13Q»). */
+    private static int leadingTokens(String[] tokens, String source) {
+        String[] sourceTokens = source.trim().split("\\s+");
+        if (sourceTokens.length == 0 || sourceTokens.length > tokens.length) {
+            return 0;
+        }
+        for (int i = 0; i < sourceTokens.length; i++) {
+            String left = tokenKey(tokens[i]);
+            String right = tokenKey(sourceTokens[i]);
+            if (left.isEmpty() || !left.equals(right)) {
+                return 0;
+            }
+        }
+        return sourceTokens.length;
+    }
+
+    private static String tokenKey(String token) {
+        return token == null ? "" : token.toUpperCase(Locale.ROOT).replaceAll("[^\\p{L}\\p{N}]", "");
     }
 
     // ---------- Стоп-слова ----------
@@ -214,6 +280,9 @@ public class RowClassifier {
         if (BOHRER_BRAND.matcher(raw).find()) {
             return Route.BOHRER;
         }
+        if (NUMBER_ONE_BRAND.matcher(raw).find()) {
+            return Route.NUMBER_ONE;
+        }
         // Sub-бренды Sturm без слова «Sturm» в названии: артикулы HK… и NNNN-NN-…
         if (sku != null && STURM_SKU.matcher(sku).matches()) {
             return Route.STURM;
@@ -222,6 +291,10 @@ public class RowClassifier {
     }
 
     // ---------- Артикул и модель ----------
+
+    private static boolean isNumeric(String value) {
+        return value != null && !value.isEmpty() && value.chars().allMatch(Character::isDigit);
+    }
 
     private static boolean looksLikeSku(String token) {
         String t = trimPunctuation(token);

@@ -41,6 +41,13 @@ class SupplierImportMigrationTest {
     }
 
     @Test
+    void importItemHasSourceSkuColumns() {
+        for (String column : List.of("source_sku", "source_sku_is_model", "source_name")) {
+            assertThat(columnExists("import_item", column)).as(column).isTrue();
+        }
+    }
+
+    @Test
     void importItemRowTextIndexIsPartial() {
         String def = jdbc.queryForObject("""
                 SELECT indexdef FROM pg_indexes
@@ -80,6 +87,8 @@ class SupplierImportMigrationTest {
         item.setJobId(job.getId());
         item.setRowNum(5);
         item.setRawText("1010-02-FR0600 Молоток 600г. Sturm!");
+        item.setSourceSku("1010-02-FR0600");
+        item.setSourceName("Молоток 600г. Sturm!");
         item.setRoute(Route.STURM);
         item.setStatus(ImportItemStatus.FOUND);
         item.setDecision(ImportDecision.NEW_NEEDS_APPROVAL);
@@ -105,6 +114,9 @@ class SupplierImportMigrationTest {
         assertThat(loaded.getPriceEvidence().get(0).price()).isEqualByComparingTo("640");
         assertThat(loaded.getProposedPrice()).isEqualByComparingTo("640.00");
         assertThat(loaded.getDecision()).isEqualTo(ImportDecision.NEW_NEEDS_APPROVAL);
+        assertThat(loaded.getSourceSku()).isEqualTo("1010-02-FR0600");
+        assertThat(loaded.isSourceSkuIsModel()).isFalse();
+        assertThat(loaded.getSourceName()).isEqualTo("Молоток 600г. Sturm!");
     }
 
     @Test

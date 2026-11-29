@@ -14,6 +14,7 @@ import ru.fisher.ToolsMarket.supplierimport.source.*;
 
 import java.io.IOException;
 import java.math.BigDecimal;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
@@ -28,6 +29,7 @@ class ItemProcessorTest {
 
     private static final String STURM_URL = "https://sturmtools.ru/catalog/molotki/x/";
     private static final String STAVR_URL = "https://stavr-tools.ru/catalog/y/";
+    private static final String N1_URL = "https://numberone.tools/product/1/";
     private static final String ROW = "1010-02-FR0600 Молоток 600г. Кованый боек Sturm!";
 
     private SupplierSource sturm;
@@ -56,16 +58,32 @@ class ItemProcessorTest {
         return new SearchHit(sku, "Молоток", url, new BigDecimal("640"));
     }
 
+    private static SupplierProduct bohrerProduct(String url, String sku, String name, RawSpec... specs) {
+        return new SupplierProduct("b2b.bohrer.ru", url, name, sku, new BigDecimal("1000"),
+                List.of("Ручной инструмент"), List.of(specs), List.of(), null);
+    }
+
+    private ItemProcessor processorFor(SupplierSource... sources) {
+        return new ItemProcessor(new RowClassifier(), new SupplierSources(List.of(sources)), lookup,
+                new PricePolicy(5, 5), new SpecNormalizer(), new CategoryResolver(), 1);
+    }
+
     private static ProductLookup.Existing existing(String price, String sourceUrl) {
         return new ProductLookup.Existing(15L, "1010-02-FR0600", "Молоток слесарный", new BigDecimal(price), sourceUrl);
     }
 
     private static ImportItem item(String rawText) {
+        return item(rawText, null, false);
+    }
+
+    private static ImportItem item(String rawText, String sourceSku, boolean sourceSkuIsModel) {
         ImportItem item = new ImportItem();
         item.setId(1L);
         item.setJobId(1L);
         item.setRowNum(5);
         item.setRawText(rawText);
+        item.setSourceSku(sourceSku);
+        item.setSourceSkuIsModel(sourceSkuIsModel);
         item.setStatus(ImportItemStatus.PENDING);
         return item;
     }
@@ -234,22 +252,96 @@ class ItemProcessorTest {
 
         assertThat(item.getDecision()).isEqualTo(ImportDecision.MANUAL_PRICE);
         assertThat(item.getFinalPrice()).isNull();
-        assertThat(item.getMessage()).contains("не показывает цену");
+        assertThat(item.getMessage()).contains("вручную");
     }
 
     @Test
-    void priceFromAnotherSiteNeedsApproval() throws IOException {
-        // Sturm-позиции ищутся на «чужом» сайте Stavr, если Sturm её не знает.
+    void ownRouteDoesNotSearchOtherSites() throws IOException {
         when(sturm.search("1010-02-FR0600")).thenReturn(List.of());
-        when(stavr.search("1010-02-FR0600")).thenReturn(List.of(hit("1010-02-FR0600", STAVR_URL)));
-        when(stavr.parse(STAVR_URL)).thenReturn(product("stavr-tools.ru", STAVR_URL, "1010-02-FR0600", "640"));
         ImportItem item = item(ROW);
 
         processor.process(item, tree);
 
-        assertThat(item.getDecision()).isEqualTo(ImportDecision.NEW_NEEDS_APPROVAL);
+        assertThat(item.getStatus()).isEqualTo(ImportItemStatus.NOT_FOUND);
+        verify(stavr, never()).search(anyString());
+    }
+
+    @Test
+    void missingOwnPriceIsManualAndOtherSitesAreNotSearched() throws IOException {
+        when(sturm.parse(STURM_URL)).thenReturn(product("sturmtools.ru", STURM_URL, "1010-02-FR0600", null));
+        ImportItem item = item(ROW);
+
+        processor.process(item, tree);
+
+        assertThat(item.getStatus()).isEqualTo(ImportItemStatus.FOUND);
+        assertThat(item.getFinalPrice()).isNull();
+        assertThat(item.getDecision()).isEqualTo(ImportDecision.MANUAL_PRICE);
+        assertThat(item.getMessage()).contains("не показывает цену");
+        verify(stavr, never()).search(anyString());
+    }
+
+    @Test
+    void otherRouteSearchesAllSitesAndPriceIsUnofficial() throws IOException {
+        String row = "Бетономешалка СИЛАЧ Б-200Ч";
+        when(sturm.search("BM-200")).thenReturn(List.of(
+                new SearchHit("BM-200", "Бетономешалка", STURM_URL, new BigDecimal("640"))));
+        when(sturm.parse(STURM_URL)).thenReturn(product("sturmtools.ru", STURM_URL, "BM-200", "640"));
+        ImportItem item = item(row, "BM-200", false);
+
+        processor.process(item, tree);
+
+        assertThat(item.getRoute()).isEqualTo(Route.OTHER);
+        assertThat(item.getStatus()).isEqualTo(ImportItemStatus.FOUND);
         assertThat(item.getOfficialPrice()).isNull();
-        assertThat(item.getMessage()).contains("неофициального сайта stavr-tools.ru");
+        assertThat(item.getDecision()).isEqualTo(ImportDecision.NEW_NEEDS_APPROVAL);
+        assertThat(item.getMessage()).contains("неофициального сайта sturmtools.ru");
+    }
+
+    @Test
+    void braitPriceIsAlwaysManualAndReserveIsNotSearched() throws IOException {
+        String row = "BRAIT Вибронаконечник 1.5 м";
+        String url = "https://fdbrait.ru/product/vibro";
+        SupplierSource brait = source(Route.BRAIT, "fdbrait.ru");
+        when(brait.search("21.06.101.069")).thenReturn(List.of(
+                new SearchHit("21.06.101.069", "Вибронаконечник", url, null)));
+        when(brait.parse(url)).thenReturn(new SupplierProduct("fdbrait.ru", url, "Вибронаконечник",
+                "21.06.101.069", null, List.of("Виброоборудование"), List.of(), List.of(), null));
+        ImportItem item = item(row, "21.06.101.069", false);
+
+        processorFor(brait).process(item, tree);
+
+        assertThat(item.getDecision()).isEqualTo(ImportDecision.MANUAL_PRICE);
+        assertThat(item.getFinalPrice()).isNull();
+        assertThat(item.getMessage()).contains("fdbrait.ru").contains("вручную");
+        verify(brait, never()).search("Вибронаконечник 1.5 м");
+    }
+
+    @Test
+    void repeatedColumnBUsesSiteSkuAsProductSku() throws IOException {
+        String row = "Коронка C30TBF 30 мм";
+        when(sturm.search("C30TBF")).thenReturn(List.of(
+                new SearchHit("C30TBF-30", "Коронка C30TBF 30 мм", STURM_URL, new BigDecimal("900"))));
+        when(sturm.parse(STURM_URL)).thenReturn(product("sturmtools.ru", STURM_URL, "C30TBF-30", "900"));
+        ImportItem item = item(row, "C30TBF", true);
+
+        processor.process(item, tree);
+
+        assertThat(item.getSku()).isEqualTo("C30TBF-30");
+        assertThat(item.getSourceSku()).isEqualTo("C30TBF");
+        assertThat(item.isSourceSkuIsModel()).isTrue();
+        assertThat(item.getMessage()).contains("по модели");
+    }
+
+    @Test
+    void existingProductKeepsOurNameButStoresSiteName() throws IOException {
+        when(lookup.bySku("1010-02-FR0600")).thenReturn(Optional.of(existing("640.00", null)));
+        when(sturm.parse(STURM_URL)).thenReturn(product("sturmtools.ru", STURM_URL, "1010-02-FR0600", "640"));
+        ImportItem item = item(ROW);
+
+        processor.process(item, tree);
+
+        assertThat(item.getName()).isEqualTo("Молоток слесарный");
+        assertThat(item.getSourceName()).isEqualTo("Молоток слесарный, 600 г");
     }
 
     // ---------- Сопоставление ----------
@@ -284,6 +376,44 @@ class ItemProcessorTest {
         assertThat(item.getMessage()).contains("по модели");
     }
 
+    @Test
+    void stavrColumnBModelFindsCardWithSiteSku() throws IOException {
+        String row = "Лобзик 90мм, 800Вт, Stavr SJS 90-800L, БЗП патрон, 800-3000об/мин";
+        when(stavr.search("SJS 90-800L")).thenReturn(List.of(
+                new SearchHit("9031200146", "Лобзик STAVR SJS 90-800L", STAVR_URL, new BigDecimal("5890"))));
+        when(stavr.parse(STAVR_URL)).thenReturn(product("stavr-tools.ru", STAVR_URL, "9031200146", "5890"));
+        ImportItem item = item(row, "SJS 90-800L", false);
+
+        processor.process(item, tree);
+
+        assertThat(item.getRoute()).isEqualTo(Route.STAVR);
+        assertThat(item.getStatus()).isEqualTo(ImportItemStatus.FOUND);
+        assertThat(item.getSku()).isEqualTo("9031200146");
+        assertThat(item.getSourceUrl()).isEqualTo(STAVR_URL);
+        assertThat(item.getMessage()).contains("по модели");
+        verify(sturm, never()).search(anyString());
+    }
+
+    @Test
+    void numberOneSearchUsesNameWithoutBrackets() throws IOException {
+        String row = "Зажим пружинный 110/40 (струбцина) №1";
+        String query = "Зажим пружинный 110/40 №1";
+        SupplierSource numberOne = source(Route.NUMBER_ONE, "numberone.tools");
+        when(numberOne.search(query)).thenReturn(List.of(
+                new SearchHit("N-1", query, N1_URL, new BigDecimal("500"))));
+        when(numberOne.parse(N1_URL)).thenReturn(product("numberone.tools", N1_URL, "N-1", "500"));
+        ImportItem item = item(row);
+
+        processorFor(numberOne).process(item, tree);
+
+        assertThat(item.getRoute()).isEqualTo(Route.NUMBER_ONE);
+        assertThat(item.getStatus()).isEqualTo(ImportItemStatus.FOUND);
+        assertThat(item.getSku()).isEqualTo("N-1");
+        assertThat(item.getMessage()).contains("по названию");
+        verify(numberOne).search(query);
+        verify(numberOne, never()).search(row);
+    }
+
     /** «Модель», вытащенная из названия, часто моделью не является — тогда позиция ищется по названию. */
     @Test
     void unsuccessfulModelSearchFallsBackToNameOnOwnSite() throws IOException {
@@ -305,22 +435,20 @@ class ItemProcessorTest {
     }
 
     @Test
-    void rowWithSkuIsNotSearchedByName() throws IOException {
+    void skuIsSearchedOnlyOnOwnSite() throws IOException {
         when(sturm.search("1010-02-FR0600")).thenReturn(List.of());
-        when(stavr.search("1010-02-FR0600")).thenReturn(List.of());
         ImportItem item = item(ROW);
 
         processor.process(item, tree);
 
         assertThat(item.getStatus()).isEqualTo(ImportItemStatus.NOT_FOUND);
         verify(sturm, times(1)).search(anyString());
-        verify(stavr, times(1)).search(anyString());
+        verify(stavr, never()).search(anyString());
     }
 
     @Test
-    void notFoundAnywhereWithoutExistingProduct() throws IOException {
+    void notFoundOnOwnSiteWithoutExistingProduct() throws IOException {
         when(sturm.search("1010-02-FR0600")).thenReturn(List.of());
-        when(stavr.search("1010-02-FR0600")).thenReturn(List.of());
         ImportItem item = item(ROW);
 
         processor.process(item, tree);
@@ -328,17 +456,35 @@ class ItemProcessorTest {
         assertThat(item.getStatus()).isEqualTo(ImportItemStatus.NOT_FOUND);
         assertThat(item.getDecision()).isNull();
         assertThat(item.getSku()).isEqualTo("1010-02-FR0600");
+        verify(stavr, never()).search(anyString());
     }
 
     @Test
     void rowWithoutSkuAndModelIsNotSearched() throws IOException {
-        ImportItem item = item("Информационные услуги");
+        ImportItem item = item("Услуги");
 
         processor.process(item, tree);
 
         assertThat(item.getStatus()).isEqualTo(ImportItemStatus.NOT_FOUND);
         assertThat(item.getMessage()).contains("нет артикула и модели");
         verify(sturm, never()).search(anyString());
+        verify(stavr, never()).search(anyString());
+    }
+
+    @Test
+    void otherRouteWithoutSkuIsSearchedByNameOnAllSites() throws IOException {
+        String name = "Информационные услуги";
+        when(sturm.search(name)).thenReturn(List.of(
+                new SearchHit("INFO-1", name, STURM_URL, new BigDecimal("100"))));
+        when(sturm.parse(STURM_URL)).thenReturn(product("sturmtools.ru", STURM_URL, "INFO-1", "100"));
+        ImportItem item = item(name);
+
+        processor.process(item, tree);
+
+        assertThat(item.getRoute()).isEqualTo(Route.OTHER);
+        assertThat(item.getStatus()).isEqualTo(ImportItemStatus.FOUND);
+        assertThat(item.getSku()).isEqualTo("INFO-1");
+        assertThat(item.getMessage()).contains("по названию");
         verify(stavr, never()).search(anyString());
     }
 
@@ -381,6 +527,248 @@ class ItemProcessorTest {
         processor.process(item(ROW), tree);
 
         verify(stavr, never()).search(anyString());
+    }
+
+    // ---------- BOHRER: сопоставление по характеристикам ----------
+
+    @Test
+    void bohrerByNameFallsBackToSpecsAndPrefersCrvCard() throws IOException {
+        String row = "Ключ разводной Bohrer 250 мм /10\" "
+                + "(30 мм макс. расстояние между губками) (сталь CrV, никелевое покры";
+        String query = HitMatcher.stripPackaging(row);
+        String steelTitle = "Ключ разводной Bohrer  250 мм / 10";
+        String crvTitle = "Ключ разводной Bohrer 250 мм /10";
+        String steelUrl = "https://b2b.bohrer.ru/catalog/klyuchi-razvodnye/26986/";
+        String crvUrl = "https://b2b.bohrer.ru/catalog/klyuchi-razvodnye/26989/";
+        SupplierSource bohrer = source(Route.BOHRER, "b2b.bohrer.ru");
+        when(bohrer.search(query)).thenReturn(List.of(
+                new SearchHit("48012125", steelTitle, steelUrl, new BigDecimal("619")),
+                new SearchHit("48012225", crvTitle, crvUrl, new BigDecimal("952"))));
+        when(bohrer.parse(steelUrl)).thenReturn(bohrerProduct(steelUrl, "48012125", steelTitle,
+                new RawSpec("Материал корпуса", "Сталь 45"),
+                new RawSpec("Максимальное раскрытие губок", "30 мм"),
+                new RawSpec("Материал / исполнение рукояти", "Обрезиненная"),
+                new RawSpec("Материал рабочей части", "Сталь 45")));
+        when(bohrer.parse(crvUrl)).thenReturn(bohrerProduct(crvUrl, "48012225", crvTitle,
+                new RawSpec("Материал корпуса", "CrV"),
+                new RawSpec("Покрытие", "Никелированное"),
+                new RawSpec("Максимальное раскрытие губок", "30 мм"),
+                new RawSpec("Материал / исполнение рукояти", "Обрезиненная"),
+                new RawSpec("Материал рабочей части", "CrV")));
+
+        ImportItem item = item(row);
+        processorFor(bohrer).process(item, tree);
+
+        assertThat(item.getStatus()).isEqualTo(ImportItemStatus.FOUND);
+        assertThat(item.getSku()).isEqualTo("48012225");
+        assertThat(item.getSourceUrl()).isEqualTo(crvUrl);
+        assertThat(item.getMessage()).contains("по характеристикам");
+        verify(bohrer).parse(steelUrl);
+        verify(bohrer).parse(crvUrl);
+    }
+
+    @Test
+    void bohrerByNameFallsBackToSpecsAndPrefersSteelCard() throws IOException {
+        String row = "Ключ разводной Bohrer  250 мм / 10\" "
+                + "(30 мм макс. расстояние между губками) (сталь 45) обрезиненная р";
+        String query = HitMatcher.stripPackaging(row.replaceAll("\\s+", " "));
+        String steelTitle = "Ключ разводной Bohrer  250 мм / 10";
+        String crvTitle = "Ключ разводной Bohrer 250 мм /10";
+        String steelUrl = "https://b2b.bohrer.ru/catalog/klyuchi-razvodnye/26986/";
+        String crvUrl = "https://b2b.bohrer.ru/catalog/klyuchi-razvodnye/26989/";
+        SupplierSource bohrer = source(Route.BOHRER, "b2b.bohrer.ru");
+        when(bohrer.search(query)).thenReturn(List.of(
+                new SearchHit("48012125", steelTitle, steelUrl, new BigDecimal("619")),
+                new SearchHit("48012225", crvTitle, crvUrl, new BigDecimal("952"))));
+        when(bohrer.parse(steelUrl)).thenReturn(bohrerProduct(steelUrl, "48012125", steelTitle,
+                new RawSpec("Материал корпуса", "Сталь 45"),
+                new RawSpec("Максимальное раскрытие губок", "30 мм"),
+                new RawSpec("Материал / исполнение рукояти", "Обрезиненная"),
+                new RawSpec("Материал рабочей части", "Сталь 45")));
+        when(bohrer.parse(crvUrl)).thenReturn(bohrerProduct(crvUrl, "48012225", crvTitle,
+                new RawSpec("Материал корпуса", "CrV"),
+                new RawSpec("Покрытие", "Никелированное"),
+                new RawSpec("Максимальное раскрытие губок", "30 мм"),
+                new RawSpec("Материал / исполнение рукояти", "Обрезиненная"),
+                new RawSpec("Материал рабочей части", "CrV")));
+
+        ImportItem item = item(row);
+        processorFor(bohrer).process(item, tree);
+
+        assertThat(item.getStatus()).isEqualTo(ImportItemStatus.FOUND);
+        assertThat(item.getSku()).isEqualTo("48012125");
+        assertThat(item.getSourceUrl()).isEqualTo(steelUrl);
+        assertThat(item.getMessage()).contains("по характеристикам");
+        verify(bohrer).parse(steelUrl);
+        verify(bohrer).parse(crvUrl);
+    }
+
+    @Test
+    void bohrerByNameUsesSpecsWhenRivetDiameterInTitleDiffers() throws IOException {
+        String row = "Заклёпочник Bohrer 430 мм силовой (заклепки 3,2; 4,0; 4,8) "
+                + "с удлиненными обрезиненными рукоятками (2";
+        String query = HitMatcher.stripPackaging(row);
+        String title = "Заклёпочник Bohrer 430 мм силовой (заклепки 3,4, 4,0, 4,8) "
+                + "с удлиненными обрезиненными рукоятками";
+        String url = "https://b2b.bohrer.ru/catalog/zaklepochniki/28169/";
+        SupplierSource bohrer = source(Route.BOHRER, "b2b.bohrer.ru");
+        when(bohrer.search(query)).thenReturn(List.of(
+                new SearchHit("47015430", title, url, new BigDecimal("1192"))));
+        when(bohrer.parse(url)).thenReturn(bohrerProduct(url, "47015430", title,
+                new RawSpec("Вид инструмента", "Силовой"),
+                new RawSpec("Материал корпуса", "Сталь"),
+                new RawSpec("Материал / исполнение рукояти", "Обрезиненная"),
+                new RawSpec("Размеры заклёпок", "3,2 мм; 4 мм; 4,8 мм")));
+
+        ImportItem item = item(row);
+        processorFor(bohrer).process(item, tree);
+
+        assertThat(item.getStatus()).isEqualTo(ImportItemStatus.FOUND);
+        assertThat(item.getSku()).isEqualTo("47015430");
+        assertThat(item.getSourceUrl()).isEqualTo(url);
+        assertThat(item.getMessage()).contains("по характеристикам");
+        verify(bohrer).parse(url);
+    }
+
+    @Test
+    void bohrerByNameUsesSpecsForSegmentedBlades() throws IOException {
+        String row = "Лезвия Bohrer для ножей сегментированные 18 х 0,5 мм "
+                + "(сталь SK4) двойная заточка (10шт. в пластиково";
+        String query = HitMatcher.stripPackaging(row);
+        String title = "Лезвия Bohrer для ножей с выдвижными лезвиями 18 х 0,5 мм "
+                + "(сталь SK4) двойная заточка (10шт. в пластиковой уп.)";
+        String otherTitle = "Лезвия для ножей MosTek сегментированные 18 х 0,5 мм "
+                + "(10шт.) (упаковка 10 шт)";
+        String url = "https://b2b.bohrer.ru/catalog/noginabory-stroitelnyh-nogey/26424/";
+        String otherUrl = "https://b2b.bohrer.ru/catalog/noginabory-stroitelnyh-nogey/5421018/";
+        SupplierSource bohrer = source(Route.BOHRER, "b2b.bohrer.ru");
+        when(bohrer.search(query)).thenReturn(List.of(
+                new SearchHit("43118181", title, url, new BigDecimal("79")),
+                new SearchHit("5421018", otherTitle, otherUrl, new BigDecimal("79"))));
+        when(bohrer.parse(url)).thenReturn(bohrerProduct(url, "43118181", title,
+                new RawSpec("Вид инструмента", "Сегментированное лезвие"),
+                new RawSpec("Заточка", "Двойная"),
+                new RawSpec("Материал рабочей части", "SK4"),
+                new RawSpec("Толщина лезвия", "0,5 мм"),
+                new RawSpec("Ширина лезвия", "18 мм")));
+        when(bohrer.parse(otherUrl)).thenReturn(bohrerProduct(otherUrl, "5421018", otherTitle));
+
+        ImportItem item = item(row);
+        processorFor(bohrer).process(item, tree);
+
+        assertThat(item.getStatus()).isEqualTo(ImportItemStatus.FOUND);
+        assertThat(item.getSku()).isEqualTo("43118181");
+        assertThat(item.getSourceUrl()).isEqualTo(url);
+        assertThat(item.getMessage()).contains("по характеристикам");
+        verify(bohrer).parse(url);
+        verify(bohrer).parse(otherUrl);
+    }
+
+    @Test
+    void bohrerRetriesCoreQueryWithoutBracketDetails() throws IOException {
+        String row = "Круг Bohrer лепестковый торцевой КЛТ1 (прям.) Мастер 125х22 мм  P60 "
+                + "(прокаленный оксид алюминия) (20";
+        String normalizedRow = row.replaceAll("\\s+", " ");
+        String fullQuery = HitMatcher.stripPackaging(normalizedRow);
+        String coreQuery = HitMatcher.coreName(normalizedRow);
+        String p24Url = "https://b2b.bohrer.ru/catalog/lepestki_bohrer/26715/";
+        String p40Url = "https://b2b.bohrer.ru/catalog/lepestki_bohrer/26095/";
+        String p60Url = "https://b2b.bohrer.ru/catalog/lepestki_bohrer/26096/";
+        String p24 = "Круг Bohrer лепестковый торцевой КЛТ1 (прям.) Мастер 125х22 мм P24 "
+                + "(прокаленный оксид алюминия) Упаковка 10 шт.";
+        String p40 = "Круг Bohrer лепестковый торцевой КЛТ1 (прям.) Мастер 125х22 мм  P40 "
+                + "(прокаленный оксид алюминия) Упаковка 10 шт.";
+        String p60 = "Круг Bohrer лепестковый торцевой КЛТ1 Мастер 125х22 мм  P60 Упаковка 10 шт.";
+        SupplierSource bohrer = source(Route.BOHRER, "b2b.bohrer.ru");
+        when(bohrer.search(fullQuery)).thenReturn(List.of(
+                new SearchHit("51212502", p24, p24Url, new BigDecimal("1390")),
+                new SearchHit("51212504", p40, p40Url, new BigDecimal("1390"))));
+        when(bohrer.search(coreQuery)).thenReturn(List.of(
+                new SearchHit("51212506", p60, p60Url, new BigDecimal("1390"))));
+        when(bohrer.parse(p24Url)).thenReturn(bohrerProduct(p24Url, "51212502", p24,
+                new RawSpec("Зернистость", "P24")));
+        when(bohrer.parse(p40Url)).thenReturn(bohrerProduct(p40Url, "51212504", p40,
+                new RawSpec("Зернистость", "P40")));
+        when(bohrer.parse(p60Url)).thenReturn(bohrerProduct(p60Url, "51212506", p60,
+                new RawSpec("Зернистость", "P60")));
+
+        ImportItem item = item(row);
+        processorFor(bohrer).process(item, tree);
+
+        assertThat(item.getStatus()).isEqualTo(ImportItemStatus.FOUND);
+        assertThat(item.getSku()).isEqualTo("51212506");
+        assertThat(item.getSourceUrl()).isEqualTo(p60Url);
+        assertThat(item.getMessage()).contains("по названию").doesNotContain("по характеристикам");
+        verify(bohrer).search(fullQuery);
+        verify(bohrer).search(coreQuery);
+        verify(bohrer).parse(p60Url);
+    }
+
+    @Test
+    void bohrerSpecFallbackCachesParsedCardsBetweenQueries() throws IOException {
+        String row = "Круг Bohrer лепестковый торцевой КЛТ1 Мастер 125х22 мм P60 "
+                + "(прям.) (прокаленный оксид алюминия)";
+        String fullQuery = HitMatcher.stripPackaging(row);
+        String coreQuery = HitMatcher.coreName(row);
+        String p24Url = "https://b2b.bohrer.ru/catalog/discs/p24/";
+        String p40Url = "https://b2b.bohrer.ru/catalog/discs/p40/";
+        String p24 = "Круг Bohrer лепестковый торцевой КЛТ1 Мастер 125х22 мм P24";
+        String p40 = "Круг Bohrer лепестковый торцевой КЛТ1 Мастер 125х22 мм P40";
+        List<SearchHit> hits = List.of(
+                new SearchHit("P24", p24, p24Url, new BigDecimal("300")),
+                new SearchHit("P40", p40, p40Url, new BigDecimal("300")));
+        SupplierSource bohrer = source(Route.BOHRER, "b2b.bohrer.ru");
+        when(bohrer.search(fullQuery)).thenReturn(hits);
+        when(bohrer.search(coreQuery)).thenReturn(hits);
+        when(bohrer.parse(p24Url)).thenReturn(bohrerProduct(p24Url, "P24", p24, new RawSpec("Зерно", "P24")));
+        when(bohrer.parse(p40Url)).thenReturn(bohrerProduct(p40Url, "P40", p40, new RawSpec("Зерно", "P40")));
+
+        ImportItem item = item(row);
+        processorFor(bohrer).process(item, tree);
+
+        assertThat(item.getStatus()).isEqualTo(ImportItemStatus.NOT_FOUND);
+        assertThat(item.getMessage()).contains("по характеристикам");
+        verify(bohrer, times(1)).parse(p24Url);
+        verify(bohrer, times(1)).parse(p40Url);
+    }
+
+    @Test
+    void bohrerSpecFallbackParsesAtMostEightCards() throws IOException {
+        String row = "Ключ разводной Bohrer 250 мм /10";
+        SupplierSource bohrer = source(Route.BOHRER, "b2b.bohrer.ru");
+        List<SearchHit> hits = new ArrayList<>();
+        for (int i = 0; i < 10; i++) {
+            String url = "https://b2b.bohrer.ru/catalog/keys/" + i + "/";
+            hits.add(new SearchHit("S-" + i, row, url, new BigDecimal("900")));
+            if (i < 8) {
+                when(bohrer.parse(url)).thenReturn(bohrerProduct(url, "S-" + i, row,
+                        new RawSpec("Материал корпуса", "Сталь 45")));
+            }
+        }
+        when(bohrer.search(row)).thenReturn(hits);
+
+        ImportItem item = item(row);
+        processorFor(bohrer).process(item, tree);
+
+        assertThat(item.getStatus()).isEqualTo(ImportItemStatus.NOT_FOUND);
+        verify(bohrer, times(8)).parse(anyString());
+    }
+
+    @Test
+    void blockedBohrerCardDuringSpecFallbackIsRethrown() throws IOException {
+        String row = "Ключ разводной Bohrer 250 мм /10 (сталь CrV)";
+        String query = HitMatcher.stripPackaging(row);
+        String title = "Ключ разводной Bohrer 250 мм /10";
+        String first = "https://b2b.bohrer.ru/catalog/keys/1/";
+        String second = "https://b2b.bohrer.ru/catalog/keys/2/";
+        SupplierSource bohrer = source(Route.BOHRER, "b2b.bohrer.ru");
+        when(bohrer.search(query)).thenReturn(List.of(
+                new SearchHit("1", title, first, new BigDecimal("900")),
+                new SearchHit("2", title, second, new BigDecimal("900"))));
+        when(bohrer.parse(first)).thenThrow(new SupplierHttpException(403, true, "заблокировано"));
+
+        assertThatThrownBy(() -> processorFor(bohrer).process(item(row), tree))
+                .isInstanceOfSatisfying(SupplierHttpException.class, e -> assertThat(e.blocked()).isTrue());
     }
 
     // ---------- Ручная ссылка ----------
