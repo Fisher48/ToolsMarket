@@ -58,6 +58,26 @@ class SupplierImportServiceTest {
         return service.createJob("list.xlsx", new ByteArrayInputStream(workbook(rows)), null);
     }
 
+    private ImportJob createWithSku(String... rows) throws IOException {
+        return service.createJob("list.xlsx", new ByteArrayInputStream(workbookWithSku(rows)), null);
+    }
+
+    private static byte[] workbookWithSku(String... rows) throws IOException {
+        try (XSSFWorkbook wb = new XSSFWorkbook(); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
+            var sheet = wb.createSheet("Лист1");
+            for (int i = 0; i < rows.length; i++) {
+                String[] cells = rows[i].split("\\|", 2);
+                var row = sheet.createRow(i * 2);
+                row.createCell(0).setCellValue(cells[0]);
+                if (cells.length > 1) {
+                    row.createCell(1).setCellValue(cells[1]);
+                }
+            }
+            wb.write(out);
+            return out.toByteArray();
+        }
+    }
+
     @Test
     void createJobClassifiesRowsAndCountsSkippedAsProcessed() throws IOException {
         ImportJob job = create(
@@ -74,6 +94,23 @@ class SupplierImportServiceTest {
         List<ImportItem> skipped = items.findByJobIdAndStatusOrderByRowNumAsc(job.getId(), ImportItemStatus.SKIPPED);
         assertThat(skipped).hasSize(1);
         assertThat(skipped.get(0).getMessage()).contains("стоп-слову");
+    }
+
+    @Test
+    void createJobStoresColumnBAndMarksRepeatedValueAsModel() throws IOException {
+        ImportJob job = createWithSku(
+                "Коронка C30TBF 30 мм|C30TBF",
+                "Коронка C30TBF 40 мм|C30TBF",
+                "Молоток Sturm!|1010-02-FR0600");
+
+        List<ImportItem> pending = items.findByJobIdAndStatusOrderByRowNumAsc(job.getId(), ImportItemStatus.PENDING);
+
+        assertThat(pending).hasSize(3);
+        assertThat(pending.get(0).getSourceSku()).isEqualTo("C30TBF");
+        assertThat(pending.get(0).isSourceSkuIsModel()).isTrue();
+        assertThat(pending.get(1).isSourceSkuIsModel()).isTrue();
+        assertThat(pending.get(2).getSourceSku()).isEqualTo("1010-02-FR0600");
+        assertThat(pending.get(2).isSourceSkuIsModel()).isFalse();
     }
 
     @Test

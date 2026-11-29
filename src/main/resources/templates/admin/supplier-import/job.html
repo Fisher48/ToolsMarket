@@ -86,7 +86,8 @@
                         </div>
                         <p class="text-muted small mt-2 mb-0">
                             В каталоге ничего не меняется до кнопки «Применить». Применяются позиции с решением «Обновится»,
-                            «Новый», «Без изменений» (обновляется только ссылка на карточку) и те, что вы утвердили.
+                            «Новый», «Без изменений» (цена не меняется, обновляются ссылка, название, описание и характеристики)
+                            и те, что вы утвердили.
                         </p>
                     </div>
                 </div>
@@ -217,8 +218,13 @@
                             <td th:text="${r.item().rowNum}">1</td>
                             <td style="max-width: 360px;">
                                 <div th:text="${r.item().name != null} ? ${r.item().name} : ${r.item().rawText}">Название</div>
+                                <div class="text-muted small"
+                                     th:if="${r.item().sourceName != null and r.item().sourceName != r.item().name}"
+                                     th:text="'с сайта: ' + ${r.item().sourceName}"></div>
                                 <div class="text-muted small">
                                     <span th:if="${r.item().sku}" th:text="'арт. ' + ${r.item().sku}"></span>
+                                    <span th:if="${r.item().sourceSku}" th:text="'B: ' + ${r.item().sourceSku}"></span>
+                                    <span th:if="${r.item().sourceSkuIsModel}" class="badge bg-secondary">модель</span>
                                     <span th:text="${r.item().route}">STURM</span>
                                     <a th:if="${r.item().sourceUrl != null and #strings.startsWith(r.item().sourceUrl, 'http')}"
                                        th:href="${r.item().sourceUrl}" target="_blank" rel="noopener noreferrer"

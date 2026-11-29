@@ -56,8 +56,8 @@ class PricePolicyTest {
     }
 
     @Test
-    void equalUnofficialPriceIsStillUnchanged() {
-        assertThat(policy.decideForExisting(rub("1000"), rub("1000"), false)).isEqualTo(ImportDecision.UNCHANGED);
+    void equalUnofficialPriceStillNeedsApproval() {
+        assertThat(policy.decideForExisting(rub("1000"), rub("1000"), false)).isEqualTo(ImportDecision.NEEDS_APPROVAL);
     }
 
     @Test

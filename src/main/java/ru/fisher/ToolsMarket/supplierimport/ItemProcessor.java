@@ -20,8 +20,12 @@ import ru.fisher.ToolsMarket.supplierimport.source.*;
 import java.io.IOException;
 import java.math.BigDecimal;
 import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 
 /**
  * Обрабатывает одну позицию списка: ищет товар у нас, находит карточку на сайте поставщика,
@@ -38,6 +42,9 @@ public class ItemProcessor {
     private static final int MAX_NAME = 512;
     private static final int MAX_SKU = 100;
     private static final int MAX_MODEL_QUERIES = 2;
+    private static final int MAX_SPEC_CANDIDATES = 8;
+    private static final String SPEC_NOTE = "Выбрано по характеристикам, название на сайте отличается";
+    private static final String SPEC_NOT_FOUND = "Не удалось однозначно сопоставить карточку по характеристикам";
 
     private final RowClassifier classifier;
     private final SupplierSources sources;
@@ -64,16 +71,35 @@ public class ItemProcessor {
     }
 
     /** Найденная карточка и все подходящие результаты поиска (больше одного — совпадение неоднозначно). */
-    private record Located(SupplierSource source, SupplierProduct product, List<SearchHit> hits) {
+    private record Located(SupplierSource source, SupplierProduct product, List<SearchHit> hits, boolean specsMatched) {
+        Located(SupplierSource source, SupplierProduct product, List<SearchHit> hits) {
+            this(source, product, hits, false);
+        }
+
         boolean ambiguous() {
             return hits.size() > 1;
         }
     }
 
+    private record SearchResult(Located located, String reason) {
+        static SearchResult found(Located located) {
+            return new SearchResult(located, null);
+        }
+
+        static SearchResult missing(String reason) {
+            return new SearchResult(null, reason);
+        }
+    }
+
+    private record SpecMatch(Located located, boolean ambiguous, IOException error) {
+    }
+
     public void process(ImportItem item, CategoryTree tree) throws IOException {
         reset(item);
-        RowCandidate row = classifier.classify(item.getRowNum(), item.getRawText());
+        RowCandidate row = classifier.classify(item.getRowNum(), item.getRawText(),
+                item.getSourceSku(), item.isSourceSkuIsModel());
         item.setRoute(row.route());
+        applySourceRow(item, row);
 
         // Без артикула и модели (BOHRER, часть KRATON) остаётся искать по названию на «своём» сайте.
         boolean byName = row.skuCandidate() == null && row.modelCandidates().isEmpty();
@@ -87,23 +113,25 @@ public class ItemProcessor {
                     : "Товар есть в базе, но карточка на сайтах поставщиков не найдена: цену нужно ввести вручную");
             return;
         }
-        Located located = locate(row, existing, queries, byName);
+        SearchResult result = locate(row, existing, queries, byName);
         // Модель, вытащенная из названия, часто не модель («Cr-V 150» → «V 150», «d14-30» — это размер):
         // если по ней ничего не нашлось, у позиции без артикула остаётся запасной заход по названию.
-        if (located == null && !byName && row.skuCandidate() == null) {
+        if (result.located() == null && !byName && row.skuCandidate() == null) {
             List<String> nameQueries = nameQueries(row);
             if (!nameQueries.isEmpty()) {
-                located = search(row, nameQueries, true);
+                result = search(row, nameQueries, true);
                 byName = true;
             }
         }
-        if (located == null) {
-            notFound(item, row, existing, existing == null
+        if (result.located() == null) {
+            notFound(item, row, existing, result.reason() != null ? result.reason() : existing == null
                     ? "Товар не найден на сайтах поставщиков"
                     : "Товар есть в базе, но карточка на сайтах поставщиков не найдена: цену нужно ввести вручную");
             return;
         }
-        String matchNote = row.skuCandidate() != null ? null
+        Located located = result.located();
+        String matchNote = located.specsMatched() ? SPEC_NOTE
+                : row.skuCandidate() != null ? null
                 : byName ? "Сопоставлено по названию, а не по артикулу" : "Сопоставлено по модели, а не по артикулу";
         fill(item, tree, row, existing, located, located.ambiguous() || row.skuCandidate() == null, matchNote);
     }
@@ -117,8 +145,10 @@ public class ItemProcessor {
                 "Ссылка должна быть с сайта поставщика: " + String.join(", ", sources.siteNames())));
         SupplierProduct product = source.parse(url);
         reset(item);
-        RowCandidate row = classifier.classify(item.getRowNum(), item.getRawText());
+        RowCandidate row = classifier.classify(item.getRowNum(), item.getRawText(),
+                item.getSourceSku(), item.isSourceSkuIsModel());
         item.setRoute(row.route());
+        applySourceRow(item, row);
         Located located = new Located(source, product, List.of());
         ProductLookup.Existing existing = findExisting(item, row).orElse(null);
         fill(item, tree, row, existing, located, true, "Карточка указана вручную");
@@ -130,13 +160,13 @@ public class ItemProcessor {
 
     /** Заполняет позицию по найденной карточке. */
     private void fill(ImportItem item, CategoryTree tree, RowCandidate row, ProductLookup.Existing existing,
-                      Located located, boolean forceApproval, String matchNote) {
+                      Located located, boolean forceApproval, String matchNote) throws IOException {
         SupplierProduct product = located.product();
         if (existing == null) {
             existing = lookup.bySku(product.sku()).or(() -> lookup.bySourceUrl(product.url())).orElse(null);
         }
 
-        boolean official = located.source().route() == row.route();
+        PriceResult price = resolvePrice(row, located);
         List<String> notes = new ArrayList<>();
         if (located.ambiguous()) {
             notes.add("Найдено несколько карточек: " + String.join(", ", located.hits().stream().map(SearchHit::url).toList())
@@ -145,13 +175,14 @@ public class ItemProcessor {
         if (matchNote != null) {
             notes.add(matchNote);
         }
-        if (!official) {
-            notes.add("Цена с неофициального сайта " + located.source().site());
+        if (price.note() != null) {
+            notes.add(price.note());
         }
 
         item.setStatus(ImportItemStatus.FOUND);
         item.setSourceUrl(truncate(product.url(), 1024));
         item.setSourceSite(product.site());
+        item.setSourceName(truncate(product.name(), MAX_NAME));
         item.setBreadcrumbs(product.breadcrumbs());
         List<String> images = product.imageUrls() == null ? List.of()
                 : product.imageUrls().stream().limit(maxImages).toList();
@@ -161,15 +192,10 @@ public class ItemProcessor {
         item.setSpecs(specs.specs());
         item.setDescription(buildDescription(product.description(), specs.extraDescription(), product.url()));
 
-        BigDecimal found = product.price();
-        item.setOfficialPrice(official ? found : null);
-        item.setProposedPrice(found);
-        item.setFinalPrice(found);
-        if (found != null) {
-            item.setPriceEvidence(List.of(new PriceOffer(product.site(), product.url(), found)));
-        } else {
-            notes.add("Сайт не показывает цену");
-        }
+        item.setOfficialPrice(price.official() ? price.price() : null);
+        item.setProposedPrice(price.price());
+        item.setFinalPrice(price.price());
+        item.setPriceEvidence(price.evidence().isEmpty() ? null : price.evidence());
 
         ImportDecision decision;
         if (existing != null) {
@@ -177,7 +203,7 @@ public class ItemProcessor {
             item.setSku(truncate(existing.sku(), MAX_SKU));
             item.setName(truncate(existing.name(), MAX_NAME));
             item.setCurrentPrice(existing.price());
-            decision = pricePolicy.decideForExisting(existing.price(), found, official);
+            decision = pricePolicy.decideForExisting(existing.price(), price.price(), price.official());
             if (forceApproval && decision == ImportDecision.AUTO_UPDATE) {
                 decision = ImportDecision.NEEDS_APPROVAL;
             }
@@ -187,7 +213,7 @@ public class ItemProcessor {
         } else {
             item.setSku(truncate(firstNonBlank(product.sku(), row.skuCandidate(), firstOrNull(row.modelCandidates())), MAX_SKU));
             item.setName(truncate(product.name(), MAX_NAME));
-            decision = pricePolicy.decideForNew(found, official);
+            decision = pricePolicy.decideForNew(price.price(), price.official());
             if (forceApproval && decision == ImportDecision.NEW) {
                 decision = ImportDecision.NEW_NEEDS_APPROVAL;
             }
@@ -204,6 +230,38 @@ public class ItemProcessor {
         item.setMessage(notes.isEmpty() ? null : String.join("; ", notes));
     }
 
+    private record PriceResult(BigDecimal price, boolean official, List<PriceOffer> evidence, String note) {
+    }
+
+    /**
+     * Цена карточки. Резервную цену с чужих сайтов не ищем: нет цены на сайте — ручной ввод.
+     * Для BRAIT цена всегда ручная.
+     */
+    private PriceResult resolvePrice(RowCandidate row, Located located) {
+        SupplierProduct product = located.product();
+        if (row.route() == Route.BRAIT) {
+            return new PriceResult(null, false, List.of(), "Цена на fdbrait.ru не показывается, укажите вручную");
+        }
+        BigDecimal found = product.price();
+        boolean official = located.source().route() == row.route() && isOfficialPrice(product);
+        String priceSite = firstNonBlank(product.priceSite(), product.site());
+        String priceUrl = firstNonBlank(product.priceUrl(), product.url());
+        if (found != null && found.signum() > 0) {
+            List<PriceOffer> evidence = List.of(new PriceOffer(priceSite, priceUrl, found));
+            return new PriceResult(found, official, evidence,
+                    official ? null : "Цена с неофициального сайта " + priceSite);
+        }
+        return new PriceResult(null, false, List.of(), "Сайт не показывает цену, укажите вручную");
+    }
+
+    /** Официальная цена — цена «своего» сайта, а не 100del или чужого домена. */
+    private static boolean isOfficialPrice(SupplierProduct product) {
+        if (product.officialPrice() != null && product.officialPrice().signum() > 0) {
+            return true;
+        }
+        return product.priceSite() == null || product.priceSite().equalsIgnoreCase(product.site());
+    }
+
     // ---------- Поиск ----------
 
     /** Запросы к сайтам: артикул, а без него до двух моделей. */
@@ -214,13 +272,24 @@ public class ItemProcessor {
         return row.modelCandidates().stream().limit(MAX_MODEL_QUERIES).toList();
     }
 
-    /** Запрос по названию: без упаковки и только если название достаточно длинное и у маршрута есть «свой» сайт. */
+    /** Запросы по названию: полное без упаковки и ядро без скобочных уточнений. */
     private List<String> nameQueries(RowCandidate row) {
-        if (sources.forRoute(row.route()).isEmpty() || !HitMatcher.isUsableName(row.nameText())) {
+        if (sources.searchSources(row.route()).isEmpty() || !HitMatcher.isUsableName(row.nameText())) {
             return List.of();
         }
-        String name = HitMatcher.stripPackaging(row.nameText());
-        return List.of(row.route() == Route.KRATON ? HitMatcher.withDiameterSign(name) : name);
+        List<String> names = row.route() == Route.NUMBER_ONE
+                ? List.of(HitMatcher.coreName(row.nameText()))
+                : List.of(HitMatcher.stripPackaging(row.nameText()), HitMatcher.coreName(row.nameText()));
+        List<String> result = new ArrayList<>();
+        for (String name : names) {
+            if (HitMatcher.isUsableName(name)) {
+                String query = row.route() == Route.KRATON ? HitMatcher.withDiameterSign(name) : name;
+                if (!result.contains(query)) {
+                    result.add(query);
+                }
+            }
+        }
+        return result;
     }
 
     /**
@@ -244,14 +313,14 @@ public class ItemProcessor {
         return Optional.empty();
     }
 
-    private Located locate(RowCandidate row, ProductLookup.Existing existing, List<String> queries, boolean byName)
+    private SearchResult locate(RowCandidate row, ProductLookup.Existing existing, List<String> queries, boolean byName)
             throws IOException {
         // Повторный импорт: ссылка на карточку уже известна, поиск не нужен.
         if (existing != null && existing.sourceUrl() != null) {
             Optional<SupplierSource> known = sources.forUrl(existing.sourceUrl());
             if (known.isPresent()) {
                 try {
-                    return new Located(known.get(), known.get().parse(existing.sourceUrl()), List.of());
+                    return SearchResult.found(new Located(known.get(), known.get().parse(existing.sourceUrl()), List.of()));
                 } catch (SupplierHttpException e) {
                     if (e.blocked()) {
                         throw e;
@@ -269,22 +338,36 @@ public class ItemProcessor {
         return search(row, queries, byName);
     }
 
-    /** Перебор сайтов и запросов. Пустой результат — не найдено; ошибка сети уходит наверх. */
-    private Located search(RowCandidate row, List<String> queries, boolean byName) throws IOException {
+    /** Перебор сайтов и запросов. Неоднозначность — не найдено; ошибка сети уходит наверх. */
+    private SearchResult search(RowCandidate row, List<String> queries, boolean byName) throws IOException {
         IOException lastError = null;
-        // По названию чужие сайты не опрашиваем: формулировки у поставщиков разные, совпадение будет случайным.
-        List<SupplierSource> candidates = byName
-                ? sources.forRoute(row.route()).map(List::of).orElse(List.of())
-                : sources.inSearchOrder(row.route());
+        boolean specsAmbiguous = false;
+        // Свой сайт маршрута; для OTHER своего сайта нет, поэтому опрашиваются все.
+        List<SupplierSource> candidates = sources.searchSources(row.route());
         for (SupplierSource source : candidates) {
+            boolean specFallback = byName && source.route() == Route.BOHRER;
+            Map<String, SupplierProduct> parsed = specFallback ? new HashMap<>() : Map.of();
+            Set<String> skipped = specFallback ? new HashSet<>() : Set.of();
             for (String query : queries) {
                 try {
                     List<SearchHit> found = source.search(query);
                     List<SearchHit> hits = byName
-                            ? HitMatcher.matchByName(row.nameText(), found)
+                            ? HitMatcher.matchByName(query, found)
                             : HitMatcher.match(row.skuCandidate(), row.modelCandidates(), found);
                     if (!hits.isEmpty()) {
-                        return new Located(source, source.parse(hits.get(0).url()), hits);
+                        if (hits.size() == 1 || !specFallback) {
+                            return SearchResult.found(new Located(source, source.parse(hits.get(0).url()), hits));
+                        }
+                    }
+                    if (specFallback) {
+                        SpecMatch spec = matchBySpecs(row, source, found, parsed, skipped);
+                        if (spec.error() != null) {
+                            lastError = spec.error();
+                        }
+                        if (spec.located() != null) {
+                            return SearchResult.found(spec.located());
+                        }
+                        specsAmbiguous |= spec.ambiguous();
                     }
                 } catch (SupplierHttpException e) {
                     if (e.blocked()) {
@@ -305,7 +388,59 @@ public class ItemProcessor {
         if (lastError != null) {
             throw lastError;
         }
-        return null;
+        return SearchResult.missing(specsAmbiguous ? SPEC_NOT_FOUND : null);
+    }
+
+    private SpecMatch matchBySpecs(RowCandidate row, SupplierSource source, List<SearchHit> hits,
+                                   Map<String, SupplierProduct> parsed, Set<String> skipped) throws IOException {
+        List<SupplierProduct> products = new ArrayList<>();
+        List<SearchHit> parsedHits = new ArrayList<>();
+        IOException lastError = null;
+        for (SearchHit hit : HitMatcher.sortByTitleCoverage(row.nameText(), hits)) {
+            if (parsedHits.size() >= MAX_SPEC_CANDIDATES) {
+                break;
+            }
+            String url = hit.url();
+            if (skipped.contains(url)) {
+                continue;
+            }
+            SupplierProduct product = parsed.get(url);
+            if (product == null) {
+                try {
+                    product = source.parse(url);
+                } catch (SupplierHttpException e) {
+                    if (e.blocked()) {
+                        throw e;
+                    }
+                    if (e.status() == 404) {
+                        skipped.add(url);
+                        continue;
+                    }
+                    lastError = e;
+                    continue;
+                } catch (IOException e) {
+                    lastError = e;
+                    continue;
+                }
+                parsed.put(url, product);
+            }
+            parsedHits.add(hit);
+            products.add(product);
+        }
+        if (products.isEmpty()) {
+            return new SpecMatch(null, false, lastError);
+        }
+        List<SupplierProduct> matched = HitMatcher.matchByNameWithSpecs(row.nameText(), products);
+        if (matched.size() != 1) {
+            return new SpecMatch(null, true, lastError);
+        }
+        SupplierProduct winner = matched.get(0);
+        Map<String, SearchHit> byUrl = new HashMap<>();
+        for (SearchHit hit : parsedHits) {
+            byUrl.put(hit.url(), hit);
+        }
+        SearchHit winnerHit = byUrl.getOrDefault(winner.url(), parsedHits.get(0));
+        return new SpecMatch(new Located(source, winner, List.of(winnerHit), true), false, lastError);
     }
 
     // ---------- Результат ----------
@@ -327,6 +462,11 @@ public class ItemProcessor {
         item.setCurrentPrice(existing.price());
     }
 
+    private static void applySourceRow(ImportItem item, RowCandidate row) {
+        item.setSourceSku(row.sourceSku());
+        item.setSourceSkuIsModel(row.sourceSkuIsModel());
+    }
+
     private static void reset(ImportItem item) {
         item.setDecision(null);
         item.setApproved(false);
@@ -334,6 +474,7 @@ public class ItemProcessor {
         item.setProductId(null);
         item.setSku(null);
         item.setName(null);
+        item.setSourceName(null);
         item.setSourceUrl(null);
         item.setSourceSite(null);
         item.setCurrentPrice(null);

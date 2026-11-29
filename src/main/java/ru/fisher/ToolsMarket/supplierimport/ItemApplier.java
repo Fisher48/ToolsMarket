@@ -30,7 +30,8 @@ import java.util.Optional;
 /**
  * Записывает утверждённую позицию в каталог. Каждая позиция — отдельная короткая транзакция,
  * картинки скачиваются до неё: сеть не держит транзакцию, а сбой одной позиции не откатывает соседей.
- * Существующим товарам меняется только цена и ссылка на карточку; категория, описание и характеристики не трогаются.
+ * Существующим товарам обновляются цена, ссылка, непустое название/описание и характеристики;
+ * категория и уже загруженные картинки не меняются.
  */
 @Slf4j
 @Component
@@ -38,6 +39,7 @@ public class ItemApplier {
 
     private static final int MAX_ERROR_LENGTH = 500;
     private static final int MAX_TITLE = 500;
+    private static final int MAX_NAME = 512;
     private static final int MAX_SHORT_DESCRIPTION = 300;
     private static final BigDecimal MAX_PRICE = new BigDecimal("9999999999");
 
@@ -120,14 +122,20 @@ public class ItemApplier {
         tx.executeWithoutResult(status -> {
             Product product = products.findById(item.getProductId())
                     .orElseThrow(() -> new IllegalStateException("Товар удалён после обработки"));
+            boolean changed = false;
             if (newPrice != null && product.getPrice().compareTo(newPrice) != 0) {
                 product.setPrice(newPrice);
+                changed = true;
+            }
+            changed |= applyName(product, item);
+            changed |= applyDescription(product, item);
+            changed |= applySpecs(product, item);
+            if (changed) {
                 product.setUpdatedAt(Instant.now());
                 product.setUpdatedByUserId(userId);
             }
             applySource(product, item);
             attachImages(product, images);
-            fillEmptySpecs(product, item);
             products.save(product);
         });
     }
@@ -246,18 +254,42 @@ public class ItemApplier {
         }
     }
 
-    /**
-     * Существующему товару дозаполняются только пустые значения уже заведённых атрибутов его категорий.
-     * Новые атрибуты не создаются, непустые значения (в том числе ручные правки) не меняются.
-     */
-    private void fillEmptySpecs(Product product, ImportItem item) {
+    /** Название с сайта заменяет наше, если оно непустое и отличается. */
+    private static boolean applyName(Product product, ImportItem item) {
+        String sourceName = item.getSourceName();
+        if (sourceName == null || sourceName.isBlank()) {
+            return false;
+        }
+        String name = truncate(sourceName.trim(), MAX_NAME);
+        if (name.equals(product.getName())) {
+            return false;
+        }
+        product.setName(name);
+        return true;
+    }
+
+    /** Пустое описание с сайта не затирает наше; непустое заменяет вместе с кратким описанием. */
+    private static boolean applyDescription(Product product, ImportItem item) {
+        String description = item.getDescription();
+        if (description == null || description.isBlank() || description.equals(product.getDescription())) {
+            return false;
+        }
+        product.setDescription(description);
+        product.setShortDescription(shortDescription(description));
+        return true;
+    }
+
+    /** Характеристики с сайта заменяют прежние значения в категориях товара. */
+    private boolean applySpecs(Product product, ImportItem item) {
         if (item.getSpecs() == null || item.getSpecs().isEmpty()) {
-            return;
+            return false;
         }
+        boolean changed = false;
         for (Category category : product.getCategories()) {
-            attributeWriter.write(product, category, item.getSpecs(),
-                    ProductAttributeWriter.Mode.FILL_EXISTING_ATTRIBUTES);
+            changed |= attributeWriter.write(product, category, item.getSpecs(),
+                    ProductAttributeWriter.Mode.REPLACE) > 0;
         }
+        return changed;
     }
 
     private static void attachImages(Product product, List<ProductImage> images) {

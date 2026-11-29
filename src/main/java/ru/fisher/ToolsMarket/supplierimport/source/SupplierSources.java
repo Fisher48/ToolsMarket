@@ -4,7 +4,6 @@ import org.springframework.stereotype.Component;
 import ru.fisher.ToolsMarket.supplierimport.model.Route;
 
 import java.net.URI;
-import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
@@ -39,12 +38,9 @@ public class SupplierSources {
                 .findFirst();
     }
 
-    /** Порядок поиска: сначала «свой» сайт маршрута, затем остальные. */
-    public List<SupplierSource> inSearchOrder(Route preferred) {
-        List<SupplierSource> ordered = new ArrayList<>();
-        forRoute(preferred).ifPresent(ordered::add);
-        sources.stream().filter(s -> !ordered.contains(s)).forEach(ordered::add);
-        return ordered;
+    /** Сайты для поиска: свой сайт маршрута, а для OTHER — все зарегистрированные. */
+    public List<SupplierSource> searchSources(Route route) {
+        return forRoute(route).map(List::of).orElse(sources);
     }
 
     private static String hostOf(String url) {

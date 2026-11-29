@@ -17,19 +17,18 @@ class ExcelListReaderTest {
     private final ExcelListReader reader = new ExcelListReader();
 
     @Test
-    void readsColumnAOnlyAndKeepsExcelRowNumbers() throws IOException {
+    void readsColumnsAAndBAndKeepsExcelRowNumbers() throws IOException {
         byte[] file = workbook(sheet -> {
-            put(sheet, 0, "1010-02-FR0600 Молоток");
+            put(sheet, 0, "1010-02-FR0600 Молоток", "1010-02-FR0600");
             sheet.createRow(1);                              // пустая строка между данными
-            put(sheet, 2, "Дрель Sturm!");
-            sheet.getRow(2).createCell(1).setCellValue("не нужная колонка B");
+            put(sheet, 2, "Дрель Sturm!", "D-1");
         });
 
         List<ExcelRow> rows = reader.read(new ByteArrayInputStream(file));
 
         assertThat(rows).containsExactly(
-                new ExcelRow(1, "1010-02-FR0600 Молоток"),
-                new ExcelRow(3, "Дрель Sturm!"));
+                new ExcelRow(1, "1010-02-FR0600 Молоток", "1010-02-FR0600", false),
+                new ExcelRow(3, "Дрель Sturm!", "D-1", false));
     }
 
     @Test
@@ -44,8 +43,51 @@ class ExcelListReaderTest {
 
         // Побеждает первая встреча: номер строки — где позиция появилась впервые.
         assertThat(rows).containsExactly(
-                new ExcelRow(1, "Молоток слесарный"),
-                new ExcelRow(5, "Молоток кувалда"));
+                new ExcelRow(1, "Молоток слесарный", null, false),
+                new ExcelRow(5, "Молоток кувалда", null, false));
+    }
+
+    @Test
+    void marksRepeatedColumnBAsModel() throws IOException {
+        byte[] file = workbook(sheet -> {
+            put(sheet, 0, "Коронка C30TBF 30 мм", "C30TBF");
+            put(sheet, 1, "Коронка C30TBF 40 мм", "C30TBF");
+            put(sheet, 2, "Молоток Sturm!", "1010-02-FR0600");
+        });
+
+        List<ExcelRow> rows = reader.read(new ByteArrayInputStream(file));
+
+        assertThat(rows.get(0).sourceSku()).isEqualTo("C30TBF");
+        assertThat(rows.get(0).sourceSkuIsModel()).isTrue();
+        assertThat(rows.get(1).sourceSkuIsModel()).isTrue();
+        assertThat(rows.get(2).sourceSku()).isEqualTo("1010-02-FR0600");
+        assertThat(rows.get(2).sourceSkuIsModel()).isFalse();
+    }
+
+    @Test
+    void normalizesColumnB() throws IOException {
+        byte[] file = workbook(sheet -> {
+            put(sheet, 0, "Позиция 1", " Артикул: 1041-05-12 rus ");
+            put(sheet, 1, "Позиция 2", "C30 TBF");
+            put(sheet, 2, "Позиция 3", "Артикул");
+        });
+
+        List<ExcelRow> rows = reader.read(new ByteArrayInputStream(file));
+
+        assertThat(rows).extracting(ExcelRow::sourceSku)
+                .containsExactly("1041-05-12", "C30 TBF", null);
+    }
+
+    @Test
+    void skipsHeaderButKeepsShortNumericRow() throws IOException {
+        byte[] file = workbook(sheet -> {
+            put(sheet, 0, "Номенклатура", "Артикул");
+            put(sheet, 1, "41");
+        });
+
+        List<ExcelRow> rows = reader.read(new ByteArrayInputStream(file));
+
+        assertThat(rows).containsExactly(new ExcelRow(2, "41", null, false));
     }
 
     @Test
@@ -59,8 +101,15 @@ class ExcelListReaderTest {
     }
 
     private static void put(Sheet sheet, int rowIndex, String value) {
+        put(sheet, rowIndex, value, null);
+    }
+
+    private static void put(Sheet sheet, int rowIndex, String value, String sourceSku) {
         Row row = sheet.getRow(rowIndex) != null ? sheet.getRow(rowIndex) : sheet.createRow(rowIndex);
         row.createCell(0).setCellValue(value);
+        if (sourceSku != null) {
+            row.createCell(1).setCellValue(sourceSku);
+        }
     }
 
     private static byte[] workbook(java.util.function.Consumer<Sheet> fill) throws IOException {

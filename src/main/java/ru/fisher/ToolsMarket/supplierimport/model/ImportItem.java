@@ -59,8 +59,20 @@ public class ImportItem {
     @Column(length = 100)
     private String sku;
 
+    /** Артикул или модель из колонки B списка поставщика. */
+    @Column(name = "source_sku", length = 100)
+    private String sourceSku;
+
+    /** true — B повторяется у нескольких строк и является моделью, а не уникальным артикулом. */
+    @Column(name = "source_sku_is_model", nullable = false)
+    private boolean sourceSkuIsModel;
+
     @Column(length = 512)
     private String name;
+
+    /** Название с сайта поставщика; у существующего товара может отличаться от нашего name. */
+    @Column(name = "source_name", length = 512)
+    private String sourceName;
 
     @Column(name = "source_url", length = 1024)
     private String sourceUrl;

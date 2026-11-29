@@ -200,10 +200,10 @@ class ItemApplierTest {
     }
 
     @Test
-    void existingProductGetsOnlyEmptyValuesOfExistingAttributes() {
+    void existingProductReplacesSpecsAndCreatesNewAttributes() {
         Product product = existingProduct("620.00");
         Category category = product.getCategories().iterator().next();
-        Attribute weight = attributes.save(Attribute.builder()
+        attributes.save(Attribute.builder()
                 .name("Вес рабочей части").unit("гр").type(AttributeType.STRING).category(category).sortOrder(1).build());
         Attribute material = attributes.save(Attribute.builder()
                 .name("Материал").type(AttributeType.STRING).category(category).sortOrder(2).build());
@@ -227,10 +227,43 @@ class ItemApplierTest {
                         + "JOIN attribute a ON a.id = pav.attribute_id WHERE pav.product_id = ?", product.getId())) {
             valueByAttribute.put((String) row.get("name"), row.get("value"));
         }
-        assertThat(valueByAttribute).containsEntry("Вес рабочей части", "600").containsEntry("Материал", "сталь");
-        assertThat(valueByAttribute).doesNotContainKey("Цвет");
-        assertThat(attributes.findByCategoryIdOrderBySortOrder(category.getId())).hasSize(2);
-        assertThat(weight.getId()).isNotNull();
+        assertThat(valueByAttribute)
+                .containsEntry("Вес рабочей части", "600")
+                .containsEntry("Материал", "дерево")
+                .containsEntry("Цвет", "красный");
+        assertThat(attributes.findByCategoryIdOrderBySortOrder(category.getId())).hasSize(3);
+    }
+
+    @Test
+    void existingProductGetsSiteNameAndDescriptionButKeepsTitleAndCategory() {
+        Product product = existingProduct("620.00");
+        ImportItem item = foundItem(ImportDecision.AUTO_UPDATE);
+        item.setProductId(product.getId());
+        item.setSourceName("Название с сайта поставщика");
+        item.setDescription("<p>Новое описание</p>");
+
+        applier.apply(item, 1L, new ItemApplier.Context());
+
+        Product reloaded = products.findById(product.getId()).orElseThrow();
+        assertThat(reloaded.getName()).isEqualTo("Название с сайта поставщика");
+        assertThat(reloaded.getDescription()).isEqualTo("<p>Новое описание</p>");
+        assertThat(reloaded.getTitle()).isEqualTo("importtest-e1");
+        assertThat(categoryTitlesOf(product.getId())).containsExactly("importtest_list");
+    }
+
+    @Test
+    void emptySiteNameAndDescriptionDoNotOverwriteExisting() {
+        Product product = existingProduct("620.00");
+        ImportItem item = foundItem(ImportDecision.AUTO_UPDATE);
+        item.setProductId(product.getId());
+        item.setSourceName(" ");
+        item.setDescription(null);
+
+        applier.apply(item, 1L, new ItemApplier.Context());
+
+        Product reloaded = products.findById(product.getId()).orElseThrow();
+        assertThat(reloaded.getName()).isEqualTo("Существующий товар");
+        assertThat(reloaded.getDescription()).isNull();
     }
 
     // ---------- Новый товар ----------

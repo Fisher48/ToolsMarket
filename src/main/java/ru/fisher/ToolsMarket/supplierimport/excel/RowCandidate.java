@@ -8,10 +8,12 @@ import java.util.List;
 /**
  * Разобранная строка списка.
  *
- * @param skuCandidate    первый токен, если он похож на артикул; иначе null
- * @param modelCandidates модели вида «SID 750-13Q» для позиций без артикула (максимум 5)
- * @param nameText        текст без артикула и служебного токена «rus»
- * @param status          PENDING — обрабатывать дальше; SKIPPED / SKIPPED_PART — отфильтрована
+ * @param skuCandidate      артикул для поиска; для B-модели null
+ * @param modelCandidates   модели вида «SID 750-13Q»; для дублей B и для STAVR сюда первым попадает B
+ * @param nameText          текст без артикула и служебного токена «rus»
+ * @param status            PENDING — обрабатывать дальше; SKIPPED / SKIPPED_PART — отфильтрована
+ * @param sourceSku         значение колонки B (артикул или модель)
+ * @param sourceSkuIsModel  true — B является моделью: повторяется в файле или относится к STAVR
  */
 public record RowCandidate(
         int rowNum,
@@ -20,7 +22,14 @@ public record RowCandidate(
         List<String> modelCandidates,
         String nameText,
         Route route,
-        ImportItemStatus status) {
+        ImportItemStatus status,
+        String sourceSku,
+        boolean sourceSkuIsModel) {
+
+    public RowCandidate(int rowNum, String rawText, String skuCandidate, List<String> modelCandidates,
+                        String nameText, Route route, ImportItemStatus status) {
+        this(rowNum, rawText, skuCandidate, modelCandidates, nameText, route, status, null, false);
+    }
 
     public boolean skipped() {
         return status == ImportItemStatus.SKIPPED || status == ImportItemStatus.SKIPPED_PART;

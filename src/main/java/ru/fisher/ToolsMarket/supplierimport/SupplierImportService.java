@@ -79,6 +79,8 @@ public class SupplierImportService {
             item.setJobId(job.getId());
             item.setRowNum(row.rowNum());
             item.setRawText(row.text());
+            item.setSourceSku(candidate.sourceSku());
+            item.setSourceSkuIsModel(candidate.sourceSkuIsModel());
             item.setRoute(candidate.route());
             item.setStatus(candidate.status());
             if (candidate.skipped()) {
