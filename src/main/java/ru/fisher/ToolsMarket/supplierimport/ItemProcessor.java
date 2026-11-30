@@ -12,6 +12,7 @@ import ru.fisher.ToolsMarket.supplierimport.category.CategoryResolver;
 import ru.fisher.ToolsMarket.supplierimport.category.CategoryTree;
 import ru.fisher.ToolsMarket.supplierimport.excel.RowCandidate;
 import ru.fisher.ToolsMarket.supplierimport.excel.RowClassifier;
+import ru.fisher.ToolsMarket.supplierimport.http.BlockedSources;
 import ru.fisher.ToolsMarket.supplierimport.http.SupplierHttpException;
 import ru.fisher.ToolsMarket.supplierimport.model.*;
 import ru.fisher.ToolsMarket.supplierimport.price.PricePolicy;
@@ -33,7 +34,7 @@ import java.util.Set;
  * каталог не меняется (это делает {@link ItemApplier} после согласования).
  * <p>
  * Не сохраняет позицию и не глотает блокировку сайта: {@link SupplierHttpException#blocked()} уходит наверх,
- * чтобы раннер приостановил задание.
+ * чтобы раннер пометил позицию ошибкой. Заблокированный сайт пропускается до конца текущего прогона.
  */
 @Slf4j
 @Component
@@ -95,6 +96,10 @@ public class ItemProcessor {
     }
 
     public void process(ImportItem item, CategoryTree tree) throws IOException {
+        process(item, tree, new BlockedSources());
+    }
+
+    public void process(ImportItem item, CategoryTree tree, BlockedSources blockedSources) throws IOException {
         reset(item);
         RowCandidate row = classifier.classify(item.getRowNum(), item.getRawText(),
                 item.getSourceSku(), item.isSourceSkuIsModel());
@@ -113,14 +118,15 @@ public class ItemProcessor {
                     : "Товар есть в базе, но карточка на сайтах поставщиков не найдена: цену нужно ввести вручную");
             return;
         }
-        SearchResult result = locate(row, existing, queries, byName);
-        // Модель, вытащенная из названия, часто не модель («Cr-V 150» → «V 150», «d14-30» — это размер):
-        // если по ней ничего не нашлось, у позиции без артикула остаётся запасной заход по названию.
-        if (result.located() == null && !byName && row.skuCandidate() == null) {
+        SearchResult result = locate(row, existing, queries, byName, blockedSources);
+        // Артикул мог не совпасть с сайтом (или модель распознана неверно), а название — совпасть.
+        // Тогда ищем по названию, но найденную карточку обязательно отправляем на согласование.
+        boolean matchedByName = byName;
+        if (result.located() == null && !byName) {
             List<String> nameQueries = nameQueries(row);
             if (!nameQueries.isEmpty()) {
-                result = search(row, nameQueries, true);
-                byName = true;
+                result = search(row, nameQueries, true, blockedSources);
+                matchedByName = result.located() != null;
             }
         }
         if (result.located() == null) {
@@ -129,11 +135,24 @@ public class ItemProcessor {
                     : "Товар есть в базе, но карточка на сайтах поставщиков не найдена: цену нужно ввести вручную");
             return;
         }
+        // Если артикул не совпал, по названию нельзя брать первую из нескольких карточек:
+        // это уже не неоднозначное совпадение по артикулу, а другая позиция.
+        if (matchedByName && row.skuCandidate() != null && result.located().ambiguous()) {
+            notFound(item, row, existing,
+                    "Артикул не найден, а по названию несколько карточек — выберите вручную");
+            return;
+        }
         Located located = result.located();
         String matchNote = located.specsMatched() ? SPEC_NOTE
-                : row.skuCandidate() != null ? null
-                : byName ? "Сопоставлено по названию, а не по артикулу" : "Сопоставлено по модели, а не по артикулу";
-        fill(item, tree, row, existing, located, located.ambiguous() || row.skuCandidate() == null, matchNote);
+                : matchedByName ? "Сопоставлено по названию, а не по артикулу"
+                : row.skuCandidate() != null ? null : "Сопоставлено по модели, а не по артикулу";
+        boolean articleNameFallback = matchedByName && row.skuCandidate() != null;
+        fill(item, tree, row, existing, located, located.ambiguous() || row.skuCandidate() == null || matchedByName, matchNote);
+        // Артикул в строке был, но карточка нашлась только по названию: даже при той же цене
+        // привязку нельзя применять без проверки админом.
+        if (articleNameFallback && item.getDecision() == ImportDecision.UNCHANGED) {
+            item.setDecision(ImportDecision.NEEDS_APPROVAL);
+        }
     }
 
     /**
@@ -243,7 +262,9 @@ public class ItemProcessor {
             return new PriceResult(null, false, List.of(), "Цена на fdbrait.ru не показывается, укажите вручную");
         }
         BigDecimal found = product.price();
-        boolean official = located.source().route() == row.route() && isOfficialPrice(product);
+        boolean official = located.source().route() == row.route()
+                && row.route() != Route.HOZTORG
+                && isOfficialPrice(product);
         String priceSite = firstNonBlank(product.priceSite(), product.site());
         String priceUrl = firstNonBlank(product.priceUrl(), product.url());
         if (found != null && found.signum() > 0) {
@@ -313,19 +334,20 @@ public class ItemProcessor {
         return Optional.empty();
     }
 
-    private SearchResult locate(RowCandidate row, ProductLookup.Existing existing, List<String> queries, boolean byName)
-            throws IOException {
+    private SearchResult locate(RowCandidate row, ProductLookup.Existing existing, List<String> queries, boolean byName,
+                                BlockedSources blockedSources) throws IOException {
         // Повторный импорт: ссылка на карточку уже известна, поиск не нужен.
         if (existing != null && existing.sourceUrl() != null) {
             Optional<SupplierSource> known = sources.forUrl(existing.sourceUrl());
-            if (known.isPresent()) {
+            if (known.isPresent() && !blockedSources.isBlocked(known.get().site())) {
                 try {
                     return SearchResult.found(new Located(known.get(), known.get().parse(existing.sourceUrl()), List.of()));
                 } catch (SupplierHttpException e) {
                     if (e.blocked()) {
-                        throw e;
-                    }
-                    if (e.status() == 404) {
+                        blockedSources.block(known.get().site(), e.getMessage());
+                        log.info("Сохранённая карточка {} заблокирована ({}), ищем заново",
+                                existing.sourceUrl(), e.getMessage());
+                    } else if (e.status() == 404) {
                         // Ссылка протухла: без сброса каждая следующая попытка снова упрётся в тот же 404.
                         lookup.clearSourceUrl(existing.id(), existing.sourceUrl());
                         log.info("Сохранённая ссылка {} больше не отвечает, ищем заново", existing.sourceUrl());
@@ -335,16 +357,26 @@ public class ItemProcessor {
                 }
             }
         }
-        return search(row, queries, byName);
+        return search(row, queries, byName, blockedSources);
     }
 
     /** Перебор сайтов и запросов. Неоднозначность — не найдено; ошибка сети уходит наверх. */
-    private SearchResult search(RowCandidate row, List<String> queries, boolean byName) throws IOException {
+    private SearchResult search(RowCandidate row, List<String> queries, boolean byName,
+                                BlockedSources blockedSources) throws IOException {
         IOException lastError = null;
+        String blockedReason = null;
         boolean specsAmbiguous = false;
         // Свой сайт маршрута; для OTHER своего сайта нет, поэтому опрашиваются все.
         List<SupplierSource> candidates = sources.searchSources(row.route());
         for (SupplierSource source : candidates) {
+            if (blockedSources.isBlocked(source.site())) {
+                blockedReason = blockedSources.reasonFor(source.site());
+                if (blockedReason == null) {
+                    blockedReason = "Сайт " + source.site() + " заблокирован";
+                }
+                log.info("{}: сайт заблокирован в этом прогоне, поиск пропущен", source.site());
+                continue;
+            }
             boolean specFallback = byName && source.route() == Route.BOHRER;
             Map<String, SupplierProduct> parsed = specFallback ? new HashMap<>() : Map.of();
             Set<String> skipped = specFallback ? new HashSet<>() : Set.of();
@@ -371,7 +403,10 @@ public class ItemProcessor {
                     }
                 } catch (SupplierHttpException e) {
                     if (e.blocked()) {
-                        throw e;
+                        blockedSources.block(source.site(), e.getMessage());
+                        blockedReason = e.getMessage();
+                        log.info("{}: {}", source.site(), e.getMessage());
+                        break;
                     }
                     if (e.status() == 404) {
                         // Битая ссылка в выдаче или у сайта нет такого адреса поиска: это «не найдено», а не сбой.
@@ -387,6 +422,9 @@ public class ItemProcessor {
         // Ошибка сети не должна превращаться в «товар не найден»: позиция получит ERROR и её можно повторить.
         if (lastError != null) {
             throw lastError;
+        }
+        if (blockedReason != null) {
+            throw new SupplierHttpException(403, true, blockedReason + ". Поиск на сайте пропущен");
         }
         return SearchResult.missing(specsAmbiguous ? SPEC_NOT_FOUND : null);
     }

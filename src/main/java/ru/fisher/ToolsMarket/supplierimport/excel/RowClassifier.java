@@ -83,6 +83,11 @@ public class RowClassifier {
     private static final Pattern NUMBER_ONE_BRAND =
             Pattern.compile("(?<![\\p{L}\\p{N}])(?:onemoto|number\\s*one|№\\s*1|industrial)(?![\\p{L}\\p{N}])",
                     Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
+    // Бренды, которые ищем на hoztorgr.ru: у них нет отдельного сайта производителя.
+    private static final Pattern HOZTORG_BRAND =
+            Pattern.compile("(?<![\\p{L}\\p{N}])(?:forza|форза|силач|gramex|грамекс|полесад|damento|даменто|"
+                            + "grassman|грассман|hoztorgr|хозторг|варяг|varyag)(?![\\p{L}\\p{N}])",
+                    Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
 
     // ---------- Артикул и модель ----------
     private static final int MIN_SKU_LENGTH = 4;
@@ -111,7 +116,8 @@ public class RowClassifier {
      */
     public RowCandidate classify(int rowNum, String text, String sourceSku, boolean sourceSkuIsModel) {
         String raw = text == null ? "" : text.trim();
-        String source = sourceSku == null || sourceSku.isBlank() ? null : sourceSku.trim();
+        String sourceRaw = sourceSku == null || sourceSku.isBlank() ? null : sourceSku.trim();
+        String source = BrandWords.strip(sourceRaw);
         String[] tokens = raw.isEmpty() ? new String[0] : raw.split("\\s+");
 
         String sku = null;
@@ -141,7 +147,7 @@ public class RowClassifier {
         }
         String nameText = String.join(" ", java.util.Arrays.copyOfRange(tokens, nameStart, tokens.length));
 
-        Route route = detectRoute(raw, sku);
+        Route route = detectRoute(raw, sku, sourceRaw);
         if (source != null && !sourceIsModel && route == Route.STAVR && !isNumeric(source)) {
             sourceIsModel = true;
             sku = null;
@@ -261,27 +267,31 @@ public class RowClassifier {
 
     // ---------- Маршрут ----------
 
-    private Route detectRoute(String raw, String sku) {
-        if (STURM_BRAND.matcher(raw).find()) {
+    private Route detectRoute(String raw, String sku, String source) {
+        String brandText = source == null ? raw : raw + " " + source;
+        if (STURM_BRAND.matcher(brandText).find()) {
             return Route.STURM;
         }
-        if (STAVR_BRAND.matcher(raw).find()) {
+        if (STAVR_BRAND.matcher(brandText).find()) {
             return Route.STAVR;
         }
-        if (TEH_BRAND.matcher(raw).find()) {
+        if (TEH_BRAND.matcher(brandText).find()) {
             return Route.TEH;
         }
-        if (KRATON_BRAND.matcher(raw).find()) {
+        if (KRATON_BRAND.matcher(brandText).find()) {
             return Route.KRATON;
         }
-        if (BRAIT_BRAND.matcher(raw).find()) {
+        if (BRAIT_BRAND.matcher(brandText).find()) {
             return Route.BRAIT;
         }
-        if (BOHRER_BRAND.matcher(raw).find()) {
+        if (BOHRER_BRAND.matcher(brandText).find()) {
             return Route.BOHRER;
         }
-        if (NUMBER_ONE_BRAND.matcher(raw).find()) {
+        if (NUMBER_ONE_BRAND.matcher(brandText).find()) {
             return Route.NUMBER_ONE;
+        }
+        if (HOZTORG_BRAND.matcher(brandText).find()) {
+            return Route.HOZTORG;
         }
         // Sub-бренды Sturm без слова «Sturm» в названии: артикулы HK… и NNNN-NN-…
         if (sku != null && STURM_SKU.matcher(sku).matches()) {

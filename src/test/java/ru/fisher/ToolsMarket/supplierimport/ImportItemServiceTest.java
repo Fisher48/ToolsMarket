@@ -170,6 +170,16 @@ class ImportItemServiceTest {
     }
 
     @Test
+    void linkSourceUrlAcceptsErroredItem() {
+        Long job = readyJobId();
+        ImportItem error = item(job, 1, ImportItemStatus.ERROR, null);
+
+        assertThatThrownBy(() -> service.linkSourceUrl(job, error.getId(), "https://example.com/catalog/x/"))
+                .isInstanceOf(ImportValidationException.class)
+                .hasMessageContaining("сайта поставщика");
+    }
+
+    @Test
     void linkSourceUrlRefusesForeignAppliedAndSuitableItems() {
         Long job = readyJobId();
         Long otherJob = jobId();
@@ -302,6 +312,84 @@ class ImportItemServiceTest {
         assertThat(summary.notFoundReasons()).extracting(ImportItemService.ReasonCount::reason).containsExactly(
                 "Товар не найден на сайтах поставщиков", "В строке нет артикула и модели, искать нечем");
         assertThat(summary.notFoundReasons().get(0).count()).isEqualTo(2);
+    }
+
+    // ---------- Ручной выбор существующей категории ----------
+
+    @Test
+    void categoryOptionsListsOnlyPlaceableLeavesWithFullPath() {
+        Category root = category("Импорттест выбор", "importtest_pick_root", null);
+        Category leaf = category("Импорттест лист", "importtest_pick_leaf", root);
+        Category branch = category("Импорттест ветка", "importtest_pick_branch", root);
+        Category nested = category("Импорттест вложенный", "importtest_pick_nested", branch);
+
+        List<ImportItemService.CategoryOption> options = service.categoryOptions();
+        List<Long> ids = options.stream().map(ImportItemService.CategoryOption::id).toList();
+
+        assertThat(ids).contains(leaf.getId(), nested.getId()).doesNotContain(root.getId(), branch.getId());
+        assertThat(options).filteredOn(o -> o.id().equals(leaf.getId())).singleElement()
+                .extracting(ImportItemService.CategoryOption::label)
+                .isEqualTo("Импорттест выбор / Импорттест лист");
+        assertThat(options).filteredOn(o -> o.id().equals(nested.getId())).singleElement()
+                .extracting(ImportItemService.CategoryOption::label)
+                .isEqualTo("Импорттест выбор / Импорттест ветка / Импорттест вложенный");
+    }
+
+    @Test
+    void assignProposalCategoryReplacesProposalForWholeGroup() {
+        Category root = category("Импорттест группы", "importtest_group_root", null);
+        Category leaf = category("Импорттест выбранный лист", "importtest_group_leaf", root);
+        CategoryProposal proposal = CategoryProposal.under(root.getId(), "Новая группа");
+        CategoryProposal otherProposal = CategoryProposal.under(root.getId(), "Другая группа");
+        Long job = readyJobId();
+        ImportItem first = item(job, 1, ImportItemStatus.FOUND, ImportDecision.NEW);
+        first.setCategoryProposal(proposal);
+        items.save(first);
+        ImportItem second = item(job, 2, ImportItemStatus.FOUND, ImportDecision.NEW);
+        second.setCategoryProposal(proposal);
+        items.save(second);
+        ImportItem other = item(job, 3, ImportItemStatus.FOUND, ImportDecision.NEW);
+        other.setCategoryProposal(otherProposal);
+        items.save(other);
+
+        int count = service.assignProposalCategory(job, proposal, leaf.getId());
+
+        assertThat(count).isEqualTo(2);
+        for (ImportItem saved : List.of(items.findById(first.getId()).orElseThrow(),
+                items.findById(second.getId()).orElseThrow())) {
+            assertThat(saved.getCategoryId()).isEqualTo(leaf.getId());
+            assertThat(saved.getCategoryProposal()).isNull();
+        }
+        ImportItem untouched = items.findById(other.getId()).orElseThrow();
+        assertThat(untouched.getCategoryId()).isNull();
+        assertThat(untouched.getCategoryProposal()).isEqualTo(otherProposal);
+    }
+
+    @Test
+    void assignProposalCategoryRejectsActiveJobNonLeafAndUnknownCategory() {
+        Category root = category("Импорттест запрет", "importtest_forbid_root", null);
+        CategoryProposal proposal = CategoryProposal.under(root.getId(), "Новая");
+        Long active = jobId();
+
+        assertThatThrownBy(() -> service.assignProposalCategory(active, proposal, root.getId()))
+                .isInstanceOf(ImportValidationException.class)
+                .hasMessageContaining("Дождитесь");
+
+        Long ready = readyJobId();
+        assertThatThrownBy(() -> service.assignProposalCategory(ready, proposal, root.getId()))
+                .isInstanceOf(ImportValidationException.class)
+                .hasMessageContaining("лист");
+        assertThatThrownBy(() -> service.assignProposalCategory(ready, proposal, Long.MAX_VALUE))
+                .isInstanceOf(ImportValidationException.class)
+                .hasMessageContaining("не найдена");
+    }
+
+    private Category category(String name, String title, Category parent) {
+        Category category = new Category();
+        category.setName(name);
+        category.setTitle(title);
+        category.setParent(parent);
+        return categories.save(category);
     }
 
     // ---------- Пересчёт категорий ----------

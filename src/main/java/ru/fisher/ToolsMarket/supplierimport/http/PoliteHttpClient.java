@@ -104,6 +104,9 @@ public class PoliteHttpClient {
                 }
                 last = e;
             } catch (IOException e) {
+                if (isRedirectLoop(e)) {
+                    throw e;
+                }
                 last = e;
             }
             if (attempt < MAX_ATTEMPTS) {
@@ -135,6 +138,10 @@ public class PoliteHttpClient {
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
         }
+    }
+
+    public static boolean isRedirectLoop(IOException e) {
+        return e.getMessage() != null && e.getMessage().contains("Too many redirects");
     }
 
     private static String hostOf(String url) throws IOException {

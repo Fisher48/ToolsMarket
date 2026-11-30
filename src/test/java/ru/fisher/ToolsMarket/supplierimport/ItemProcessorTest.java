@@ -7,6 +7,7 @@ import ru.fisher.ToolsMarket.supplierimport.category.CategoryNode;
 import ru.fisher.ToolsMarket.supplierimport.category.CategoryResolver;
 import ru.fisher.ToolsMarket.supplierimport.category.CategoryTree;
 import ru.fisher.ToolsMarket.supplierimport.excel.RowClassifier;
+import ru.fisher.ToolsMarket.supplierimport.http.BlockedSources;
 import ru.fisher.ToolsMarket.supplierimport.http.SupplierHttpException;
 import ru.fisher.ToolsMarket.supplierimport.model.*;
 import ru.fisher.ToolsMarket.supplierimport.price.PricePolicy;
@@ -187,8 +188,7 @@ class ItemProcessorTest {
     @Test
     void existingProductWithoutCardNeedsManualPrice() throws IOException {
         when(lookup.bySku("1010-02-FR0600")).thenReturn(Optional.of(existing("640.00", null)));
-        when(sturm.search("1010-02-FR0600")).thenReturn(List.of());
-        when(stavr.search("1010-02-FR0600")).thenReturn(List.of());
+        when(sturm.search(anyString())).thenReturn(List.of());
         ImportItem item = item(ROW);
 
         processor.process(item, tree);
@@ -257,7 +257,7 @@ class ItemProcessorTest {
 
     @Test
     void ownRouteDoesNotSearchOtherSites() throws IOException {
-        when(sturm.search("1010-02-FR0600")).thenReturn(List.of());
+        when(sturm.search(anyString())).thenReturn(List.of());
         ImportItem item = item(ROW);
 
         processor.process(item, tree);
@@ -282,7 +282,7 @@ class ItemProcessorTest {
 
     @Test
     void otherRouteSearchesAllSitesAndPriceIsUnofficial() throws IOException {
-        String row = "Бетономешалка СИЛАЧ Б-200Ч";
+        String row = "Бетономешалка ХОПЕР Б-200Ч";
         when(sturm.search("BM-200")).thenReturn(List.of(
                 new SearchHit("BM-200", "Бетономешалка", STURM_URL, new BigDecimal("640"))));
         when(sturm.parse(STURM_URL)).thenReturn(product("sturmtools.ru", STURM_URL, "BM-200", "640"));
@@ -295,6 +295,86 @@ class ItemProcessorTest {
         assertThat(item.getOfficialPrice()).isNull();
         assertThat(item.getDecision()).isEqualTo(ImportDecision.NEW_NEEDS_APPROVAL);
         assertThat(item.getMessage()).contains("неофициального сайта sturmtools.ru");
+    }
+
+    @Test
+    void otherRouteContinuesAfterOneSiteIsBlocked() throws IOException {
+        String row = "Бетономешалка ХОПЕР Б-200Ч";
+        when(sturm.search("BM-200")).thenThrow(new SupplierHttpException(403, true,
+                "Сайт sturmtools.ru заблокировал запрос (HTTP 403)"));
+        when(stavr.search("BM-200")).thenReturn(List.of(
+                new SearchHit("BM-200", "Бетономешалка", STAVR_URL, new BigDecimal("640"))));
+        when(stavr.parse(STAVR_URL)).thenReturn(product("stavr-tools.ru", STAVR_URL, "BM-200", "640"));
+        BlockedSources blocked = new BlockedSources();
+        ImportItem item = item(row, "BM-200", false);
+
+        processor.process(item, tree, blocked);
+
+        assertThat(item.getStatus()).isEqualTo(ImportItemStatus.FOUND);
+        assertThat(item.getSourceUrl()).isEqualTo(STAVR_URL);
+        assertThat(blocked.isBlocked("sturmtools.ru")).isTrue();
+        verify(stavr).search("BM-200");
+    }
+
+    @Test
+    void blockedSiteIsNotQueriedAgainInSameRun() throws IOException {
+        String row = "Бетономешалка ХОПЕР Б-200Ч";
+        when(sturm.search("BM-200")).thenThrow(new SupplierHttpException(403, true,
+                "Сайт sturmtools.ru заблокировал запрос (HTTP 403)"));
+        when(stavr.search("BM-200")).thenReturn(List.of(
+                new SearchHit("BM-200", "Бетономешалка", STAVR_URL, new BigDecimal("640"))));
+        when(stavr.parse(STAVR_URL)).thenReturn(product("stavr-tools.ru", STAVR_URL, "BM-200", "640"));
+        BlockedSources blocked = new BlockedSources();
+        ImportItem first = item(row, "BM-200", false);
+        ImportItem second = item(row, "BM-200", false);
+        second.setId(2L);
+        second.setRowNum(6);
+
+        processor.process(first, tree, blocked);
+        processor.process(second, tree, blocked);
+
+        assertThat(first.getStatus()).isEqualTo(ImportItemStatus.FOUND);
+        assertThat(second.getStatus()).isEqualTo(ImportItemStatus.FOUND);
+        verify(sturm, times(1)).search("BM-200");
+        verify(stavr, times(2)).search("BM-200");
+    }
+
+    @Test
+    void blockedKnownCardFallsBackToOtherSiteWithoutClearingUrl() throws IOException {
+        String row = "Бетономешалка ХОПЕР Б-200Ч";
+        when(lookup.bySku("BM-200")).thenReturn(Optional.of(new ProductLookup.Existing(
+                15L, "BM-200", "Бетономешалка", new BigDecimal("600"), STURM_URL)));
+        when(sturm.parse(STURM_URL)).thenThrow(new SupplierHttpException(403, true,
+                "Сайт sturmtools.ru заблокировал запрос (HTTP 403)"));
+        when(stavr.search("BM-200")).thenReturn(List.of(
+                new SearchHit("BM-200", "Бетономешалка", STAVR_URL, new BigDecimal("640"))));
+        when(stavr.parse(STAVR_URL)).thenReturn(product("stavr-tools.ru", STAVR_URL, "BM-200", "640"));
+        BlockedSources blocked = new BlockedSources();
+        ImportItem item = item(row, "BM-200", false);
+
+        processor.process(item, tree, blocked);
+
+        assertThat(item.getStatus()).isEqualTo(ImportItemStatus.FOUND);
+        assertThat(item.getSourceUrl()).isEqualTo(STAVR_URL);
+        assertThat(blocked.isBlocked("sturmtools.ru")).isTrue();
+        verify(lookup, never()).clearSourceUrl(anyLong(), anyString());
+    }
+
+    @Test
+    void blockedSourcesWithoutResultThrowBlockedException() throws IOException {
+        String row = "Бетономешалка ХОПЕР Б-200Ч";
+        when(sturm.search("BM-200")).thenThrow(new SupplierHttpException(403, true,
+                "Сайт sturmtools.ru заблокировал запрос (HTTP 403)"));
+        when(stavr.search("BM-200")).thenReturn(List.of());
+        BlockedSources blocked = new BlockedSources();
+        ImportItem item = item(row, "BM-200", false);
+
+        assertThatThrownBy(() -> processor.process(item, tree, blocked))
+                .isInstanceOfSatisfying(SupplierHttpException.class, e -> {
+                    assertThat(e.blocked()).isTrue();
+                    assertThat(e.getMessage()).contains("Поиск на сайте пропущен");
+                });
+        assertThat(blocked.isBlocked("sturmtools.ru")).isTrue();
     }
 
     @Test
@@ -330,6 +410,22 @@ class ItemProcessorTest {
         assertThat(item.getSourceSku()).isEqualTo("C30TBF");
         assertThat(item.isSourceSkuIsModel()).isTrue();
         assertThat(item.getMessage()).contains("по модели");
+    }
+
+    @Test
+    void brandInColumnBDoesNotBreakSearch() throws IOException {
+        String row = "HSPTC Пила цепная Sturm!";
+        when(sturm.search("HSPTC")).thenReturn(List.of(
+                new SearchHit("HSPTC", row, STURM_URL, new BigDecimal("640"))));
+        when(sturm.parse(STURM_URL)).thenReturn(product("sturmtools.ru", STURM_URL, "HSPTC", "640"));
+        ImportItem item = item(row, "HSPTC STURM", false);
+
+        processor.process(item, tree);
+
+        assertThat(item.getStatus()).isEqualTo(ImportItemStatus.FOUND);
+        assertThat(item.getSourceSku()).isEqualTo("HSPTC");
+        verify(sturm).search("HSPTC");
+        verify(sturm, never()).search("HSPTC STURM");
     }
 
     @Test
@@ -435,20 +531,96 @@ class ItemProcessorTest {
     }
 
     @Test
-    void skuIsSearchedOnlyOnOwnSite() throws IOException {
+    void articleMissFallsBackToNameAndRequiresApproval() throws IOException {
+        String name = "Молоток 600г. Кованый боек Sturm!";
+        String nameUrl = "https://sturmtools.ru/catalog/molotki/name/";
         when(sturm.search("1010-02-FR0600")).thenReturn(List.of());
+        when(sturm.search(name)).thenReturn(List.of(
+                new SearchHit("OTHER-SKU", name, nameUrl, new BigDecimal("640"))));
+        when(sturm.parse(nameUrl)).thenReturn(product("sturmtools.ru", nameUrl, "OTHER-SKU", "640"));
+        ImportItem item = item(ROW);
+
+        processor.process(item, tree);
+
+        assertThat(item.getStatus()).isEqualTo(ImportItemStatus.FOUND);
+        assertThat(item.getDecision()).isEqualTo(ImportDecision.NEW_NEEDS_APPROVAL);
+        assertThat(item.getSku()).isEqualTo("OTHER-SKU");
+        assertThat(item.getSourceUrl()).isEqualTo(nameUrl);
+        assertThat(item.getMessage()).contains("по названию");
+        verify(sturm).search("1010-02-FR0600");
+        verify(sturm).search(name);
+    }
+
+    @Test
+    void articleMissByNameDoesNotSilentlyUpdateExistingProduct() throws IOException {
+        String name = "Молоток 600г. Кованый боек Sturm!";
+        String nameUrl = "https://sturmtools.ru/catalog/molotki/name/";
+        when(lookup.bySku("1010-02-FR0600")).thenReturn(Optional.of(existing("640.00", null)));
+        when(sturm.search("1010-02-FR0600")).thenReturn(List.of());
+        when(sturm.search(name)).thenReturn(List.of(
+                new SearchHit("OTHER-SKU", name, nameUrl, new BigDecimal("640"))));
+        when(sturm.parse(nameUrl)).thenReturn(product("sturmtools.ru", nameUrl, "OTHER-SKU", "640"));
+        ImportItem item = item(ROW);
+
+        processor.process(item, tree);
+
+        assertThat(item.getStatus()).isEqualTo(ImportItemStatus.FOUND);
+        assertThat(item.getDecision()).isEqualTo(ImportDecision.NEEDS_APPROVAL);
+        assertThat(item.getProductId()).isEqualTo(15L);
+        assertThat(item.getMessage()).contains("по названию");
+    }
+
+    @Test
+    void articleMissWithAmbiguousNameStaysNotFound() throws IOException {
+        String name = "Молоток 600г. Кованый боек Sturm!";
+        String second = "https://sturmtools.ru/catalog/molotki/name-2/";
+        when(sturm.search("1010-02-FR0600")).thenReturn(List.of());
+        when(sturm.search(name)).thenReturn(List.of(
+                new SearchHit("A-1", name, STURM_URL, new BigDecimal("640")),
+                new SearchHit("A-2", name, second, new BigDecimal("640"))));
         ImportItem item = item(ROW);
 
         processor.process(item, tree);
 
         assertThat(item.getStatus()).isEqualTo(ImportItemStatus.NOT_FOUND);
-        verify(sturm, times(1)).search(anyString());
+        assertThat(item.getMessage()).contains("несколько карточек");
+    }
+
+    @Test
+    void hoztorgrPriceIsUnofficialEvenOnOwnRoute() throws IOException {
+        String row = "Бетономешалка СИЛАЧ Б-225Ч (1000 Вт)";
+        String url = "https://hoztorgr.ru/catalog/betonomeshalki/silach-b-225ch/";
+        SupplierSource hoztorgr = source(Route.HOZTORG, "hoztorgr.ru");
+        when(hoztorgr.search("024000")).thenReturn(List.of(
+                new SearchHit("024000", "Бетономешалка СИЛАЧ Б-225Ч", url, new BigDecimal("3453"))));
+        when(hoztorgr.parse(url)).thenReturn(product("hoztorgr.ru", url, "024000", "3453"));
+        ImportItem item = item(row, "024000", false);
+
+        processorFor(hoztorgr).process(item, tree);
+
+        assertThat(item.getRoute()).isEqualTo(Route.HOZTORG);
+        assertThat(item.getStatus()).isEqualTo(ImportItemStatus.FOUND);
+        assertThat(item.getOfficialPrice()).isNull();
+        assertThat(item.getDecision()).isEqualTo(ImportDecision.NEW_NEEDS_APPROVAL);
+        assertThat(item.getMessage()).contains("неофициального сайта hoztorgr.ru");
+    }
+
+    @Test
+    void skuIsSearchedOnlyOnOwnSite() throws IOException {
+        when(sturm.search(anyString())).thenReturn(List.of());
+        ImportItem item = item(ROW);
+
+        processor.process(item, tree);
+
+        assertThat(item.getStatus()).isEqualTo(ImportItemStatus.NOT_FOUND);
+        verify(sturm).search("1010-02-FR0600");
+        verify(sturm, times(2)).search(anyString());
         verify(stavr, never()).search(anyString());
     }
 
     @Test
     void notFoundOnOwnSiteWithoutExistingProduct() throws IOException {
-        when(sturm.search("1010-02-FR0600")).thenReturn(List.of());
+        when(sturm.search(anyString())).thenReturn(List.of());
         ImportItem item = item(ROW);
 
         processor.process(item, tree);
@@ -895,6 +1067,7 @@ class ItemProcessorTest {
     @Test
     void brokenCardLinkIsTreatedAsNotFound() throws IOException {
         when(sturm.parse(STURM_URL)).thenThrow(new SupplierHttpException(404, false, "нет страницы"));
+        when(sturm.search("Молоток 600г. Кованый боек Sturm!")).thenReturn(List.of());
         ImportItem item = item(ROW);
 
         processor.process(item, tree);

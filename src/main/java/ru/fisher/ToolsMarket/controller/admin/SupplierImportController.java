@@ -98,6 +98,9 @@ public class SupplierImportController {
         model.addAttribute("rows", items.getContent().stream().map(i -> row(i, categoryNames, job)).toList());
         model.addAttribute("page", items);
         model.addAttribute("summary", summary);
+        if (!summary.proposals().isEmpty()) {
+            model.addAttribute("categoryOptions", itemService.categoryOptions());
+        }
         model.addAttribute("applyTotal", itemService.foundCount(id));
         model.addAttribute("hasErrors", summary.byStatus().containsKey(ImportItemStatus.ERROR));
         model.addAttribute("fDecision", decision == null ? "" : decision.name());
@@ -221,6 +224,24 @@ public class SupplierImportController {
         return "redirect:" + BASE + "/" + id;
     }
 
+    /** Заменяет предложенную новую категорию существующей, чтобы не создавать лишнюю ветку каталога. */
+    @PostMapping("/{id}/proposals/category")
+    public String assignProposalCategory(@PathVariable Long id,
+                                         @RequestParam(required = false) Long parentId,
+                                         @RequestParam(required = false) String rootName,
+                                         @RequestParam String name,
+                                         @RequestParam(required = false) Long categoryId,
+                                         RedirectAttributes flash) {
+        try {
+            int count = itemService.assignProposalCategory(id,
+                    new CategoryProposal(parentId, name, blankToNull(rootName)), categoryId);
+            flash.addFlashAttribute("message", "Выбрана наша категория, позиций: " + count);
+        } catch (ImportValidationException e) {
+            flash.addFlashAttribute("error", e.getMessage());
+        }
+        return "redirect:" + BASE + "/" + id;
+    }
+
     @PostMapping("/{id}/proposals/reject")
     public String rejectProposal(@PathVariable Long id,
                                  @RequestParam(required = false) Long parentId,
@@ -275,6 +296,7 @@ public class SupplierImportController {
         boolean idle = !job.getStatus().isActive() && item.getAppliedAt() == null;
         boolean actionable = idle && item.getStatus() == ImportItemStatus.FOUND;
         boolean linkable = idle && (item.getStatus() == ImportItemStatus.NOT_FOUND
+                || item.getStatus() == ImportItemStatus.ERROR
                 || item.getDecision() == ImportDecision.MANUAL_PRICE);
         return new ItemRow(item, delta(item), categoryLabel(item, categoryNames),
                 ManualSearch.vseinstrumenti(query), ManualSearch.yandex(query), actionable, linkable);

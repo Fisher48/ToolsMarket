@@ -55,7 +55,7 @@ class ImportRunnerTest {
             doAnswer(inv -> {
                 item.setStatus(ImportItemStatus.FOUND);
                 return null;
-            }).when(processor).process(eq(item), any());
+            }).when(processor).process(eq(item), any(), any());
         }
     }
 
@@ -79,7 +79,7 @@ class ImportRunnerTest {
     void failedItemGetsErrorAndProcessingContinues() throws IOException {
         ImportItem broken = pending(1);
         ImportItem fine = pending(2);
-        doThrow(new IOException("timeout")).when(processor).process(eq(broken), any());
+        doThrow(new IOException("timeout")).when(processor).process(eq(broken), any(), any());
         doneStatusAfterProcessing(fine);
         when(items.findByJobIdAndStatusOrderByRowNumAsc(eq(JOB), eq(ImportItemStatus.PENDING), any(Pageable.class)))
                 .thenReturn(List.of(broken, fine))
@@ -94,21 +94,25 @@ class ImportRunnerTest {
     }
 
     @Test
-    void blockedSitePausesJobAndLeavesItemInQueue() throws IOException {
+    void blockedSiteMarksErrorAndProcessingContinues() throws IOException {
         ImportItem blocked = pending(1);
-        ImportItem untouched = pending(2);
-        doThrow(new SupplierHttpException(403, true, "Сайт заблокировал запрос")).when(processor).process(eq(blocked), any());
+        ImportItem fine = pending(2);
+        doThrow(new SupplierHttpException(403, true, "Сайт fdbrait.ru заблокировал запрос (HTTP 403)"))
+                .when(processor).process(eq(blocked), any(), any());
+        doneStatusAfterProcessing(fine);
         when(items.findByJobIdAndStatusOrderByRowNumAsc(eq(JOB), eq(ImportItemStatus.PENDING), any(Pageable.class)))
-                .thenReturn(List.of(blocked, untouched));
+                .thenReturn(List.of(blocked, fine))
+                .thenReturn(List.of());
 
         runner.run(JOB);
 
-        assertThat(blocked.getStatus()).isEqualTo(ImportItemStatus.PENDING);
-        verify(items, never()).save(any(ImportItem.class));
-        verify(jobs, never()).addProcessed(any(), anyInt());
-        verify(jobs).transition(eq(JOB), eq(List.of(ImportJobStatus.RUNNING)), eq(ImportJobStatus.PAUSED),
-                contains("заблокировал"), isNull());
-        verify(processor, never()).process(eq(untouched), any());
+        assertThat(blocked.getStatus()).isEqualTo(ImportItemStatus.ERROR);
+        assertThat(blocked.getMessage()).contains("заблокировал", "Укажите ссылку вручную");
+        assertThat(fine.getStatus()).isEqualTo(ImportItemStatus.FOUND);
+        verify(items, times(2)).save(any(ImportItem.class));
+        verify(jobs, times(2)).addProcessed(JOB, 1);
+        verify(jobs, never()).transition(any(), any(), eq(ImportJobStatus.PAUSED), any(), any());
+        verify(processor).process(eq(fine), any(), any());
     }
 
     @Test
@@ -122,8 +126,8 @@ class ImportRunnerTest {
 
         runner.run(JOB);
 
-        verify(processor).process(eq(first), any());
-        verify(processor, never()).process(eq(second), any());
+        verify(processor).process(eq(first), any(), any());
+        verify(processor, never()).process(eq(second), any(), any());
         verify(jobs, never()).transition(any(), any(), eq(ImportJobStatus.READY), any(), any());
     }
 

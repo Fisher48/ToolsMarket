@@ -98,6 +98,8 @@ class SupplierImportControllerTest {
         when(itemService.page(eq(7L), any(), eq(0)))
                 .thenReturn(new PageImpl<>(List.of(existing, created, manual, applied), PageRequest.of(0, 100), 250));
         when(itemService.categoryNames(any())).thenReturn(Map.of());
+        when(itemService.categoryOptions()).thenReturn(List.of(
+                new ImportItemService.CategoryOption(107L, "Слесарный инструмент / Молотки")));
         when(itemService.summary(7L)).thenReturn(new ImportItemService.JobSummary(
                 Map.of(ImportItemStatus.FOUND, 4L, ImportItemStatus.ERROR, 1L, ImportItemStatus.SKIPPED, 3L),
                 Map.of(ImportDecision.NEEDS_APPROVAL, 1L, ImportDecision.NEW_NEEDS_APPROVAL, 1L),
@@ -124,7 +126,30 @@ class SupplierImportControllerTest {
                 .andExpect(content().string(Matchers.containsString("Повторить ошибки")))
                 .andExpect(content().string(Matchers.containsString("+6,7 %")))
                 .andExpect(content().string(Matchers.containsString("/source-url")))
-                .andExpect(content().string(Matchers.containsString("ссылка на карточку")));
+                .andExpect(content().string(Matchers.containsString("ссылка на карточку")))
+                .andExpect(content().string(Matchers.containsString("/proposals/category")))
+                .andExpect(content().string(Matchers.containsString("Слесарный инструмент / Молотки")))
+                .andExpect(content().string(Matchers.containsString("В нашу категорию")));
+    }
+
+    @Test
+    @WithMockUser(roles = "ADMIN")
+    void jobPageAllowsManualLinkForErrorItem() throws Exception {
+        ImportItem error = item(5, null);
+        error.setStatus(ImportItemStatus.ERROR);
+        error.setDecision(null);
+        error.setSourceUrl(null);
+        error.setSourceSite(null);
+        when(service.findJob(7L)).thenReturn(Optional.of(job(ImportJobStatus.READY)));
+        when(itemService.page(eq(7L), any(), eq(0)))
+                .thenReturn(new PageImpl<>(List.of(error), PageRequest.of(0, 100), 1));
+        when(itemService.categoryNames(any())).thenReturn(Map.of());
+        when(itemService.summary(7L)).thenReturn(new ImportItemService.JobSummary(
+                Map.of(ImportItemStatus.ERROR, 1L), Map.of(), 0L, List.of(), List.of()));
+
+        mockMvc.perform(get("/admin/supplier-import/7").with(csrf()))
+                .andExpect(status().isOk())
+                .andExpect(content().string(Matchers.containsString("/source-url")));
     }
 
     @Test
@@ -262,6 +287,39 @@ class SupplierImportControllerTest {
                 .andExpect(status().is3xxRedirection())
                 .andExpect(redirectedUrl("/admin/supplier-import/7"))
                 .andExpect(flash().attribute("message", Matchers.containsString("3")));
+    }
+
+    @Test
+    @WithMockUser(roles = "ADMIN")
+    void assignProposalCategoryPassesSelectionAndRedirects() throws Exception {
+        CategoryProposal proposal = CategoryProposal.under(106L, "Зубила");
+        when(itemService.assignProposalCategory(7L, proposal, 107L)).thenReturn(2);
+
+        mockMvc.perform(post("/admin/supplier-import/7/proposals/category")
+                        .param("parentId", "106")
+                        .param("name", "Зубила")
+                        .param("categoryId", "107")
+                        .with(csrf()))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/admin/supplier-import/7"))
+                .andExpect(flash().attribute("message", Matchers.containsString("2")));
+
+        verify(itemService).assignProposalCategory(7L, proposal, 107L);
+    }
+
+    @Test
+    @WithMockUser(roles = "ADMIN")
+    void assignProposalCategoryShowsValidationError() throws Exception {
+        when(itemService.assignProposalCategory(eq(7L), any(), eq(107L)))
+                .thenThrow(new ImportValidationException("В выбранную категорию нельзя положить товар"));
+
+        mockMvc.perform(post("/admin/supplier-import/7/proposals/category")
+                        .param("name", "Зубила")
+                        .param("categoryId", "107")
+                        .with(csrf()))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/admin/supplier-import/7"))
+                .andExpect(flash().attributeExists("error"));
     }
 
     @Test

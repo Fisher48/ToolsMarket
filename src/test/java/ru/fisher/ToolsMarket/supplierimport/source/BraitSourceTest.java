@@ -99,6 +99,15 @@ class BraitSourceTest {
     }
 
     @Test
+    void redirectLoopReturnsNoHitsInsteadOfFailing() throws IOException {
+        PoliteHttpClient http = mock(PoliteHttpClient.class);
+        when(http.get(anyString())).thenThrow(new IOException(
+                "Too many redirects occurred trying to load URL https://fdbrait.ru/index.php"));
+
+        assertThat(new BraitSource(http).search("Шнек для грунта")).isEmpty();
+    }
+
+    @Test
     void searchEncodesSpacesAsPercent20() throws IOException {
         PoliteHttpClient http = mock(PoliteHttpClient.class);
         when(http.get(anyString())).thenReturn(Jsoup.parse("<html></html>", BraitSource.BASE_URL));
