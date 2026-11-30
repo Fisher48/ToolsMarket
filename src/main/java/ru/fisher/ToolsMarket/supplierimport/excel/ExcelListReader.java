@@ -63,7 +63,7 @@ public class ExcelListReader {
 
             Map<String, Integer> skuCounts = new HashMap<>();
             for (ParsedRow row : parsed) {
-                String key = skuKey(row.sourceSku());
+                String key = skuKey(BrandWords.strip(row.sourceSku()));
                 if (key != null) {
                     skuCounts.merge(key, 1, Integer::sum);
                 }
@@ -71,7 +71,7 @@ public class ExcelListReader {
 
             List<ExcelRow> rows = new ArrayList<>(parsed.size());
             for (ParsedRow row : parsed) {
-                String key = skuKey(row.sourceSku());
+                String key = skuKey(BrandWords.strip(row.sourceSku()));
                 boolean model = key != null && skuCounts.getOrDefault(key, 0) > 1;
                 rows.add(new ExcelRow(row.rowNum(), row.text(), row.sourceSku(), model));
             }

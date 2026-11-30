@@ -2,6 +2,8 @@ package ru.fisher.ToolsMarket.supplierimport.http;
 
 import org.junit.jupiter.api.Test;
 
+import java.io.IOException;
+
 import static org.assertj.core.api.Assertions.assertThat;
 
 class PoliteHttpClientTest {
@@ -35,6 +37,13 @@ class PoliteHttpClientTest {
         assertThat(new SupplierHttpException(403, true, "blocked").retryable()).isFalse();
         assertThat(new SupplierHttpException(429, true, "limit").retryable()).isFalse();
         assertThat(new SupplierHttpException(404, false, "not found").retryable()).isFalse();
+    }
+
+    @Test
+    void redirectLoopIsRecognized() {
+        assertThat(PoliteHttpClient.isRedirectLoop(
+                new IOException("Too many redirects occurred trying to load URL"))).isTrue();
+        assertThat(PoliteHttpClient.isRedirectLoop(new IOException("timeout"))).isFalse();
     }
 
     @Test

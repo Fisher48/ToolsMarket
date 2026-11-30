@@ -79,6 +79,20 @@ class ExcelListReaderTest {
     }
 
     @Test
+    void repeatedBrandedColumnBIsStillModel() throws IOException {
+        byte[] file = workbook(sheet -> {
+            put(sheet, 0, "Пила цепная HSPTC 1", "HSPTC STURM");
+            put(sheet, 1, "Пила цепная HSPTC 2", "HSPTC");
+        });
+
+        List<ExcelRow> rows = reader.read(new ByteArrayInputStream(file));
+
+        assertThat(rows.get(0).sourceSku()).isEqualTo("HSPTC STURM");
+        assertThat(rows.get(0).sourceSkuIsModel()).isTrue();
+        assertThat(rows.get(1).sourceSkuIsModel()).isTrue();
+    }
+
+    @Test
     void skipsHeaderButKeepsShortNumericRow() throws IOException {
         byte[] file = workbook(sheet -> {
             put(sheet, 0, "Номенклатура", "Артикул");

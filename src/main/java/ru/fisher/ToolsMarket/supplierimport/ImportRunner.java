@@ -6,6 +6,7 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Component;
 import ru.fisher.ToolsMarket.supplierimport.category.CategoryTree;
 import ru.fisher.ToolsMarket.supplierimport.category.CategoryTreeLoader;
+import ru.fisher.ToolsMarket.supplierimport.http.BlockedSources;
 import ru.fisher.ToolsMarket.supplierimport.http.SupplierHttpException;
 import ru.fisher.ToolsMarket.supplierimport.model.ImportItem;
 import ru.fisher.ToolsMarket.supplierimport.model.ImportItemStatus;
@@ -19,7 +20,8 @@ import java.util.List;
 /**
  * Фоновый цикл обработки задания: берёт необработанные позиции порциями и прогоняет через {@link ItemProcessor}.
  * Состояние пишется после каждой позиции, поэтому задание переживает рестарт и продолжается с места остановки.
- * Пауза проверяется перед каждой позицией.
+ * Пауза проверяется перед каждой позицией. Сайт, ответивший 403/429, пропускается до конца прогона,
+ * а его позиция получает ошибку и ручную привязку — задание продолжает обрабатывать остальные строки.
  */
 @Slf4j
 @Component
@@ -38,6 +40,7 @@ public class ImportRunner {
         try {
             // Новые категории при обработке не создаются (только при «Применить»), поэтому снимка хватает на весь прогон.
             CategoryTree tree = treeLoader.load();
+            BlockedSources blockedSources = new BlockedSources();
             while (jobs.statusOf(jobId) == ImportJobStatus.RUNNING) {
                 List<ImportItem> batch = items.findByJobIdAndStatusOrderByRowNumAsc(
                         jobId, ImportItemStatus.PENDING, PageRequest.of(0, BATCH_SIZE));
@@ -46,9 +49,10 @@ public class ImportRunner {
                     return;
                 }
                 for (ImportItem item : batch) {
-                    if (jobs.statusOf(jobId) != ImportJobStatus.RUNNING || !handle(jobId, item, tree)) {
+                    if (jobs.statusOf(jobId) != ImportJobStatus.RUNNING) {
                         return;
                     }
+                    handle(jobId, item, tree, blockedSources);
                 }
             }
         } catch (Exception e) {
@@ -58,18 +62,15 @@ public class ImportRunner {
         }
     }
 
-    /** @return false, если обработку нужно остановить (сайт заблокировал запрос) */
-    private boolean handle(Long jobId, ImportItem item, CategoryTree tree) {
+    private void handle(Long jobId, ImportItem item, CategoryTree tree, BlockedSources blockedSources) {
         try {
-            processor.process(item, tree);
+            processor.process(item, tree, blockedSources);
         } catch (SupplierHttpException e) {
             if (e.blocked()) {
-                // Позиция остаётся в очереди: после продолжения её обработают заново.
-                jobs.transition(jobId, List.of(ImportJobStatus.RUNNING), ImportJobStatus.PAUSED,
-                        e.getMessage() + ". Задание приостановлено, продолжите позже.", null);
-                return false;
+                markError(item, e, ". Укажите ссылку вручную или повторите позже");
+            } else {
+                markError(item, e);
             }
-            markError(item, e);
         } catch (Exception e) {
             log.warn("Позиция {} (строка {}) не обработана", item.getId(), item.getRowNum(), e);
             markError(item, e);
@@ -80,12 +81,15 @@ public class ImportRunner {
         }
         items.save(item);
         jobs.addProcessed(jobId, 1);
-        return true;
     }
 
     private static void markError(ImportItem item, Exception e) {
+        markError(item, e, "");
+    }
+
+    private static void markError(ImportItem item, Exception e, String suffix) {
         item.setStatus(ImportItemStatus.ERROR);
-        item.setMessage(truncate(describe(e)));
+        item.setMessage(truncate(describe(e) + suffix));
     }
 
     private static String describe(Exception e) {

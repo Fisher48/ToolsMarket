@@ -9,6 +9,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import ru.fisher.ToolsMarket.models.Category;
 import ru.fisher.ToolsMarket.repository.CategoryRepository;
+import ru.fisher.ToolsMarket.supplierimport.category.CategoryNode;
+import ru.fisher.ToolsMarket.supplierimport.category.CategoryProvisioner;
 import ru.fisher.ToolsMarket.supplierimport.category.CategoryResolution;
 import ru.fisher.ToolsMarket.supplierimport.category.CategoryResolver;
 import ru.fisher.ToolsMarket.supplierimport.category.CategoryTree;
@@ -37,6 +39,10 @@ public class ImportItemService {
     }
 
     public record ProposalGroup(CategoryProposal proposal, String parentName, long count) {
+    }
+
+    /** Вариант ручного выбора: существующая категория каталога с полным путём для подписи. */
+    public record CategoryOption(Long id, String label) {
     }
 
     /** Сводная причина по статусу (например, «Товар не найден на сайтах поставщиков»). */
@@ -187,8 +193,11 @@ public class ImportItemService {
         if (item.getAppliedAt() != null) {
             throw new ImportValidationException("Позиция уже применена");
         }
-        if (item.getStatus() != ImportItemStatus.NOT_FOUND && item.getDecision() != ImportDecision.MANUAL_PRICE) {
-            throw new ImportValidationException("Ссылку можно указать только для позиции «Не найдено» или «Нужна цена»");
+        if (item.getStatus() != ImportItemStatus.NOT_FOUND
+                && item.getStatus() != ImportItemStatus.ERROR
+                && item.getDecision() != ImportDecision.MANUAL_PRICE) {
+            throw new ImportValidationException(
+                    "Ссылку можно указать только для позиции «Не найдено», «Ошибка» или «Нужна цена»");
         }
         processor.processFromUrl(item, treeLoader.load(), url.trim());
         items.save(item);
@@ -201,6 +210,51 @@ public class ImportItemService {
             throw new ImportValidationException("Массово можно утверждать только позиции «Нужно согласовать»");
         }
         return items.approveAll(jobId, ImportItemStatus.FOUND, List.of(decision));
+    }
+
+    /** Листья каталога, куда можно положить товар, и «Прочие»: варианты ручного выбора категории. */
+    @Transactional(readOnly = true)
+    public List<CategoryOption> categoryOptions() {
+        CategoryTree tree = treeLoader.load();
+        Long otherId = otherCategoryId();
+        return tree.all().stream()
+                .filter(node -> isPlaceable(tree, node, otherId))
+                .map(node -> new CategoryOption(node.id(), pathLabel(tree, node)))
+                .sorted(Comparator.comparing(CategoryOption::label, String.CASE_INSENSITIVE_ORDER))
+                .toList();
+    }
+
+    /**
+     * Заменяет предложенную новую категорию существующей: все ещё не применённые товары этой группы
+     * попадут в выбранную категорию, а новая категория создаваться не будет.
+     */
+    @Transactional
+    public int assignProposalCategory(Long jobId, CategoryProposal proposal, Long categoryId) {
+        ImportJobStatus status = jobs.statusOf(jobId);
+        if (status == null || status.isActive()) {
+            throw new ImportValidationException("Дождитесь окончания текущей операции");
+        }
+        if (proposal == null) {
+            throw new ImportValidationException("Предложение категории не найдено");
+        }
+        if (categoryId == null) {
+            throw new ImportValidationException("Выберите нашу категорию");
+        }
+        CategoryTree tree = treeLoader.load();
+        CategoryNode target = tree.find(categoryId)
+                .orElseThrow(() -> new ImportValidationException("Категория не найдена"));
+        if (!isPlaceable(tree, target, otherCategoryId())) {
+            throw new ImportValidationException("В выбранную категорию нельзя положить товар: выберите лист каталога");
+        }
+        List<ImportItem> matching = items.findWithProposal(jobId).stream()
+                .filter(i -> proposal.equals(i.getCategoryProposal()))
+                .toList();
+        matching.forEach(i -> {
+            i.setCategoryId(categoryId);
+            i.setCategoryProposal(null);
+        });
+        items.saveAll(matching);
+        return matching.size();
     }
 
     /** Отклоняет предложение категории: такие товары попадут в «Прочие». */
@@ -221,7 +275,8 @@ public class ImportItemService {
     /**
      * Подбирает категории заново по сохранённым крошкам, без запросов к сайтам. Нужно, когда в каталоге появились
      * категории или изменились правила сопоставления. Затрагивает только новые, ещё не применённые товары;
-     * ручные решения по категориям (отклонённые и переименованные предложения) сбрасываются.
+     * ручные решения по категориям (отклонённые, переименованные предложения и выбранные вручную категории)
+     * сбрасываются.
      *
      * @return сколько позиций изменилось
      */
@@ -275,6 +330,24 @@ public class ImportItemService {
         matching.forEach(i -> i.setCategoryProposal(replacement));
         items.saveAll(matching);
         return matching.size();
+    }
+
+    private Long otherCategoryId() {
+        return categories.findByTitle(CategoryProvisioner.OTHER_TITLE).map(Category::getId).orElse(null);
+    }
+
+    private static boolean isPlaceable(CategoryTree tree, CategoryNode node, Long otherId) {
+        return tree.isLeaf(node) && (node.parentId() != null || Objects.equals(node.id(), otherId));
+    }
+
+    private static String pathLabel(CategoryTree tree, CategoryNode node) {
+        List<String> names = new ArrayList<>();
+        for (CategoryNode ancestor : tree.ancestorsOf(node)) {
+            names.add(ancestor.name());
+        }
+        Collections.reverse(names);
+        names.add(node.name());
+        return String.join(" / ", names);
     }
 
     private String parentName(CategoryProposal proposal) {

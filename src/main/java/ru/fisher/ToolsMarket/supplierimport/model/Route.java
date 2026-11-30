@@ -12,5 +12,6 @@ public enum Route {
     BRAIT,
     BOHRER,
     NUMBER_ONE,
+    HOZTORG,
     OTHER
 }

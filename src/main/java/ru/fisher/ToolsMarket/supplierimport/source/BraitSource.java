@@ -1,5 +1,6 @@
 package ru.fisher.ToolsMarket.supplierimport.source;
 
+import lombok.extern.slf4j.Slf4j;
 import org.jsoup.nodes.Document;
 import org.jsoup.nodes.Element;
 import org.springframework.stereotype.Component;
@@ -18,6 +19,7 @@ import java.util.Set;
  * fdbrait.ru: данные карточки берём с сайта, но цену не показываем автоматически —
  * её вводит админ вручную (решение пользователя).
  */
+@Slf4j
 @Component
 public class BraitSource implements SupplierSource {
 
@@ -46,7 +48,17 @@ public class BraitSource implements SupplierSource {
         // fdbrait отвечает 301 на «+» в query, и Jsoup зацикливается на редиректе. С %20 — сразу 200.
         String encoded = URLEncoder.encode(query, StandardCharsets.UTF_8).replace("+", "%20");
         String url = BASE_URL + "/index.php?route=product/search&search=" + encoded;
-        List<SearchHit> raw = parseSearch(http.get(url));
+        Document page;
+        try {
+            page = http.get(url);
+        } catch (IOException e) {
+            if (PoliteHttpClient.isRedirectLoop(e)) {
+                log.warn("fdbrait: слишком много редиректов при поиске «{}»", query);
+                return List.of();
+            }
+            throw e;
+        }
+        List<SearchHit> raw = parseSearch(page);
         List<SearchHit> result = new ArrayList<>();
         int parsed = 0;
         for (SearchHit hit : raw) {

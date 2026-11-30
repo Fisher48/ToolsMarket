@@ -136,8 +136,22 @@ class RowClassifierTest {
     }
 
     @Test
+    void routesHoztorgrBrands() {
+        assertThat(classify("Грунтозацеп для окучивания Forza (ПАРА) ГМБ.S32").route())
+                .isEqualTo(Route.HOZTORG);
+        assertThat(classify("Бетономешалка СИЛАЧ Б-225Ч (1000 Вт)").route()).isEqualTo(Route.HOZTORG);
+        assertThat(classify("Пила цепная GRAMEX GC 4050").route()).isEqualTo(Route.HOZTORG);          // синтетика
+        assertThat(classify("Культиватор ПОЛЕСАД К-900").route()).isEqualTo(Route.HOZTORG);           // синтетика
+        assertThat(classify("Плиткорез DAMENTO 800 мм").route()).isEqualTo(Route.HOZTORG);             // синтетика
+        assertThat(classify("Триммер GRASSMAN GGT-520").route()).isEqualTo(Route.HOZTORG);             // синтетика
+        assertThat(classify("Бетономешалка Варяг Б-200Ч").route()).isEqualTo(Route.HOZTORG);
+        assertThat(classify("Дальномер лазерный 100 м, с линзой, батарейки в комплекте, "
+                + "50 ячеек памяти Варяг ДЛ-100").route()).isEqualTo(Route.HOZTORG);
+    }
+
+    @Test
     void unknownBrandIsOther() {
-        assertThat(classify("Бетономешалка СИЛАЧ Б-225Ч (1000 Вт)").route()).isEqualTo(Route.OTHER);
+        assertThat(classify("Бетономешалка ХОПЕР Б-225Ч (1000 Вт)").route()).isEqualTo(Route.OTHER);
     }
 
     // ---------- Артикул и модель ----------
@@ -199,6 +213,32 @@ class RowClassifierTest {
         assertThat(c.skuCandidate()).isEqualTo("1010-02-FR0600");
         assertThat(c.modelCandidates()).isEmpty();
         assertThat(c.nameText()).isEqualTo("Молоток Sturm!");
+    }
+
+    @Test
+    void brandInColumnBIsRemovedFromSearchSku() {
+        RowCandidate c = classifier.classify(1, "HSPTC Пила цепная Sturm!", "HSPTC STURM", false);
+
+        assertThat(c.route()).isEqualTo(Route.STURM);
+        assertThat(c.skuCandidate()).isEqualTo("HSPTC");
+        assertThat(c.sourceSku()).isEqualTo("HSPTC");
+        assertThat(c.nameText()).isEqualTo("Пила цепная Sturm!");
+    }
+
+    @Test
+    void varyagBrandInColumnBIsRemovedFromSearchSku() {
+        RowCandidate c = classifier.classify(1, "Дальномер лазерный Варяг ДЛ-100", "ВАРЯГ ДЛ-100", false);
+
+        assertThat(c.route()).isEqualTo(Route.HOZTORG);
+        assertThat(c.skuCandidate()).isEqualTo("ДЛ-100");
+        assertThat(c.nameText()).isEqualTo("Дальномер лазерный Варяг ДЛ-100");
+    }
+
+    @Test
+    void numericModelWithBrandPrefixIsNotReducedToNumber() {
+        RowCandidate c = classifier.classify(1, "Станок TEH 500", "TEH 500", false);
+
+        assertThat(c.skuCandidate()).isEqualTo("TEH 500");
     }
 
     @Test
