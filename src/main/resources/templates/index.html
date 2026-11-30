@@ -25,13 +25,13 @@
         <h1>Инструмент, который <em>не подведёт</em></h1>
         <p class="hero-lead">Удобство и надёжность, испытанное в самых тяжёлых условиях.</p>
 
-        <div class="hero-tags">
-          <span>Часто ищут:</span>
-          <a th:href="@{/search(q='шуруповерт')}">Шуруповерт</a>
-          <a th:href="@{/search(q='дрель')}">Дрель</a>
-          <a th:href="@{/search(q='болгарка')}">Болгарка</a>
-          <a th:href="@{/search(q='перфоратор')}">Перфоратор</a>
-        </div>
+<!--        <div class="hero-tags">-->
+<!--          <span>Часто ищут:</span>-->
+<!--          <a th:href="@{/search(q='шуруповерт')}">Шуруповерт</a>-->
+<!--          <a th:href="@{/search(q='дрель')}">Дрель</a>-->
+<!--          <a th:href="@{/search(q='болгарка')}">Болгарка</a>-->
+<!--          <a th:href="@{/search(q='перфоратор')}">Перфоратор</a>-->
+<!--        </div>-->
       </div>
     </div>
   </section>
@@ -55,6 +55,35 @@
       <div><div class="perk-title">Счёт с НДС</div><div class="perk-text">Для юридических лиц</div></div>
     </div>
   </section>
+
+  <!-- КАТЕГОРИИ -->
+  <section id="categories">
+    <div class="section-head">
+      <span class="section-bar"></span>
+      <h2 class="section-title">Категории инструментов</h2>
+      <p class="section-sub">Выберите нужную категорию для поиска инструмента</p>
+    </div>
+
+    <div th:if="${not #lists.isEmpty(allCategories)}" class="row g-3 g-md-4">
+      <div class="col-xl-3 col-lg-4 col-md-6 col-6" th:each="category : ${allCategories}">
+        <a th:href="@{/category/{title}(title=${category.title})}" class="category-tile">
+          <div class="category-tile-img">
+            <img th:if="${category.thumbnailUrl != null and !category.thumbnailUrl.isEmpty()}"
+                 th:src="${category.thumbnailUrl}" th:alt="${category.name}" loading="lazy">
+            <img th:if="${category.imageUrl != null and !category.imageUrl.isEmpty()
+                         and (category.thumbnailUrl == null or category.thumbnailUrl.isEmpty())}"
+                 th:src="${category.imageUrl}" th:alt="${category.name}" loading="lazy">
+            <i th:if="${(category.thumbnailUrl == null or category.thumbnailUrl.isEmpty())
+                        and (category.imageUrl == null or category.imageUrl.isEmpty())}"
+               class="bi bi-folder-fill" aria-hidden="true"></i>
+          </div>
+          <div class="category-tile-body">
+            <span class="category-tile-name" th:text="${category.name}">Название категории</span>
+            <span class="category-tile-arrow"><i class="bi bi-arrow-up-right" aria-hidden="true"></i></span>
+          </div>
+        </a>
+      </div>
+    </div>
 
   <!-- ТОВАРЫ СО СКИДКОЙ (только для авторизованных: скидки персональные) -->
   <section th:if="${not #lists.isEmpty(discountedProducts)}" class="mt-5" aria-label="Товары со скидкой">
@@ -156,35 +185,6 @@
       </div>
     </div>
   </section>
-
-  <!-- КАТЕГОРИИ -->
-  <section id="categories">
-    <div class="section-head">
-      <span class="section-bar"></span>
-      <h2 class="section-title">Категории инструментов</h2>
-      <p class="section-sub">Выберите нужную категорию для поиска инструмента</p>
-    </div>
-
-    <div th:if="${not #lists.isEmpty(allCategories)}" class="row g-3 g-md-4">
-      <div class="col-xl-3 col-lg-4 col-md-6 col-6" th:each="category : ${allCategories}">
-        <a th:href="@{/category/{title}(title=${category.title})}" class="category-tile">
-          <div class="category-tile-img">
-            <img th:if="${category.thumbnailUrl != null and !category.thumbnailUrl.isEmpty()}"
-                 th:src="${category.thumbnailUrl}" th:alt="${category.name}" loading="lazy">
-            <img th:if="${category.imageUrl != null and !category.imageUrl.isEmpty()
-                         and (category.thumbnailUrl == null or category.thumbnailUrl.isEmpty())}"
-                 th:src="${category.imageUrl}" th:alt="${category.name}" loading="lazy">
-            <i th:if="${(category.thumbnailUrl == null or category.thumbnailUrl.isEmpty())
-                        and (category.imageUrl == null or category.imageUrl.isEmpty())}"
-               class="bi bi-folder-fill" aria-hidden="true"></i>
-          </div>
-          <div class="category-tile-body">
-            <span class="category-tile-name" th:text="${category.name}">Название категории</span>
-            <span class="category-tile-arrow"><i class="bi bi-arrow-up-right" aria-hidden="true"></i></span>
-          </div>
-        </a>
-      </div>
-    </div>
 
     <!-- Пусто -->
     <div th:if="${#lists.isEmpty(allCategories)}" class="empty-state-premium">
