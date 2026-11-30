@@ -23,7 +23,7 @@
 
     var saved = read();
     // По умолчанию тёмная. Если хотите брать системную: matchMedia('(prefers-color-scheme: light)')
-    var current = (saved === 'light' || saved === 'dark') ? saved : 'dark';
+    var current = (saved === 'light' || saved === 'dark') ? saved : 'light';
     apply(current);
 
     window.toggleTheme = function () {
