@@ -4,11 +4,21 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.test.context.ContextConfiguration;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import ru.fisher.ToolsMarket.PostgresTestConfig;
+import ru.fisher.ToolsMarket.models.User;
+import ru.fisher.ToolsMarket.service.CurrentUserService;
+
+import java.util.Optional;
 
 import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.not;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.when;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
@@ -26,6 +36,9 @@ class LegalPagesTest {
     @Autowired
     private MockMvc mockMvc;
 
+    @MockitoBean
+    private CurrentUserService currentUserService;
+
     @Test
     void legalIndexRedirectsToPrivacyPolicy() throws Exception {
         mockMvc.perform(get("/legal"))
@@ -41,6 +54,20 @@ class LegalPagesTest {
     @Test
     void personalDataConsentIsPublicAndContainsOperatorDetails() throws Exception {
         assertLegalPage("/legal/personal-data-consent", "Согласие на обработку персональных данных");
+    }
+
+    @Test
+    void authenticatedUserSeesProfileInHeader() throws Exception {
+        User currentUser = new User();
+        currentUser.setUsername("legal_user");
+        when(currentUserService.findCurrentUser(any(UserDetails.class)))
+                .thenReturn(Optional.of(currentUser));
+
+        mockMvc.perform(get("/legal/privacy-policy")
+                        .with(user("legal_user").roles("USER")))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("legal_user")))
+                .andExpect(content().string(not(containsString("Войти"))));
     }
 
     @Test
