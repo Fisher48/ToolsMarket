@@ -1,10 +1,15 @@
 package ru.fisher.ToolsMarket.controller;
 
+import lombok.RequiredArgsConstructor;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.RequestMapping;
 import ru.fisher.ToolsMarket.legal.LegalDocuments;
+import ru.fisher.ToolsMarket.service.CurrentUserService;
 
 import java.time.format.DateTimeFormatter;
 
@@ -13,10 +18,20 @@ import java.time.format.DateTimeFormatter;
  */
 @Controller
 @RequestMapping("/legal")
+@RequiredArgsConstructor
 public class LegalPageController {
 
     private static final DateTimeFormatter DATE_FORMATTER =
             DateTimeFormatter.ofPattern("dd.MM.yyyy");
+
+    private final CurrentUserService currentUserService;
+
+    @ModelAttribute
+    public void addCurrentUser(Model model,
+                               @AuthenticationPrincipal UserDetails userDetails) {
+        currentUserService.findCurrentUser(userDetails)
+                .ifPresent(user -> model.addAttribute("currentUser", user));
+    }
 
     @GetMapping
     public String legalIndex() {
