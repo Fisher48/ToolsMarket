@@ -131,12 +131,26 @@
       </div>
     </details>
 
+    <!-- Правовые документы -->
+    <div class="legal-footer-links mt-4">
+      <a th:href="@{/legal/privacy-policy}" class="footer-link">Политика обработки персональных данных</a>
+      <span class="legal-footer-separator" aria-hidden="true">·</span>
+      <a th:href="@{/legal/personal-data-consent}" class="footer-link">Согласие на обработку персональных данных</a>
+      <span class="legal-footer-separator" aria-hidden="true">·</span>
+      <a th:href="@{/legal/cookie-policy}" class="footer-link">Политика использования Cookie</a>
+      <span class="legal-footer-separator" aria-hidden="true">·</span>
+      <a th:href="@{/legal/cookie-policy}" class="footer-link" data-cookie-settings>Настройки Cookie</a>
+    </div>
+
     <!-- Копирайт -->
     <hr class="my-4" style="opacity: 0.15;">
     <div class="text-center">
       <p class="small text-muted mb-0">© 2026 ⚡18 Вольт. Все права защищены.</p>
     </div>
   </div>
+
+  <!-- Уведомление и настройки Cookie -->
+  <div th:replace="~{fragments/cookie-notice :: cookie-notice}"></div>
 
   <!-- Leaflet грузим только когда подвал близко к экрану -->
   <script>

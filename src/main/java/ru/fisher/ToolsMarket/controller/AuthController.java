@@ -17,7 +17,7 @@ import ru.fisher.ToolsMarket.recaptcha.RecaptchaConfig;
 
 import ru.fisher.ToolsMarket.recaptcha.RecaptchaValidationFilter;
 import ru.fisher.ToolsMarket.service.CartService;
-import ru.fisher.ToolsMarket.service.UserService;
+import ru.fisher.ToolsMarket.service.RegistrationService;
 import ru.fisher.ToolsMarket.util.LoginAttemptService;
 
 
@@ -28,7 +28,7 @@ import ru.fisher.ToolsMarket.util.LoginAttemptService;
 @Slf4j
 public class AuthController {
 
-    private final UserService userService;
+    private final RegistrationService registrationService;
     private final CartService cartService;
     private final CaptchaService captchaService;
     private final RecaptchaConfig recaptchaConfig;
@@ -140,14 +140,20 @@ public class AuthController {
     public String register(@ModelAttribute("userDto") @Valid UserDto userDto,
                            BindingResult bindingResult,
                            Model model,
-                           HttpSession session,
-                           @CookieValue(value = "sessionId", required = false) String sessionId) {
+                           HttpServletRequest request) {
 
         // Проверка CAPTCHA уже выполнена в фильтре
 
         if (bindingResult.hasErrors()) {
             // При ошибках валидации возвращаем снова на страницу регистрации
             // Нужно добавить атрибуты CAPTCHA
+            addCaptchaAttributes(model);
+            return "auth/register";
+        }
+
+        if (!userDto.isPersonalDataConsent()) {
+            bindingResult.rejectValue("personalDataConsent", "consent.required",
+                    "Необходимо дать согласие на обработку персональных данных");
             addCaptchaAttributes(model);
             return "auth/register";
         }
@@ -159,13 +165,15 @@ public class AuthController {
         }
 
         try {
-            User user = userService.registerUser(
+            User user = registrationService.registerUser(
                     userDto.getUsername(),
                     userDto.getEmail(),
                     userDto.getPassword(),
                     userDto.getFirstName(),
                     userDto.getLastName(),
-                    userDto.getPhone()
+                    userDto.getPhone(),
+                    recaptchaValidationFilter.getClientIp(request),
+                    request.getHeader("User-Agent")
             );
 
             log.info("Пользователь зарегистрирован: {}", user.getUsername());

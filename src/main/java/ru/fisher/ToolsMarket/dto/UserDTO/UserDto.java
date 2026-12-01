@@ -28,6 +28,9 @@ public class UserDto {
             message = "Неверный формат телефона")
     private String phone;
 
+    @AssertTrue(message = "Необходимо дать согласие на обработку персональных данных")
+    private boolean personalDataConsent;
+
     // Кастомная валидация для проверки совпадения паролей
     @AssertTrue(message = "Пароли не совпадают")
     public boolean isPasswordsMatch() {

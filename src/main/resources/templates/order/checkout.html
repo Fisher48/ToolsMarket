@@ -110,6 +110,12 @@
                         <i class="bi bi-person-circle text-primary me-2" style="color: var(--accent-text) !important;"></i>
                         Контактная информация
                     </h5>
+                    <p class="small text-muted">
+                        Данные используются для оформления и исполнения заказа.
+                        Подробнее — в
+                        <a th:href="@{/legal/privacy-policy}" target="_blank" rel="noopener">Политике
+                        в отношении обработки персональных данных</a>.
+                    </p>
 
                     <form th:if="${currentUser != null}"
                           th:action="@{/order/create}" method="post" id="checkoutForm">

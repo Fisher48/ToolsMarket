@@ -60,4 +60,16 @@ class SitemapControllerTest {
                 .andExpect(content().string(containsString(
                         "/product/test_tovar-%D0%A1%D0%9A%D0%9B%D0%90%D0%941")));
     }
+
+    @Test
+    void sitemapContainsLegalPages() throws Exception {
+        when(categoryService.findAllForSitemap()).thenReturn(List.of());
+        when(productService.findAllForSitemap()).thenReturn(List.of());
+
+        mockMvc.perform(get("/sitemap.xml"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("/legal/privacy-policy")))
+                .andExpect(content().string(containsString("/legal/personal-data-consent")))
+                .andExpect(content().string(containsString("/legal/cookie-policy")));
+    }
 }

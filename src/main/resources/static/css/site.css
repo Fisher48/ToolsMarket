@@ -2168,3 +2168,234 @@ a.product-link:hover { color: var(--accent-text); }
         font-size: 0.85rem;
     }
 }
+
+/* ============================================================
+   Правовые страницы и уведомление о Cookie
+   ============================================================ */
+
+.legal-page {
+    max-width: 980px;
+    margin: 0 auto;
+    padding: clamp(20px, 4vw, 48px);
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow-sm);
+}
+
+.legal-page-header {
+    padding-bottom: 1.25rem;
+    margin-bottom: 1.75rem;
+    border-bottom: 1px solid var(--border);
+}
+
+.legal-page h1 {
+    font-family: var(--font-display);
+    font-size: clamp(1.55rem, 3vw, 2.15rem);
+    line-height: 1.2;
+    margin-bottom: 0.5rem;
+}
+
+.legal-page h2 {
+    font-size: clamp(1.15rem, 2vw, 1.4rem);
+    margin: 2rem 0 0.85rem;
+    padding-bottom: 0.35rem;
+    border-bottom: 1px solid var(--border);
+}
+
+.legal-page h3 {
+    font-size: 1.05rem;
+    margin: 1.4rem 0 0.65rem;
+}
+
+.legal-page p,
+.legal-page li {
+    color: var(--text-light);
+    line-height: 1.75;
+}
+
+.legal-page strong {
+    color: var(--text);
+}
+
+.legal-page a {
+    color: var(--accent-text);
+    text-decoration: underline;
+    text-underline-offset: 2px;
+}
+
+.legal-page a:hover {
+    color: var(--accent);
+}
+
+.legal-meta {
+    margin: 0;
+    font-size: 0.85rem;
+    color: var(--text-faint) !important;
+}
+
+.legal-requisites {
+    list-style: none;
+    padding-left: 0;
+    margin: 1rem 0;
+}
+
+.legal-requisites li {
+    padding: 0.4rem 0;
+    border-bottom: 1px dashed var(--border);
+}
+
+.legal-requisites li:last-child {
+    border-bottom: 0;
+}
+
+.legal-requisites li > span:first-child {
+    display: inline-block;
+    min-width: 180px;
+    color: var(--text-faint);
+}
+
+.legal-table-wrap {
+    overflow-x: auto;
+    margin: 1rem 0 1.5rem;
+}
+
+.legal-table {
+    width: 100%;
+    min-width: 620px;
+    border-collapse: collapse;
+    font-size: 0.9rem;
+}
+
+.legal-table th,
+.legal-table td {
+    padding: 0.6rem 0.75rem;
+    border: 1px solid var(--border);
+    text-align: left;
+    vertical-align: top;
+    color: var(--text-light);
+}
+
+.legal-table th {
+    color: var(--heading);
+    background: var(--surface-2);
+    font-weight: 600;
+}
+
+.legal-table code {
+    color: var(--accent-text);
+    white-space: nowrap;
+}
+
+.legal-operator-block {
+    margin-top: 2.5rem;
+    padding-top: 0.5rem;
+    border-top: 1px solid var(--border);
+}
+
+.legal-footer-links {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 0.35rem 0.7rem;
+    font-size: 0.8rem;
+}
+
+.legal-footer-separator {
+    color: var(--text-faint);
+}
+
+.cookie-notice {
+    position: fixed;
+    left: 16px;
+    right: 16px;
+    bottom: 16px;
+    z-index: 1080;
+    max-width: 1100px;
+    margin: 0 auto;
+    padding: 1rem 1.15rem;
+    background: var(--surface);
+    color: var(--text);
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+}
+
+.cookie-notice-content {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem 1.5rem;
+}
+
+.cookie-notice-text {
+    min-width: 0;
+}
+
+.cookie-notice-text strong {
+    display: inline-block;
+    margin-bottom: 0.2rem;
+    color: var(--heading);
+}
+
+.cookie-notice-text p {
+    margin: 0;
+    color: var(--text-light);
+    font-size: 0.88rem;
+    line-height: 1.55;
+}
+
+.cookie-link {
+    color: var(--accent-text);
+    text-decoration: underline;
+    text-underline-offset: 2px;
+    white-space: nowrap;
+}
+
+.cookie-notice-actions {
+    display: flex;
+    flex-shrink: 0;
+    gap: 0.5rem;
+}
+
+.cookie-settings-modal {
+    background: var(--surface);
+    color: var(--text);
+    border: 1px solid var(--border-strong);
+}
+
+.cookie-settings-modal .modal-header,
+.cookie-settings-modal .modal-footer {
+    border-color: var(--border);
+}
+
+.cookie-settings-modal .modal-title {
+    color: var(--heading);
+}
+
+.cookie-category {
+    padding: 0.85rem 0;
+    border-top: 1px solid var(--border);
+}
+
+.cookie-category .form-check-label {
+    color: var(--heading);
+}
+
+@media (max-width: 768px) {
+    .legal-requisites li > span:first-child {
+        display: block;
+        min-width: 0;
+        margin-bottom: 0.1rem;
+    }
+
+    .cookie-notice-content {
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    .cookie-notice-actions {
+        justify-content: flex-end;
+    }
+}

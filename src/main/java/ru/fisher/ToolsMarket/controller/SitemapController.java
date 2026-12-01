@@ -12,6 +12,7 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.ResponseBody;
 import org.springframework.web.bind.annotation.RestController;
+import ru.fisher.ToolsMarket.legal.LegalDocuments;
 import ru.fisher.ToolsMarket.service.CategoryService;
 import ru.fisher.ToolsMarket.service.ProductService;
 import ru.fisher.ToolsMarket.util.PathSegmentEncoder;
@@ -78,12 +79,16 @@ public class SitemapController {
         xml.append(homeUrl());
         urlCount++;
 
-        // 2. Категории
+        // 2. Правовые документы
+        xml.append(legalUrls());
+        urlCount += 3;
+
+        // 3. Категории
         List<Object[]> categories = categoryService.findAllForSitemap();
         xml.append(categoryUrls(categories));
         urlCount += categories.size();
 
-        // 3. Товары
+        // 4. Товары
         List<Object[]> products = productService.findAllForSitemap();
         xml.append(productUrls(products));
         urlCount += products.size();
@@ -100,6 +105,18 @@ public class SitemapController {
 
     private String homeUrl() {
         return url(baseUrl, "/", "1.0", "daily", Instant.now());
+    }
+
+    /** Правовые документы меняются редко, но должны попадать в индекс. */
+    private CharSequence legalUrls() {
+        Instant lastmod = LegalDocuments.PUBLICATION_DATE
+                .atStartOfDay(ZoneId.systemDefault())
+                .toInstant();
+
+        return new StringBuilder()
+                .append(url(baseUrl, "/legal/privacy-policy", "0.3", "monthly", lastmod))
+                .append(url(baseUrl, "/legal/personal-data-consent", "0.3", "monthly", lastmod))
+                .append(url(baseUrl, "/legal/cookie-policy", "0.3", "monthly", lastmod));
     }
 
     /** Секция категорий: по записи url(...) на строку выборки. */

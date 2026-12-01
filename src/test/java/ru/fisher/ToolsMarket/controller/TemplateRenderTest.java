@@ -173,6 +173,13 @@ class TemplateRenderTest {
     }
 
     @Test
+    void legalPagesRenderWithSiteCss() throws Exception {
+        assertPublicRenders("/legal/privacy-policy");
+        assertPublicRenders("/legal/personal-data-consent");
+        assertPublicRenders("/legal/cookie-policy");
+    }
+
+    @Test
     void adminPagesRenderWithSidebarCss() throws Exception {
         assertAdminRenders("/admin/users");
         assertAdminRenders("/admin/users/" + userId);
