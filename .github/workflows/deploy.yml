@@ -48,7 +48,7 @@ jobs:
           docker build -t ${{ env.IMAGE_NAME }}:latest .
           docker push ${{ env.IMAGE_NAME }}:latest
           
-          # Также пушим с тегом по коммиту (опционально)
+          # SHA-тег обязателен: по нему деплоит deploy job.
           docker tag ${{ env.IMAGE_NAME }}:latest ${{ env.IMAGE_NAME }}:${{ github.sha }}
           docker push ${{ env.IMAGE_NAME }}:${{ github.sha }}
 
@@ -134,25 +134,42 @@ jobs:
               nginx:alpine nginx -t
             echo '✅ Конфигурация nginx корректна'
           
+            # Деплоим immutable SHA-тег, а не latest: mutable-тег уже отдавал
+            # старый manifest, из-за чего контейнер оставался на прошлой версии.
+            # Pull делаем ДО down: если Docker Hub не отдал образ, сайт не упадёт.
+            export APP_IMAGE_TAG='${{ github.sha }}'
+            echo 'Обновляем Docker образ...'
+            for attempt in 1 2 3 4 5; do
+              if docker compose pull app; then
+                break
+              fi
+              echo Попытка \$attempt из 5 не удалась
+              if [ \$attempt -eq 5 ]; then
+                echo '❌ Не удалось скачать образ'
+                exit 1
+              fi
+              sleep 10
+            done
+            docker image inspect 'fisher48/tools-market-app:${{ github.sha }}' >/dev/null
+            echo '✅ Образ обновлен'
+
             # Останавливаем и удаляем старые контейнеры
             echo 'Останавливаем старые контейнеры...'
             docker compose down || true  # Игнорируем ошибки если нет контейнеров
-          
-            # Логинимся в Docker Hub (если нужно)
-            # echo '${{ secrets.DOCKER_PASSWORD }}' | docker login \
-            #   -u '${{ secrets.DOCKER_USERNAME }}' \
-            #   --password-stdin
-          
-            # Обновляем образ (Docker Hub публичный, логин не нужен)
-            echo 'Обновляем Docker образ...'
-            docker compose pull app
-            echo '✅ Образ обновлен'
           
             # Запускаем
             echo 'Запускаем сервисы...'
             docker compose up -d --remove-orphans
             echo '✅ Сервисы запущены'
           
+            # Проверяем, что контейнер запущен именно с нужным SHA-тегом
+            if ! docker inspect tools-market-app --format '{{.Config.Image}}' | grep -qx 'fisher48/tools-market-app:${{ github.sha }}'; then
+              echo '❌ Контейнер запущен не с тем образом:'
+              docker inspect tools-market-app --format '{{.Config.Image}}'
+              exit 1
+            fi
+            echo '✅ Контейнер использует нужный образ'
+
             # Проверяем
             echo 'Проверяем здоровье приложения...'
             sleep 30
