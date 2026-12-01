@@ -86,7 +86,8 @@ public class SecurityConfig {
                         .requestMatchers(
                                 "/", "/index", "/error",
                                 "/search/**", "/catalog/**", "/product/**",
-                                "/category/**", "/api/public/**"
+                                "/category/**", "/api/public/**",
+                                "/legal", "/legal/**"
                         ).permitAll()
 
                         // Точки входа для авторизации

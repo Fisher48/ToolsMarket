@@ -1,0 +1,91 @@
+<th:block th:fragment="cookie-notice">
+
+  <!-- Информационное уведомление: на сайте только технические cookie -->
+  <div id="cookieNotice" class="cookie-notice" role="dialog" aria-live="polite"
+       aria-label="Уведомление об использовании файлов Cookie" hidden>
+    <div class="cookie-notice-content">
+      <div class="cookie-notice-text">
+        <strong><i class="bi bi-cookie me-1" aria-hidden="true"></i>Файлы Cookie</strong>
+        <p class="mb-0">
+          Мы используем только технические cookie для работы сайта, авторизации и безопасности.
+          Аналитику и рекламные трекеры не используем.
+          <a th:href="@{/legal/cookie-policy}" class="cookie-link">Подробнее</a>
+        </p>
+      </div>
+      <div class="cookie-notice-actions">
+        <button type="button" class="btn btn-outline-secondary btn-sm" data-cookie-settings>
+          Настройки
+        </button>
+        <button type="button" class="btn btn-accent btn-sm" data-cookie-accept>
+          Понятно
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Настройки cookie: необязательных категорий сейчас нет -->
+  <div class="modal fade" id="cookieSettingsModal" tabindex="-1"
+       aria-labelledby="cookieSettingsTitle" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content cookie-settings-modal">
+        <div class="modal-header">
+          <h5 class="modal-title" id="cookieSettingsTitle">
+            <i class="bi bi-cookie me-2" aria-hidden="true"></i>Настройки Cookie
+          </h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Закрыть"></button>
+        </div>
+        <div class="modal-body">
+          <p class="small text-muted">
+            Сайт использует только технические cookie. Они необходимы для входа в аккаунт,
+            работы корзины, защиты форм и сохранения сессии. Отключить их без потери
+            работоспособности сайта нельзя.
+          </p>
+
+          <div class="cookie-category">
+            <div class="form-check form-switch">
+              <input class="form-check-input" type="checkbox" id="cookieNecessary" checked disabled>
+              <label class="form-check-label" for="cookieNecessary">
+                <strong>Необходимые</strong>
+              </label>
+            </div>
+            <p class="small text-muted mb-0">
+              Сессия, CSRF-защита, возврат после входа, «Запомнить меня», reCAPTCHA.
+            </p>
+          </div>
+
+          <div class="cookie-category">
+            <div class="form-check form-switch">
+              <input class="form-check-input" type="checkbox" id="cookieAnalytics" disabled>
+              <label class="form-check-label" for="cookieAnalytics">
+                <strong>Аналитические</strong>
+              </label>
+            </div>
+            <p class="small text-muted mb-0">Сейчас не используются.</p>
+          </div>
+
+          <div class="cookie-category">
+            <div class="form-check form-switch">
+              <input class="form-check-input" type="checkbox" id="cookieAdvertising" disabled>
+              <label class="form-check-label" for="cookieAdvertising">
+                <strong>Рекламные</strong>
+              </label>
+            </div>
+            <p class="small text-muted mb-0">Сейчас не используются.</p>
+          </div>
+
+          <p class="small mb-0">
+            Подробнее — в
+            <a th:href="@{/legal/cookie-policy}">Политике использования файлов Cookie</a>.
+          </p>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-accent btn-sm" data-cookie-accept>
+            Понятно
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script th:src="@{/js/cookie-consent.js(v=1)}"></script>
+</th:block>

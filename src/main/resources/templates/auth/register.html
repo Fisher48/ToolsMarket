@@ -166,6 +166,31 @@
                         </div>
                     </div>
 
+                    <!-- Согласие на обработку персональных данных -->
+                    <div class="form-check mb-2">
+                        <input class="form-check-input"
+                               type="checkbox"
+                               th:field="*{personalDataConsent}"
+                               th:classappend="${#fields.hasErrors('personalDataConsent')} ? 'is-invalid' : ''"
+                               id="personalDataConsent"
+                               required>
+                        <label class="form-check-label small" for="personalDataConsent">
+                            Я даю согласие на обработку моих персональных данных
+                            в целях регистрации личного кабинета и его использования
+                            на условиях
+                            <a th:href="@{/legal/personal-data-consent}"
+                               target="_blank" rel="noopener">Согласия на обработку персональных данных</a>.
+                        </label>
+                        <div class="invalid-feedback d-block"
+                             th:if="${#fields.hasErrors('personalDataConsent')}">
+                            <span th:errors="*{personalDataConsent}"></span>
+                        </div>
+                    </div>
+                    <p class="small text-muted mb-4">
+                        С <a th:href="@{/legal/privacy-policy}" target="_blank" rel="noopener">Политикой
+                        в отношении обработки персональных данных</a> ознакомлен(а).
+                    </p>
+
                     <!-- reCAPTCHA v2 блок -->
                     <div th:if="${captchaRequired and isRecaptchaV2}" class="mb-4">
                         <div class="alert alert-warning p-3">

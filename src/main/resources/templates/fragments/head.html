@@ -1,7 +1,7 @@
 <!-- Единый <head> для публичных страниц.
      Подключать так: <th:block th:replace="~{fragments/head :: head(title='...')}"></th:block>
      Здесь же подключаются тема (theme.js — до site.css, иначе будет вспышка)
-     и версия стилей (?v=3 — на проде статика отдаётся с max-age=365d). -->
+     и версия стилей (?v=4 — на проде статика отдаётся с max-age=365d). -->
 <th:block th:fragment="head(title)">
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -13,7 +13,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Oswald:wght@500;600;700&amp;display=swap" rel="stylesheet">
-    <link rel="stylesheet" th:href="@{/css/site.css(v=3)}">
+    <link rel="stylesheet" th:href="@{/css/site.css(v=4)}">
     <link rel="icon" th:href="@{/favicon.ico}" sizes="any">
     <link rel="icon" type="image/png" sizes="16x16" th:href="@{/favicon-16x16.png}">
     <link rel="icon" type="image/png" sizes="32x32" th:href="@{/favicon-32x32.png}">
