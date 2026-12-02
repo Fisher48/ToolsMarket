@@ -179,6 +179,7 @@ public class SupplierImportController {
                        RedirectAttributes flash) {
         try {
             itemService.act(id, itemId, action, price);
+            flash.addFlashAttribute("message", "Строка " + itemId + ": " + actionMessage(action));
         } catch (ImportValidationException e) {
             flash.addFlashAttribute("error", "Строка " + itemId + ": " + e.getMessage());
         }
@@ -339,6 +340,16 @@ public class SupplierImportController {
             parts.add("route=" + route.name());
         }
         return String.join("&", parts);
+    }
+
+    private static String actionMessage(String action) {
+        return switch (action == null ? "" : action) {
+            case "save" -> "цена сохранена";
+            case "approve" -> "утверждена";
+            case "reject" -> "отклонена";
+            case "reset" -> "сброшена";
+            default -> "изменения сохранены";
+        };
     }
 
     /** Адрес возврата берём только из безопасных символов: параметры фильтра и страница. */

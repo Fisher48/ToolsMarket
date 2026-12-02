@@ -86,6 +86,7 @@ class SupplierImportControllerTest {
     private void stubJobPage(ImportJobStatus status) {
         ImportItem existing = item(1, ImportDecision.NEEDS_APPROVAL);
         existing.setProductId(15L);
+        existing.setApproved(true);
         ImportItem created = item(2, ImportDecision.NEW_NEEDS_APPROVAL);
         created.setCategoryProposal(CategoryProposal.under(106L, "Зубила"));
         ImportItem manual = item(3, ImportDecision.MANUAL_PRICE);
@@ -119,6 +120,7 @@ class SupplierImportControllerTest {
                 .andExpect(content().string(Matchers.containsString("AllProducts.xlsx")))
                 .andExpect(content().string(Matchers.containsString("Молоток слесарный 600 г")))
                 .andExpect(content().string(Matchers.containsString("Нужно согласовать")))
+                .andExpect(content().string(Matchers.containsString("утверждено")))
                 .andExpect(content().string(Matchers.containsString("«Зубила»")))
                 .andExpect(content().string(Matchers.containsString("Слесарный инструмент")))
                 .andExpect(content().string(Matchers.containsString("Почему не найдено")))
@@ -225,6 +227,20 @@ class SupplierImportControllerTest {
                 .andExpect(status().is3xxRedirection())
                 .andExpect(redirectedUrl("/admin/supplier-import/7?decision=MANUAL_PRICE&page=1"))
                 .andExpect(flash().attributeExists("error"));
+    }
+
+    @Test
+    @WithMockUser(roles = "ADMIN")
+    void successfulItemActionShowsMessage() throws Exception {
+        mockMvc.perform(post("/admin/supplier-import/7/items/3")
+                        .param("action", "approve")
+                        .param("returnQuery", "decision=NEEDS_APPROVAL&page=0")
+                        .with(csrf()))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/admin/supplier-import/7?decision=NEEDS_APPROVAL&page=0"))
+                .andExpect(flash().attribute("message", Matchers.containsString("утверждена")));
+
+        verify(itemService).act(7L, 3L, "approve", null);
     }
 
     @Test

@@ -259,6 +259,10 @@
                                     <span class="badge mt-1" th:classappend="'bg-' + ${r.item().decision.badge}"
                                           th:text="${r.item().decision.label}">Решение</span>
                                 </div>
+                                <div class="mt-1 d-flex gap-1">
+                                    <span th:if="${r.item().approved}" class="badge bg-success">утверждено</span>
+                                    <span th:if="${r.item().rejected}" class="badge bg-danger">отклонено</span>
+                                </div>
                                 <div th:if="${r.item().appliedAt != null}" class="small text-success">применено</div>
                             </td>
                             <td th:text="${r.item().currentPrice != null} ? ${#numbers.formatDecimal(r.item().currentPrice, 1, 'WHITESPACE', 2, 'COMMA')} : '—'">0</td>

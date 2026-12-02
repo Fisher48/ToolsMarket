@@ -232,6 +232,49 @@ class SupplierImportServiceTest {
     }
 
     @Test
+    void runApplyRetriesApplyErrorsButLeavesSearchErrors() throws IOException {
+        ImportJob job = create("Щетка угольная");
+
+        ImportItem applyError = new ImportItem();
+        applyError.setJobId(job.getId());
+        applyError.setRowNum(12);
+        applyError.setRawText("IMPORTTEST-S3 Новый товар после ошибки");
+        applyError.setStatus(ImportItemStatus.ERROR);
+        applyError.setMessage("Не применено: duplicate key uk_attribute_category_name");
+        applyError.setDecision(ImportDecision.NEW);
+        applyError.setSku("IMPORTTEST-S3");
+        applyError.setName("Новый товар после ошибки");
+        applyError.setFinalPrice(new BigDecimal("10.00"));
+        applyError.setProposedPrice(new BigDecimal("10.00"));
+        items.save(applyError);
+
+        ImportItem searchError = new ImportItem();
+        searchError.setJobId(job.getId());
+        searchError.setRowNum(13);
+        searchError.setRawText("IMPORTTEST-S4 Ошибка поиска");
+        searchError.setStatus(ImportItemStatus.ERROR);
+        searchError.setMessage("HTTP 403");
+        searchError.setDecision(ImportDecision.NEW);
+        searchError.setSku("IMPORTTEST-S4");
+        searchError.setName("Ошибка поиска");
+        items.save(searchError);
+
+        service.startApply(job.getId(), 5L);
+        service.runApply(job.getId(), 5L);
+
+        assertThat(products.existsBySku("IMPORTTEST-S3")).isTrue();
+        ImportItem retried = items.findById(applyError.getId()).orElseThrow();
+        assertThat(retried.getStatus()).isEqualTo(ImportItemStatus.FOUND);
+        assertThat(retried.getMessage()).isNull();
+        assertThat(retried.getAppliedAt()).isNotNull();
+
+        ImportItem untouched = items.findById(searchError.getId()).orElseThrow();
+        assertThat(untouched.getStatus()).isEqualTo(ImportItemStatus.ERROR);
+        assertThat(untouched.getMessage()).isEqualTo("HTTP 403");
+        assertThat(products.existsBySku("IMPORTTEST-S4")).isFalse();
+    }
+
+    @Test
     void interruptedJobsAreRecoveredOnStartup() throws IOException {
         ImportJob running = create("1010-02-FR0600 Молоток Sturm!");
         ImportJob applying = create("Щетка угольная");

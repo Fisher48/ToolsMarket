@@ -104,6 +104,71 @@ class ProductAttributeWriterTest {
     }
 
     @Test
+    void reusesExistingAttributeWhenUnitDiffersOnlyInFormatting() {
+        Category category = category();
+        Attribute capacity = attribute(category, "Емкость аккумулятора", "А*ч", 1);
+        Product product = product(category);
+
+        int changes = writer.write(product, category,
+                List.of(new SpecValue("Емкость аккумулятора", "Ач", "2")), Mode.REPLACE);
+
+        assertThat(changes).isEqualTo(1);
+        assertThat(attributes.findByCategoryIdOrderBySortOrder(category.getId())).hasSize(1);
+        assertThat(valueOf(product, capacity)).isEqualTo("2");
+    }
+
+    @Test
+    void createsSeparateAttributeWhenUnitsReallyDiffer() {
+        Category category = category();
+        Attribute millimeters = attribute(category, "Габариты без упаковки", "мм", 1);
+        Product product = product(category);
+
+        int changes = writer.write(product, category,
+                List.of(new SpecValue("Габариты без упаковки", "см", "42х19х20,5")), Mode.REPLACE);
+
+        List<Attribute> all = attributes.findByCategoryIdOrderBySortOrder(category.getId());
+        Attribute centimeters = all.stream()
+                .filter(a -> a.getName().equals("Габариты без упаковки (см)"))
+                .findFirst().orElseThrow();
+
+        assertThat(changes).isEqualTo(1);
+        assertThat(all).hasSize(2);
+        assertThat(millimeters.getUnit()).isEqualTo("мм");
+        assertThat(centimeters.getUnit()).isEqualTo("см");
+        assertThat(valueOf(product, centimeters)).isEqualTo("42х19х20,5");
+        assertThat(valueOf(product, millimeters)).isNull();
+    }
+
+    @Test
+    void doesNotDoubleParenthesesWhenIncomingUnitHasThem() {
+        Category category = category();
+        attribute(category, "Габариты без упаковки", "мм", 1);
+        Product product = product(category);
+
+        writer.write(product, category,
+                List.of(new SpecValue("Габариты без упаковки", "(ДхШхВ, см)", "42х19х20,5")), Mode.REPLACE);
+
+        assertThat(attributes.findByCategoryIdOrderBySortOrder(category.getId()))
+                .extracting(Attribute::getName)
+                .contains("Габариты без упаковки (ДхШхВ, см)")
+                .doesNotContain("Габариты без упаковки ((ДхШхВ, см))");
+    }
+
+    @Test
+    void secondRunWithDifferentUnitDoesNotCreateDuplicate() {
+        Category category = category();
+        attribute(category, "Габариты без упаковки", "мм", 1);
+        Product product = product(category);
+        List<SpecValue> specs = List.of(new SpecValue("Габариты без упаковки", "см", "42х19х20,5"));
+
+        writer.write(product, category, specs, Mode.REPLACE);
+        int second = writer.write(product, category, specs, Mode.REPLACE);
+
+        assertThat(second).isZero();
+        assertThat(attributes.findByCategoryIdOrderBySortOrder(category.getId())).hasSize(2);
+    }
+
+    @Test
     void newAttributesContinueAfterExistingSortOrder() {
         Category category = category();
         attribute(category, "Цвет", null, 7);

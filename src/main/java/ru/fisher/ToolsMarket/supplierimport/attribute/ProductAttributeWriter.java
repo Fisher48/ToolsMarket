@@ -59,14 +59,7 @@ public class ProductAttributeWriter {
                 if (mode == Mode.FILL_EXISTING_ATTRIBUTES) {
                     continue;
                 }
-                attribute = attributeRepository.save(Attribute.builder()
-                        .name(spec.name().trim())
-                        .unit(blankToNull(spec.unit()))
-                        .type(AttributeType.STRING)
-                        .category(category)
-                        .sortOrder(++sortOrder)
-                        .build());
-                attributes.add(attribute);
+                attribute = createAttribute(category, attributes, spec, ++sortOrder);
             }
             // Две характеристики карточки легли на один атрибут: первая побеждает, пара (товар, атрибут) уникальна.
             if (!usedAttributeIds.add(attribute.getId())) {
@@ -75,6 +68,36 @@ public class ProductAttributeWriter {
             changes += putValue(product, attribute, truncate(spec.value().trim()), mode);
         }
         return changes;
+    }
+
+    /**
+     * Создаёт атрибут, не нарушая уникальность {@code (category_id, name)}. Если такое имя уже есть с другой
+     * единицей, единица добавляется в имя: «Габариты без упаковки (см)». Unit существующего атрибута не меняется.
+     */
+    private Attribute createAttribute(Category category, List<Attribute> attributes, SpecValue spec, int sortOrder) {
+        String name = spec.name().trim();
+        String unit = blankToNull(spec.unit());
+        String foldedName = AttributeMatcher.fold(name);
+        boolean sameNameExists = attributes.stream()
+                .anyMatch(a -> AttributeMatcher.fold(a.getName()).equals(foldedName));
+        if (sameNameExists && unit != null) {
+            name = attributeNameWithUnit(name, unit);
+        }
+        Attribute attribute = attributeRepository.save(Attribute.builder()
+                .name(name)
+                .unit(unit)
+                .type(AttributeType.STRING)
+                .category(category)
+                .sortOrder(sortOrder)
+                .build());
+        attributes.add(attribute);
+        return attribute;
+    }
+
+    private static String attributeNameWithUnit(String name, String unit) {
+        return unit.startsWith("(") && unit.endsWith(")")
+                ? name + " " + unit
+                : name + " (" + unit + ")";
     }
 
     private int putValue(Product product, Attribute attribute, String value, Mode mode) {

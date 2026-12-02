@@ -39,8 +39,26 @@ class AttributeMatcherTest {
     }
 
     @Test
+    void matchesUnitWrittenInDifferentFormat() {
+        List<Attribute> existing = List.of(
+                attr(1, "Емкость аккумулятора", "А*ч"),
+                attr(2, "Емкость аккумулятора", " (Ач)"),
+                attr(3, "Уровень шума", " (дБ)"),
+                attr(4, "Мощность", "(кВт)"),
+                attr(5, "Зарядный ток", "(А)"));
+
+        assertThat(matchedId(existing, "Емкость аккумулятора", "Ач")).isEqualTo(1L);
+        assertThat(matchedId(List.of(attr(6, "Емкость аккумулятора", " (Ач)")),
+                "Емкость аккумулятора", "А*ч")).isEqualTo(6L);
+        assertThat(matchedId(existing, "Уровень шума", "дБ")).isEqualTo(3L);
+        assertThat(matchedId(existing, "Мощность", "кВт")).isEqualTo(4L);
+        assertThat(matchedId(existing, "Зарядный ток", "А")).isEqualTo(5L);
+    }
+
+    @Test
     void doesNotMatchSameNameWithDifferentUnits() {
         assertThat(matchedId(List.of(attr(1, "Мощность", "Вт")), "Мощность", "л.с.")).isNull();
+        assertThat(matchedId(List.of(attr(2, "Габариты", "мм")), "Габариты", "см")).isNull();
     }
 
     @Test

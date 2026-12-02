@@ -21,6 +21,18 @@ public interface ImportItemRepository extends JpaRepository<ImportItem, Long>, J
 
     List<ImportItem> findByJobIdAndStatusAndAppliedAtIsNullOrderByRowNumAsc(Long jobId, ImportItemStatus status);
 
+    /**
+     * Позиции для «Применить»: найденные и ранее упавшие именно при применении. Поисковые ошибки
+     * (нет карточки, 403, занятый артикул) сюда не попадают — их возвращает «Повторить ошибки».
+     */
+    @Query("SELECT i FROM ImportItem i WHERE i.jobId = :jobId AND i.appliedAt IS NULL "
+            + "AND (i.status = :found OR (i.status = :error AND i.message LIKE :applyErrorPrefix)) "
+            + "ORDER BY i.rowNum ASC")
+    List<ImportItem> findForApply(@Param("jobId") Long jobId,
+                                  @Param("found") ImportItemStatus found,
+                                  @Param("error") ImportItemStatus error,
+                                  @Param("applyErrorPrefix") String applyErrorPrefix);
+
     List<ImportItem> findByJobIdAndDecisionOrderByRowNumAsc(Long jobId, ImportDecision decision);
 
     List<ImportItem> findByJobIdAndStatusOrderByRowNumAsc(Long jobId, ImportItemStatus status);

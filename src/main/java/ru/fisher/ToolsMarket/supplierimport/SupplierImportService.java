@@ -30,6 +30,7 @@ import java.util.Optional;
 public class SupplierImportService {
 
     private static final int MAX_ERROR_LENGTH = 1000;
+    private static final String APPLY_ERROR_PREFIX = "Не применено:";
 
     private final ExcelListReader reader;
     private final RowClassifier classifier;
@@ -157,10 +158,19 @@ public class SupplierImportService {
     public void runApply(Long jobId, Long userId) {
         try {
             ItemApplier.Context context = new ItemApplier.Context();
-            for (ImportItem item : items.findByJobIdAndStatusAndAppliedAtIsNullOrderByRowNumAsc(
-                    jobId, ImportItemStatus.FOUND)) {
+            for (ImportItem item : items.findForApply(jobId, ImportItemStatus.FOUND, ImportItemStatus.ERROR,
+                    APPLY_ERROR_PREFIX + "%")) {
+                String previousApplyError = item.getStatus() == ImportItemStatus.ERROR ? item.getMessage() : null;
+                if (previousApplyError != null) {
+                    item.setStatus(ImportItemStatus.FOUND);
+                    item.setMessage(null);
+                }
                 if (ItemApplier.isApplicable(item)) {
                     applier.apply(item, userId, context);
+                    items.save(item);
+                } else if (previousApplyError != null) {
+                    item.setStatus(ImportItemStatus.ERROR);
+                    item.setMessage(previousApplyError);
                     items.save(item);
                 }
             }

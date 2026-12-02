@@ -8,7 +8,8 @@ import java.util.Optional;
 
 /**
  * Ищет среди атрибутов категории тот, под который ложится характеристика с сайта поставщика.
- * Регистр, «ё» и лишние пробелы не важны. Порядок поиска, от строгого к мягкому:
+ * Регистр, «ё» и лишние пробелы не важны. Единицы сравниваются без внешних скобок и звёздочки:
+ * «А*ч», «Ач» и «(Ач)» — одна и та же единица. Порядок поиска, от строгого к мягкому:
  * <ol>
  *   <li>совпали имя и единица;</li>
  *   <li>единица записана в имени существующего атрибута: «Вес, кг» или «Вес (кг)»;</li>
@@ -26,10 +27,10 @@ public final class AttributeMatcher {
             return Optional.empty();
         }
         String nameKey = fold(name);
-        String unitKey = fold(unit);
+        String unitKey = foldUnit(unit);
 
         for (Attribute a : existing) {
-            if (fold(a.getName()).equals(nameKey) && fold(a.getUnit()).equals(unitKey)) {
+            if (fold(a.getName()).equals(nameKey) && foldUnit(a.getUnit()).equals(unitKey)) {
                 return Optional.of(a);
             }
         }
@@ -44,7 +45,7 @@ public final class AttributeMatcher {
             }
         }
         for (Attribute a : existing) {
-            if (fold(a.getName()).equals(nameKey) && (fold(a.getUnit()).isEmpty() || unitKey.isEmpty())) {
+            if (fold(a.getName()).equals(nameKey) && (foldUnit(a.getUnit()).isEmpty() || unitKey.isEmpty())) {
                 return Optional.of(a);
             }
         }
@@ -56,5 +57,13 @@ public final class AttributeMatcher {
             return "";
         }
         return s.toLowerCase(Locale.ROOT).replace('ё', 'е').replace('\u00A0', ' ').replaceAll("\\s+", " ").trim();
+    }
+
+    static String foldUnit(String s) {
+        String folded = fold(s);
+        while (folded.length() > 1 && folded.startsWith("(") && folded.endsWith(")")) {
+            folded = folded.substring(1, folded.length() - 1).trim();
+        }
+        return folded.replace("*", "").replaceAll("\\s+", " ").trim();
     }
 }
