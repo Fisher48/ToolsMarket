@@ -81,8 +81,8 @@ class LegalPagesTest {
                 .andExpect(content().string(containsString("Ветров Денис Олегович")))
                 .andExpect(content().string(containsString("481304456102")))
                 .andExpect(content().string(containsString("325480000003202")))
-                .andExpect(content().string(containsString("+7 (900) 600-94-70")))
-                .andExpect(content().string(containsString("tel:+79006009470")))
+                .andExpect(content().string(containsString("+7 (929) 012-18-18")))
+                .andExpect(content().string(containsString("tel:+79290121818")))
                 .andExpect(content().string(containsString("01.12.2026")))
                 .andExpect(content().string(containsString("1.0")));
     }
@@ -94,8 +94,8 @@ class LegalPagesTest {
                 .andExpect(content().string(containsString("Ветров Денис Олегович")))
                 .andExpect(content().string(containsString("481304456102")))
                 .andExpect(content().string(containsString("325480000003202")))
-                .andExpect(content().string(containsString("+7 (900) 600-94-70")))
-                .andExpect(content().string(containsString("tel:+79006009470")))
+                .andExpect(content().string(containsString("+7 (929) 012-18-18")))
+                .andExpect(content().string(containsString("tel:+79290121818")))
                 .andExpect(content().string(containsString("01.12.2026")))
                 .andExpect(content().string(containsString("1.0")));
     }

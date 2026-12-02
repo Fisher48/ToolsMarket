@@ -21,8 +21,8 @@ public final class LegalDocuments {
     public static final String OPERATOR_ADDRESS =
             "398513, Липецкая обл., Липецкий р-н, с. Частая Дубрава, ул. Острякова, д. 15, кв. 1";
     public static final String OPERATOR_EMAIL = "toolsmarket48@yandex.ru";
-    public static final String OPERATOR_PHONE = "+7 (900) 600-94-70";
-    public static final String OPERATOR_PHONE_HREF = "+79006009470";
+    public static final String OPERATOR_PHONE = "+7 (929) 012-18-18";
+    public static final String OPERATOR_PHONE_HREF = "+79290121818";
 
     public static final LocalDate PUBLICATION_DATE = LocalDate.of(2026, 12, 1);
     public static final String DOCUMENT_VERSION = "1.0";
