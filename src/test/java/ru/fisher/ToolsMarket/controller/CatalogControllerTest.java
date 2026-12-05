@@ -8,10 +8,17 @@ import org.springframework.test.context.ContextConfiguration;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Transactional;
 import ru.fisher.ToolsMarket.PostgresTestConfig;
+import ru.fisher.ToolsMarket.models.Category;
 import ru.fisher.ToolsMarket.models.Product;
 import ru.fisher.ToolsMarket.repository.ProductRepository;
+import ru.fisher.ToolsMarket.service.CategoryService;
+import ru.fisher.ToolsMarket.service.ProductService;
 
 import java.math.BigDecimal;
+import java.time.Instant;
+import java.util.HashSet;
+import java.util.Set;
+import java.util.UUID;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
@@ -28,6 +35,12 @@ class CatalogControllerTest {
 
     @Autowired
     private ProductRepository productRepository;
+
+    @Autowired
+    private CategoryService categoryService;
+
+    @Autowired
+    private ProductService productService;
 
     @Test
     void truncatedUrlRedirectsToCanonical() throws Exception {
@@ -52,6 +65,27 @@ class CatalogControllerTest {
     void noMatchReturns404() throws Exception {
         mockMvc.perform(get("/product/no-such-product-"))
                 .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void hugeCategoryPageRedirectsToLastPageInsteadOf500() throws Exception {
+        String suffix = UUID.randomUUID().toString().substring(0, 8);
+        Category category = categoryService.saveEntity(Category.builder()
+                .title("cat-" + suffix)
+                .name("Категория " + suffix)
+                .description("Описание")
+                .sortOrder(0)
+                .createdAt(Instant.now())
+                .build());
+
+        Product product = product("test_tovar-" + suffix);
+        product.setCategories(new HashSet<>(Set.of(category)));
+        productService.saveEntity(product);
+
+        mockMvc.perform(get("/category/" + category.getTitle()).param("page", "344043320"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(header().string("Location",
+                        "/category/" + category.getTitle() + "?page=0&sort=name_asc"));
     }
 
     private Product product(String title) {

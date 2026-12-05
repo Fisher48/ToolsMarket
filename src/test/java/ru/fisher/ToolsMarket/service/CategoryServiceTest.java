@@ -140,6 +140,17 @@ class CategoryServiceTest {
         assertThat(pageData.getTotalElements()).isEqualTo(2);
     }
 
+    @Test
+    void hugePageNumberIsClampedInsteadOfOverflowingOffset() {
+        for (int page : new int[]{344_043_320, Integer.MAX_VALUE}) {
+            CategoryPageData pageData = categoryService.getCategoryPage(
+                    category.getTitle(), null, "name_asc", page, 12);
+
+            assertThat(pageData.getTotalElements()).isEqualTo(2);
+            assertThat(pageData.getProducts().getContent()).isNotEmpty();
+        }
+    }
+
     private long countCarts() {
         Long count = jdbc.queryForObject("SELECT COUNT(*) FROM cart WHERE user_id = ?",
                 new Object[]{user.getId()}, Long.class);

@@ -24,13 +24,18 @@ public class CategoryJdbcRepository {
             int page,
             int size) {
 
-        // 1. Получаем товары с пагинацией
-        List<ProductCardDto> products = findProducts(categoryId, userId, sort, page, size);
-
-        // 2. Получаем общее количество
+        // 1. Считаем общее количество и ограничиваем страницу последней.
+        // Без этого page * size переполняет int на больших значениях из query.
         long total = countProductsByCategory(categoryId);
+        long totalPages = size > 0 ? (total + size - 1) / size : 0;
+        int safePage = totalPages == 0
+                ? 0
+                : (int) Math.min(Math.max((long) page, 0), totalPages - 1);
 
-        return new PageImpl<>(products, PageRequest.of(page, size), total);
+        // 2. Получаем товары с пагинацией
+        List<ProductCardDto> products = findProducts(categoryId, userId, sort, safePage, size);
+
+        return new PageImpl<>(products, PageRequest.of(safePage, size), total);
     }
 
     /**
@@ -81,10 +86,11 @@ public class CategoryJdbcRepository {
     """, orderBy);
 
         String userType = userId != null ? getUserType(userId) : "REGULAR";
+        long offset = (long) page * size;
 
         return jdbcTemplate.query(
                 productsSql,
-                new Object[]{userType, userId, categoryId, size, page * size},
+                new Object[]{userType, userId, categoryId, size, offset},
                 (rs, rowNum) -> ProductCardDto.builder()
                         .id(rs.getLong("id"))
                         .title(rs.getString("title"))
