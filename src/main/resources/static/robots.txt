@@ -11,4 +11,9 @@ Disallow: /order/
 # API no index
 Disallow: /api/
 
+# Crawler noise
+Disallow: /auth/null
+Disallow: /category/null
+Disallow: /product/null
+
 Sitemap: https://18wolt.ru/sitemap.xml
