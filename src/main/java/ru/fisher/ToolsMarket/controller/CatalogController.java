@@ -1,5 +1,6 @@
 package ru.fisher.ToolsMarket.controller;
 
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.constraints.Min;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.BeanUtils;
@@ -27,6 +28,7 @@ import ru.fisher.ToolsMarket.service.CategoryService;
 import ru.fisher.ToolsMarket.service.CurrentUserService;
 import ru.fisher.ToolsMarket.service.ProductService;
 import ru.fisher.ToolsMarket.util.PathSegmentEncoder;
+import ru.fisher.ToolsMarket.util.UserAgentUtils;
 
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
@@ -84,6 +86,7 @@ public class CatalogController {
     @GetMapping("/product/{title}")
     public Object product(@PathVariable String title,
                           @AuthenticationPrincipal UserDetails userDetails,
+                          HttpServletRequest request,
                           Model model) {
 
         User user = null;
@@ -110,8 +113,10 @@ public class CatalogController {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Товар не найден");
         }
 
-        // --- Увеличиваем счетчик просмотров ---
-        productService.incrementProductViews(title);
+        // --- Увеличиваем счетчик просмотров (ботов не считаем) ---
+        if (!UserAgentUtils.isBot(request.getHeader("User-Agent"))) {
+            productService.incrementProductViews(title);
+        }
 
         // Проверка товара в корзине
         boolean isInCart = false;

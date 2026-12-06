@@ -20,6 +20,8 @@ import java.util.HashSet;
 import java.util.Set;
 import java.util.UUID;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -109,12 +111,39 @@ class CatalogControllerTest {
                         "/category/" + category.getTitle() + "?page=0&sort=name_asc"));
     }
 
+    @Test
+    void humanViewIncrementsProductViews() throws Exception {
+        Product saved = productRepository.save(product("views_human"));
+
+        mockMvc.perform(get("/product/" + saved.getTitle())
+                        .with(csrf())
+                        .header("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
+                                + "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"))
+                .andExpect(status().isOk());
+
+        assertEquals(1L, productRepository.findByTitle(saved.getTitle()).orElseThrow().getViews());
+    }
+
+    @Test
+    void botViewDoesNotIncrementProductViews() throws Exception {
+        Product saved = productRepository.save(product("views_bot"));
+
+        mockMvc.perform(get("/product/" + saved.getTitle())
+                        .with(csrf())
+                        .header("User-Agent",
+                                "Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)"))
+                .andExpect(status().isOk());
+
+        assertEquals(0L, productRepository.findByTitle(saved.getTitle()).orElseThrow().getViews());
+    }
+
     private Product product(String title) {
         Product p = new Product();
         p.setTitle(title);
         p.setSku("SKU-" + title.hashCode());
         p.setName("Test");
         p.setPrice(BigDecimal.ONE);
+        p.setCurrency("RUB");
         p.setActive(true);
         return p;
     }
