@@ -23,6 +23,7 @@ import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 import java.time.LocalDateTime;
 import java.util.HashMap;
+import java.util.Locale;
 import java.util.Map;
 
 @ControllerAdvice
@@ -238,11 +239,14 @@ public class GlobalExceptionHandler {
         String userAgent = request.getHeader("User-Agent");
         String referer = request.getHeader("Referer");
 
-        if (status == HttpStatus.NOT_FOUND) {
-            // 404 — бот-шум (краулеры, сканеры), а не ошибка приложения.
-            // Уровень INFO, чтобы не засорять WARN; IP/UA/Referer — чтобы видеть источник.
-            log.info("404 {}: {} | ip={} ua={} ref={}",
-                    request.getRequestURI(), reason, ip, userAgent, referer);
+        if (status == HttpStatus.NOT_FOUND || status == HttpStatus.GONE) {
+            if (isBot(userAgent)) {
+                log.debug("{} {}: {} | ip={} ua={} ref={}",
+                        status.value(), request.getRequestURI(), reason, ip, userAgent, referer);
+            } else {
+                log.info("{} {}: {} | ip={} ua={} ref={}",
+                        status.value(), request.getRequestURI(), reason, ip, userAgent, referer);
+            }
         } else {
             log.warn("{} {}: {} | ip={} ua={} ref={}",
                     status.value(), request.getRequestURI(), reason, ip, userAgent, referer);
@@ -377,6 +381,14 @@ public class GlobalExceptionHandler {
         return mav;
     }
 
+    private boolean isBot(String userAgent) {
+        if (userAgent == null || userAgent.isBlank()) {
+            return false;
+        }
+        String lower = userAgent.toLowerCase(Locale.ROOT);
+        return lower.contains("bot") || lower.contains("crawler") || lower.contains("spider");
+    }
+
     private String defaultMessage(HttpStatus status) {
         return switch (status.value()) {
             case 400 -> "Неверный запрос";
@@ -384,6 +396,7 @@ public class GlobalExceptionHandler {
             case 403 -> "Доступ запрещен";
             case 404 -> "Страница не найдена";
             case 405 -> "Метод не поддерживается";
+            case 410 -> "Товар больше не продаётся";
             case 500 -> "Внутренняя ошибка сервера";
             default -> "Ошибка " + status.value();
         };

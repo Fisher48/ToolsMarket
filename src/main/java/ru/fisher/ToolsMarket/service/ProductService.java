@@ -344,6 +344,34 @@ public class ProductService {
         return exact.size() == 1 ? exact.get(0) : null;
     }
 
+    public boolean isLegacyProductUrl(String title) {
+        return title != null
+                && !title.endsWith("-")
+                && title.chars().anyMatch(ch -> Character.isDigit(ch) || Character.isUpperCase(ch));
+    }
+
+    public String findCanonicalTitleForLegacySkuUrl(String title) {
+        if (!isLegacyProductUrl(title)) {
+            return null;
+        }
+
+        Set<String> candidates = new LinkedHashSet<>();
+        int hyphen = title.lastIndexOf('-');
+        while (hyphen > 0) {
+            candidates.add(title.substring(0, hyphen));
+            hyphen = title.lastIndexOf('-', hyphen - 1);
+        }
+        if (candidates.isEmpty()) {
+            return null;
+        }
+
+        Set<String> existing = new HashSet<>(productRepository.findTitlesByTitleIn(candidates));
+        return candidates.stream()
+                .filter(existing::contains)
+                .findFirst()
+                .orElse(null);
+    }
+
     public List<Object[]> findAllForSitemap() {
         return productRepository.findAllForSitemap();
     }

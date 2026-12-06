@@ -90,6 +90,7 @@ public class CustomErrorController implements ErrorController {
             case 404 -> "Страница не найдена";
             case 405 -> "Метод не поддерживается";
             case 408 -> "Время запроса истекло";
+            case 410 -> "Товар больше не продаётся";
             case 500 -> "Внутренняя ошибка сервера";
             case 503 -> "Сервис временно недоступен";
             default -> "Ошибка " + statusCode;

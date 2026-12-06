@@ -53,6 +53,27 @@ class CatalogControllerTest {
     }
 
     @Test
+    void legacySkuUrlRedirectsToCanonical() throws Exception {
+        productRepository.save(product("test_legacy_tovar"));
+
+        mockMvc.perform(get("/product/test_legacy_tovar-OLD-SKU"))
+                .andExpect(status().isMovedPermanently())
+                .andExpect(header().string("Location", "/product/test_legacy_tovar"));
+    }
+
+    @Test
+    void legacyUnknownProductUrlReturns410() throws Exception {
+        mockMvc.perform(get("/product/no-such-product-123"))
+                .andExpect(status().isGone());
+    }
+
+    @Test
+    void plainUnknownProductUrlReturns404() throws Exception {
+        mockMvc.perform(get("/product/no-such-product"))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
     void ambiguousPrefixReturns404() throws Exception {
         productRepository.save(product("test_tovar-СКЛАД1"));
         productRepository.save(product("test_tovar-СКЛАД2"));

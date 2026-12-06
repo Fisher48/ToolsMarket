@@ -94,14 +94,18 @@ public class CatalogController {
         ProductDto product = productService.findByTitleWithDiscounts(title, user).orElse(null);
 
         if (product == null) {
-            // Клиент обрезал URL на границе ASCII/не-ASCII (кириллический SKU отброшен).
-            // По префиксу ровно один товар — редиректим на канонический URL.
             String canonical = productService.findCanonicalTitleForTruncatedUrl(title);
+            if (canonical == null) {
+                canonical = productService.findCanonicalTitleForLegacySkuUrl(title);
+            }
             if (canonical != null) {
                 return ResponseEntity.status(HttpStatus.MOVED_PERMANENTLY)
                         .header(HttpHeaders.LOCATION,
                                 "/product/" + pathSegmentEncoder.encode(canonical))
                         .build();
+            }
+            if (productService.isLegacyProductUrl(title)) {
+                throw new ResponseStatusException(HttpStatus.GONE, "Товар больше не продаётся");
             }
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Товар не найден");
         }

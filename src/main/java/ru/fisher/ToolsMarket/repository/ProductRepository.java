@@ -29,6 +29,9 @@ public interface ProductRepository extends JpaRepository<Product, Long>, JpaSpec
     @Query("SELECT p.title FROM Product p WHERE p.title LIKE :prefix || '%'")
     List<String> findTitlesByPrefix(@Param("prefix") String prefix);
 
+    @Query("SELECT p.title FROM Product p WHERE p.title IN :titles")
+    List<String> findTitlesByTitleIn(@Param("titles") Collection<String> titles);
+
     @Query("SELECT p.title as title, p.createdAt as createdAt, p.updatedAt as updatedAt FROM Product p")
     List<Object[]> findAllForSitemap();
 
