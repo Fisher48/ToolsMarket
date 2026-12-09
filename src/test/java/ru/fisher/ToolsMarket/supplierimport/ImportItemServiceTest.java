@@ -11,6 +11,7 @@ import ru.fisher.ToolsMarket.models.Category;
 import ru.fisher.ToolsMarket.models.Product;
 import ru.fisher.ToolsMarket.repository.CategoryRepository;
 import ru.fisher.ToolsMarket.repository.ProductRepository;
+import ru.fisher.ToolsMarket.supplierimport.category.CategoryProvisioner;
 import ru.fisher.ToolsMarket.supplierimport.category.CategoryResolution;
 import ru.fisher.ToolsMarket.supplierimport.model.*;
 import ru.fisher.ToolsMarket.supplierimport.repository.ImportItemRepository;
@@ -336,6 +337,109 @@ class ImportItemServiceTest {
     }
 
     @Test
+    void proposalParentOptionsIncludesAnyCategoryWithoutProductsExceptOther() {
+        Category root = category("Импорттест родитель", "importtest_parent_root", null);
+        Category branch = category("Импорттест ветка", "importtest_parent_branch", root);
+        Category nested = category("Импорттест вложенная", "importtest_parent_nested", branch);
+        Category occupied = category("Импорттест занятая", "importtest_parent_occupied", root);
+        Category other = otherCategory();
+        Product product = new Product();
+        product.setSku("IMPORTTEST-PARENT-P1");
+        product.setName("Занятая категория");
+        product.setTitle("importtest-parent-p1");
+        product.setPrice(BigDecimal.ONE);
+        product.getCategories().add(occupied);
+        products.saveAndFlush(product);
+
+        List<ImportItemService.CategoryOption> options = service.proposalParentOptions();
+        List<Long> ids = options.stream().map(ImportItemService.CategoryOption::id).toList();
+
+        assertThat(ids).contains(root.getId(), branch.getId(), nested.getId())
+                .doesNotContain(occupied.getId(), other.getId());
+        assertThat(options).filteredOn(o -> o.id().equals(branch.getId())).singleElement()
+                .extracting(ImportItemService.CategoryOption::label)
+                .isEqualTo("Импорттест родитель / Импорттест ветка");
+    }
+
+    @Test
+    void acceptProposalMovesGroupUnderSelectedParentAndHidesIt() {
+        Category target = category("Импорттест новый родитель", "importtest_accept_parent", null);
+        CategoryProposal proposal = CategoryProposal.newBranch("Старый корень", "Новая группа");
+        CategoryProposal otherProposal = CategoryProposal.under(106L, "Другая группа");
+        Long job = readyJobId();
+        ImportItem first = item(job, 1, ImportItemStatus.FOUND, ImportDecision.NEW);
+        first.setCategoryProposal(proposal);
+        items.save(first);
+        ImportItem second = item(job, 2, ImportItemStatus.FOUND, ImportDecision.NEW);
+        second.setCategoryProposal(proposal);
+        items.save(second);
+        ImportItem other = item(job, 3, ImportItemStatus.FOUND, ImportDecision.NEW);
+        other.setCategoryProposal(otherProposal);
+        items.save(other);
+
+        int count = service.acceptProposal(job, proposal, target.getId());
+
+        assertThat(count).isEqualTo(2);
+        for (ImportItem saved : List.of(items.findById(first.getId()).orElseThrow(),
+                items.findById(second.getId()).orElseThrow())) {
+            CategoryProposal accepted = saved.getCategoryProposal();
+            assertThat(accepted.accepted()).isTrue();
+            assertThat(accepted.parentId()).isEqualTo(target.getId());
+            assertThat(accepted.name()).isEqualTo("Новая группа");
+            assertThat(accepted.newRootName()).isNull();
+        }
+        ImportItemService.JobSummary summary = service.summary(job);
+        assertThat(summary.proposals()).hasSize(1);
+        assertThat(summary.proposals().get(0).proposal()).isEqualTo(otherProposal);
+    }
+
+    @Test
+    void acceptProposalWithoutParentKeepsProposalAndHidesIt() {
+        CategoryProposal proposal = CategoryProposal.newBranch("Новый корень", "Новая группа");
+        Long job = readyJobId();
+        ImportItem item = item(job, 1, ImportItemStatus.FOUND, ImportDecision.NEW);
+        item.setCategoryProposal(proposal);
+        items.save(item);
+
+        int count = service.acceptProposal(job, proposal, null);
+
+        assertThat(count).isEqualTo(1);
+        CategoryProposal accepted = items.findById(item.getId()).orElseThrow().getCategoryProposal();
+        assertThat(accepted.accepted()).isTrue();
+        assertThat(accepted).isEqualTo(new CategoryProposal(null, "Новая группа", "Новый корень", true));
+        assertThat(service.summary(job).proposals()).isEmpty();
+    }
+
+    @Test
+    void acceptProposalRejectsActiveJobOccupiedOtherAndUnknownParent() {
+        Category occupied = category("Импорттест занятый родитель", "importtest_accept_occupied", null);
+        Product product = new Product();
+        product.setSku("IMPORTTEST-ACCEPT-P1");
+        product.setName("Занятая категория");
+        product.setTitle("importtest-accept-p1");
+        product.setPrice(BigDecimal.ONE);
+        product.getCategories().add(occupied);
+        products.saveAndFlush(product);
+        Category other = otherCategory();
+        CategoryProposal proposal = CategoryProposal.under(106L, "Новая");
+
+        assertThatThrownBy(() -> service.acceptProposal(jobId(), proposal, null))
+                .isInstanceOf(ImportValidationException.class)
+                .hasMessageContaining("Дождитесь");
+
+        Long ready = readyJobId();
+        assertThatThrownBy(() -> service.acceptProposal(ready, proposal, occupied.getId()))
+                .isInstanceOf(ImportValidationException.class)
+                .hasMessageContaining("уже есть товары");
+        assertThatThrownBy(() -> service.acceptProposal(ready, proposal, other.getId()))
+                .isInstanceOf(ImportValidationException.class)
+                .hasMessageContaining("Прочие");
+        assertThatThrownBy(() -> service.acceptProposal(ready, proposal, Long.MAX_VALUE))
+                .isInstanceOf(ImportValidationException.class)
+                .hasMessageContaining("не найдена");
+    }
+
+    @Test
     void assignProposalCategoryReplacesProposalForWholeGroup() {
         Category root = category("Импорттест группы", "importtest_group_root", null);
         Category leaf = category("Импорттест выбранный лист", "importtest_group_leaf", root);
@@ -390,6 +494,11 @@ class ImportItemServiceTest {
         category.setTitle(title);
         category.setParent(parent);
         return categories.save(category);
+    }
+
+    private Category otherCategory() {
+        return categories.findByTitle(CategoryProvisioner.OTHER_TITLE)
+                .orElseGet(() -> category("Прочие", CategoryProvisioner.OTHER_TITLE, null));
     }
 
     // ---------- Пересчёт категорий ----------
@@ -480,5 +589,20 @@ class ImportItemServiceTest {
         assertThat(renamed).isEqualTo(CategoryProposal.under(106L, "Зубила и долота"));
         assertThatThrownBy(() -> service.renameProposal(job, renamed, " "))
                 .isInstanceOf(ImportValidationException.class);
+    }
+
+    @Test
+    void renameAcceptedProposalResetsAcceptance() {
+        Long job = readyJobId();
+        CategoryProposal proposal = CategoryProposal.under(106L, "Зубила").asAccepted();
+        ImportItem item = item(job, 1, ImportItemStatus.FOUND, ImportDecision.NEW);
+        item.setCategoryProposal(proposal);
+        items.save(item);
+
+        service.renameProposal(job, proposal, "Зубила и долота");
+
+        CategoryProposal renamed = items.findById(item.getId()).orElseThrow().getCategoryProposal();
+        assertThat(renamed).isEqualTo(CategoryProposal.under(106L, "Зубила и долота"));
+        assertThat(renamed.accepted()).isFalse();
     }
 }

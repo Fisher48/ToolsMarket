@@ -101,6 +101,8 @@ class SupplierImportControllerTest {
         when(itemService.categoryNames(any())).thenReturn(Map.of());
         when(itemService.categoryOptions()).thenReturn(List.of(
                 new ImportItemService.CategoryOption(107L, "Слесарный инструмент / Молотки")));
+        when(itemService.proposalParentOptions()).thenReturn(List.of(
+                new ImportItemService.CategoryOption(108L, "Слесарный инструмент / Родитель")));
         when(itemService.summary(7L)).thenReturn(new ImportItemService.JobSummary(
                 Map.of(ImportItemStatus.FOUND, 4L, ImportItemStatus.ERROR, 1L, ImportItemStatus.SKIPPED, 3L),
                 Map.of(ImportDecision.NEEDS_APPROVAL, 1L, ImportDecision.NEW_NEEDS_APPROVAL, 1L),
@@ -130,7 +132,11 @@ class SupplierImportControllerTest {
                 .andExpect(content().string(Matchers.containsString("/source-url")))
                 .andExpect(content().string(Matchers.containsString("ссылка на карточку")))
                 .andExpect(content().string(Matchers.containsString("/proposals/category")))
+                .andExpect(content().string(Matchers.containsString("/proposals/accept")))
                 .andExpect(content().string(Matchers.containsString("Слесарный инструмент / Молотки")))
+                .andExpect(content().string(Matchers.containsString("Слесарный инструмент / Родитель")))
+                .andExpect(content().string(Matchers.containsString("Создать внутри")))
+                .andExpect(content().string(Matchers.containsString("оставить как предложено")))
                 .andExpect(content().string(Matchers.containsString("В нашу категорию")));
     }
 
@@ -321,6 +327,24 @@ class SupplierImportControllerTest {
                 .andExpect(flash().attribute("message", Matchers.containsString("2")));
 
         verify(itemService).assignProposalCategory(7L, proposal, 107L);
+    }
+
+    @Test
+    @WithMockUser(roles = "ADMIN")
+    void acceptProposalPassesParentAndRedirects() throws Exception {
+        CategoryProposal proposal = CategoryProposal.under(106L, "Зубила");
+        when(itemService.acceptProposal(7L, proposal, 108L)).thenReturn(2);
+
+        mockMvc.perform(post("/admin/supplier-import/7/proposals/accept")
+                        .param("parentId", "106")
+                        .param("name", "Зубила")
+                        .param("targetParentId", "108")
+                        .with(csrf()))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/admin/supplier-import/7"))
+                .andExpect(flash().attribute("message", Matchers.containsString("2")));
+
+        verify(itemService).acceptProposal(7L, proposal, 108L);
     }
 
     @Test

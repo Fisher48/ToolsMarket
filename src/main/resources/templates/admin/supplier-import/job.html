@@ -127,8 +127,9 @@
                 <!-- Предложения новых категорий -->
                 <div class="card mb-3" th:if="${!#lists.isEmpty(summary.proposals())}">
                     <div class="card-header"><strong>Новые категории</strong>
-                        <span class="text-muted small">— создаются при «Применить». Можно выбрать нашу категорию:
-                            новая ветка тогда не создаётся. Отклонённые: товары попадут в «Прочие».</span>
+                        <span class="text-muted small">— создаются при «Применить». Можно создать внутри выбранной
+                            категории без товаров или заменить нашей категорией. Подтверждённые скрываются до
+                            «Применить». Отклонённые: товары попадут в «Прочие».</span>
                     </div>
                     <ul class="list-group list-group-flush">
                         <li class="list-group-item" th:each="p : ${summary.proposals()}">
@@ -157,6 +158,25 @@
                                     </form>
                                 </div>
                             </div>
+                            <form th:if="${!job.status.active and !#lists.isEmpty(proposalParents)}"
+                                  th:action="@{/admin/supplier-import/{id}/proposals/accept(id=${job.id})}"
+                                  method="post" class="d-flex flex-wrap gap-1 align-items-center mt-2">
+                                <input type="hidden" name="parentId" th:value="${p.proposal().parentId()}">
+                                <input type="hidden" name="rootName" th:value="${p.proposal().newRootName()}">
+                                <input type="hidden" name="name" th:value="${p.proposal().name()}">
+                                <label class="small text-muted mb-0" th:for="'proposal-parent-' + ${pStat.index}">Создать внутри:</label>
+                                <select name="targetParentId" th:id="'proposal-parent-' + ${pStat.index}"
+                                        class="form-select form-select-sm flex-grow-1"
+                                        style="min-width: 260px; max-width: 560px">
+                                    <option value="">— оставить как предложено —</option>
+                                    <option th:each="c : ${proposalParents}" th:value="${c.id()}" th:text="${c.label()}"
+                                            th:selected="${p.proposal().parentId() != null and p.proposal().parentId() == c.id()}"></option>
+                                </select>
+                                <button class="btn btn-sm btn-success">ОК</button>
+                            </form>
+                            <div th:if="${!job.status.active and #lists.isEmpty(proposalParents)}" class="small text-muted mt-2">
+                                В каталоге нет категорий без товаров для создания подкатегории.
+                            </div>
                             <form th:if="${!job.status.active and !#lists.isEmpty(categoryOptions)}"
                                   th:action="@{/admin/supplier-import/{id}/proposals/category(id=${job.id})}"
                                   method="post" class="d-flex flex-wrap gap-1 align-items-center mt-2"
@@ -164,7 +184,7 @@
                                 <input type="hidden" name="parentId" th:value="${p.proposal().parentId()}">
                                 <input type="hidden" name="rootName" th:value="${p.proposal().newRootName()}">
                                 <input type="hidden" name="name" th:value="${p.proposal().name()}">
-                                <label class="small text-muted mb-0" th:for="'category-' + ${pStat.index}">Наша категория:</label>
+                                <label class="small text-muted mb-0" th:for="'category-' + ${pStat.index}">Заменить на существующую:</label>
                                 <select name="categoryId" th:id="'category-' + ${pStat.index}"
                                         class="form-select form-select-sm flex-grow-1"
                                         style="min-width: 260px; max-width: 560px" required>
