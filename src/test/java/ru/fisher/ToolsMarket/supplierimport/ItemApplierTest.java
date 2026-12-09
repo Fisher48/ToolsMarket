@@ -351,6 +351,18 @@ class ItemApplierTest {
     }
 
     @Test
+    void acceptedProposalStillCreatesCategory() {
+        Category root = root();
+        CategoryProposal proposal = CategoryProposal.under(root.getId(), "Импорттест согласованный лист").asAccepted();
+        ImportItem item = foundItem(ImportDecision.NEW);
+        item.setCategoryProposal(proposal);
+
+        applier.apply(item, 1L, new ItemApplier.Context());
+
+        assertThat(categoryTitlesOf(item.getProductId())).containsExactly("importtest_soglasovannyy_list");
+    }
+
+    @Test
     void proposalInsideCategoryWithProductsFallsBackToOther() {
         Product occupant = existingProduct("100.00");
         Category occupied = occupant.getCategories().iterator().next();

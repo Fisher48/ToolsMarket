@@ -100,6 +100,7 @@ public class SupplierImportController {
         model.addAttribute("summary", summary);
         if (!summary.proposals().isEmpty()) {
             model.addAttribute("categoryOptions", itemService.categoryOptions());
+            model.addAttribute("proposalParents", itemService.proposalParentOptions());
         }
         model.addAttribute("applyTotal", itemService.foundCount(id));
         model.addAttribute("hasErrors", summary.byStatus().containsKey(ImportItemStatus.ERROR));
@@ -237,6 +238,24 @@ public class SupplierImportController {
             int count = itemService.assignProposalCategory(id,
                     new CategoryProposal(parentId, name, blankToNull(rootName)), categoryId);
             flash.addFlashAttribute("message", "Выбрана наша категория, позиций: " + count);
+        } catch (ImportValidationException e) {
+            flash.addFlashAttribute("error", e.getMessage());
+        }
+        return "redirect:" + BASE + "/" + id;
+    }
+
+    /** Подтверждает предложение категории: скрывает его до «Применить», при желании меняет родителя. */
+    @PostMapping("/{id}/proposals/accept")
+    public String acceptProposal(@PathVariable Long id,
+                                 @RequestParam(required = false) Long parentId,
+                                 @RequestParam(required = false) String rootName,
+                                 @RequestParam String name,
+                                 @RequestParam(required = false) Long targetParentId,
+                                 RedirectAttributes flash) {
+        try {
+            int count = itemService.acceptProposal(id,
+                    new CategoryProposal(parentId, name, blankToNull(rootName)), targetParentId);
+            flash.addFlashAttribute("message", "Предложение категории подтверждено, позиций: " + count);
         } catch (ImportValidationException e) {
             flash.addFlashAttribute("error", e.getMessage());
         }

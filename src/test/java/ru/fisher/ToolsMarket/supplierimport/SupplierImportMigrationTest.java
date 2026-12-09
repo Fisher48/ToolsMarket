@@ -94,7 +94,7 @@ class SupplierImportMigrationTest {
         item.setDecision(ImportDecision.NEW_NEEDS_APPROVAL);
         item.setProposedPrice(new BigDecimal("640.00"));
         item.setBreadcrumbs(List.of("Ручной инструмент", "Молотки"));
-        item.setCategoryProposal(CategoryProposal.under(7L, "Молотки"));
+        item.setCategoryProposal(CategoryProposal.under(7L, "Молотки").asAccepted());
         item.setSpecs(List.of(new SpecValue("Масса нетто", "кг", "0,8")));
         item.setImageUrls(List.of("https://sturmtools.ru/upload/a.jpg"));
         item.setPriceEvidence(List.of(
@@ -106,7 +106,7 @@ class SupplierImportMigrationTest {
         ImportItem loaded = em.find(ImportItem.class, item.getId());
 
         assertThat(loaded.getBreadcrumbs()).containsExactly("Ручной инструмент", "Молотки");
-        assertThat(loaded.getCategoryProposal()).isEqualTo(CategoryProposal.under(7L, "Молотки"));
+        assertThat(loaded.getCategoryProposal()).isEqualTo(CategoryProposal.under(7L, "Молотки").asAccepted());
         assertThat(loaded.getSpecs()).containsExactly(new SpecValue("Масса нетто", "кг", "0,8"));
         assertThat(loaded.getImageUrls()).containsExactly("https://sturmtools.ru/upload/a.jpg");
         assertThat(loaded.getPriceEvidence()).hasSize(1);
@@ -117,6 +117,29 @@ class SupplierImportMigrationTest {
         assertThat(loaded.getSourceSku()).isEqualTo("1010-02-FR0600");
         assertThat(loaded.isSourceSkuIsModel()).isFalse();
         assertThat(loaded.getSourceName()).isEqualTo("Молоток 600г. Sturm!");
+    }
+
+    @Test
+    void oldCategoryProposalJsonWithoutAcceptedReadsAsNotAccepted() {
+        ImportJob job = new ImportJob();
+        job.setFileName("old-json.xlsx");
+        em.persist(job);
+
+        ImportItem item = new ImportItem();
+        item.setJobId(job.getId());
+        item.setRowNum(1);
+        item.setRawText("Старая строка");
+        item.setStatus(ImportItemStatus.FOUND);
+        em.persist(item);
+        em.flush();
+        jdbc.update("UPDATE import_item SET category_proposal = ?::jsonb WHERE id = ?",
+                "{\"parentId\":7,\"name\":\"Молотки\"}", item.getId());
+        em.clear();
+
+        CategoryProposal loaded = em.find(ImportItem.class, item.getId()).getCategoryProposal();
+
+        assertThat(loaded).isEqualTo(CategoryProposal.under(7L, "Молотки"));
+        assertThat(loaded.accepted()).isFalse();
     }
 
     @Test

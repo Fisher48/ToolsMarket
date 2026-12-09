@@ -102,6 +102,9 @@ public class ImportItemService {
         }
         Map<CategoryProposal, Long> counts = new LinkedHashMap<>();
         for (ImportItem item : items.findWithProposal(jobId)) {
+            if (item.getCategoryProposal().accepted()) {
+                continue;
+            }
             counts.merge(item.getCategoryProposal(), 1L, Long::sum);
         }
         List<ProposalGroup> groups = counts.entrySet().stream()
@@ -225,6 +228,60 @@ public class ImportItemService {
     }
 
     /**
+     * Категории, внутри которых можно создать предложенную: без собственных товаров.
+     * Корневые и не-листовые тоже подходят — подкатегорию можно создать в любой незанятой категории.
+     */
+    @Transactional(readOnly = true)
+    public List<CategoryOption> proposalParentOptions() {
+        CategoryTree tree = treeLoader.load();
+        Long otherId = otherCategoryId();
+        return tree.all().stream()
+                .filter(node -> node.productCount() == 0)
+                .filter(node -> !Objects.equals(node.id(), otherId))
+                .map(node -> new CategoryOption(node.id(), pathLabel(tree, node)))
+                .sorted(Comparator.comparing(CategoryOption::label, String.CASE_INSENSITIVE_ORDER))
+                .toList();
+    }
+
+    /**
+     * Подтверждает предложение и скрывает его из сводки до общего «Применить».
+     * Если выбран родитель, предложение переносится внутрь него; иначе остаётся как было.
+     */
+    @Transactional
+    public int acceptProposal(Long jobId, CategoryProposal proposal, Long targetParentId) {
+        ImportJobStatus status = jobs.statusOf(jobId);
+        if (status == null || status.isActive()) {
+            throw new ImportValidationException("Дождитесь окончания текущей операции");
+        }
+        if (proposal == null) {
+            throw new ImportValidationException("Предложение категории не найдено");
+        }
+        CategoryProposal replacement = proposal;
+        if (targetParentId != null) {
+            CategoryTree tree = treeLoader.load();
+            CategoryNode parent = tree.find(targetParentId)
+                    .orElseThrow(() -> new ImportValidationException("Категория не найдена"));
+            if (parent.productCount() > 0) {
+                throw new ImportValidationException(
+                        "В выбранной категории уже есть товары: подкатегорию в ней не создаём");
+            }
+            if (Objects.equals(parent.id(), otherCategoryId())) {
+                throw new ImportValidationException("В «Прочие» нельзя создавать подкатегории");
+            }
+            replacement = CategoryProposal.under(parent.id(), proposal.name());
+        }
+        replacement = replacement.asAccepted();
+
+        List<ImportItem> matching = items.findWithProposal(jobId).stream()
+                .filter(i -> proposal.sameTarget(i.getCategoryProposal()))
+                .toList();
+        CategoryProposal accepted = replacement;
+        matching.forEach(i -> i.setCategoryProposal(accepted));
+        items.saveAll(matching);
+        return matching.size();
+    }
+
+    /**
      * Заменяет предложенную новую категорию существующей: все ещё не применённые товары этой группы
      * попадут в выбранную категорию, а новая категория создаваться не будет.
      */
@@ -247,7 +304,7 @@ public class ImportItemService {
             throw new ImportValidationException("В выбранную категорию нельзя положить товар: выберите лист каталога");
         }
         List<ImportItem> matching = items.findWithProposal(jobId).stream()
-                .filter(i -> proposal.equals(i.getCategoryProposal()))
+                .filter(i -> proposal.sameTarget(i.getCategoryProposal()))
                 .toList();
         matching.forEach(i -> {
             i.setCategoryId(categoryId);
@@ -324,7 +381,7 @@ public class ImportItemService {
 
     private int replaceProposal(Long jobId, CategoryProposal proposal, CategoryProposal replacement) {
         List<ImportItem> matching = items.findWithProposal(jobId).stream()
-                .filter(i -> proposal.equals(i.getCategoryProposal()))
+                .filter(i -> proposal.sameTarget(i.getCategoryProposal()))
                 .toList();
         // Новый объект, а не правка старого: иначе Hibernate не увидит изменения JSON-поля.
         matching.forEach(i -> i.setCategoryProposal(replacement));
