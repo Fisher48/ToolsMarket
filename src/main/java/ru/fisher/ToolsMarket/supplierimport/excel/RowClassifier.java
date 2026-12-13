@@ -70,9 +70,10 @@ public class RowClassifier {
     private static final Pattern STURM_SKU = Pattern.compile("^(?:HK\\d.*|\\d{4}-\\d{2}-.+)$", Pattern.CASE_INSENSITIVE);
     private static final Pattern STAVR_BRAND =
             Pattern.compile("(?<![\\p{L}\\p{N}])(?:stavr|ставр)(?![\\p{L}\\p{N}])", Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
-    // Именно латинское «TEH» отдельным словом: «ВАРТЕХ» и «Сибртех» — другие бренды.
+    // Бренд TEH отдельным словом, латиницей или кириллицей: «ВАРТЕХ» и «Сибртех» — другие бренды.
     private static final Pattern TEH_BRAND =
-            Pattern.compile("(?<![\\p{L}\\p{N}])TEH(?![\\p{L}\\p{N}])", Pattern.CASE_INSENSITIVE);
+            Pattern.compile("(?<![\\p{L}\\p{N}])(?:teh|тен)(?![\\p{L}\\p{N}])",
+                    Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
     private static final Pattern KRATON_BRAND =
             Pattern.compile("(?<![\\p{L}\\p{N}])(?:kraton|кратон)", Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
     private static final Pattern BRAIT_BRAND =

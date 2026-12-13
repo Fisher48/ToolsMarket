@@ -6,7 +6,7 @@ final class BrandWords {
 
     private static final Pattern BRAND = Pattern.compile(
             "(?<![\\p{L}\\p{N}])(?:sturm!?|hanskonner|hans|энергомаш|союз|stavr|ставр|kraton|кратон|"
-                    + "brait|брайт|bohrer|mostek|mos\\s*tek|ritter|onemoto|number\\s*one|industrial|№\\s*1|teh|"
+                    + "brait|брайт|bohrer|mostek|mos\\s*tek|ritter|onemoto|number\\s*one|industrial|№\\s*1|teh|тен|"
                     + "forza|форза|силач|gramex|грамекс|полесад|damento|даменто|grassman|грассман|hoztorgr|хозторг|"
                     + "варяг|varyag)"
                     + "(?![\\p{L}\\p{N}])",

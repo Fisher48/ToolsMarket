@@ -128,6 +128,11 @@ class RowClassifierTest {
     }
 
     @Test
+    void routesCyrillicTehBrand() {
+        assertThat(classify("Гравер ТЕН TG250V").route()).isEqualTo(Route.TEH);
+    }
+
+    @Test
     void doesNotTreatBrandsContainingTehAsTeh() {
         assertThat(classify("Генератор инверторный бензиновый ВАРТЕХ ИГ 4500 О, 3,8кВт").route())
                 .isEqualTo(Route.OTHER);
@@ -239,6 +244,15 @@ class RowClassifierTest {
         RowCandidate c = classifier.classify(1, "Станок TEH 500", "TEH 500", false);
 
         assertThat(c.skuCandidate()).isEqualTo("TEH 500");
+    }
+
+    @Test
+    void cyrillicTehBrandInColumnBIsRemovedFromSearchSku() {
+        RowCandidate c = classifier.classify(1, "Гравер ТЕН TG250V", "ТЕН TG250V", false);
+
+        assertThat(c.route()).isEqualTo(Route.TEH);
+        assertThat(c.skuCandidate()).isEqualTo("TG250V");
+        assertThat(c.nameText()).isEqualTo("Гравер ТЕН TG250V");
     }
 
     @Test

@@ -31,6 +31,8 @@ class ItemProcessorTest {
     private static final String STURM_URL = "https://sturmtools.ru/catalog/molotki/x/";
     private static final String STAVR_URL = "https://stavr-tools.ru/catalog/y/";
     private static final String N1_URL = "https://numberone.tools/product/1/";
+    private static final String TEH_URL =
+            "https://teh-russia.ru/catalog/elektroinstrumenty/shlifmashiny/gravery_pryamoshlifovalnye_mashiny/3242/";
     private static final String ROW = "1010-02-FR0600 Молоток 600г. Кованый боек Sturm!";
 
     private SupplierSource sturm;
@@ -215,6 +217,30 @@ class ItemProcessorTest {
         assertThat(item.getSku()).isEqualTo("1010-02-FR0600");
         assertThat(item.getName()).isEqualTo("Молоток слесарный, 600 г");
         assertThat(item.getBreadcrumbs()).containsExactly("Ручной инструмент", "Слесарный инструмент", "Молотки");
+    }
+
+    @Test
+    void tehProductIsFoundWithOfficialPrice() throws IOException {
+        SupplierSource teh = source(Route.TEH, "teh-russia.ru");
+        when(teh.search("TG250V")).thenReturn(List.of(
+                new SearchHit("TG250V", "Гравер TEH TG250V", TEH_URL, new BigDecimal("9490"))));
+        when(teh.parse(TEH_URL)).thenReturn(new SupplierProduct(
+                "teh-russia.ru", TEH_URL, "Гравер TEH TG250V", "TG250V", new BigDecimal("9490"),
+                List.of("Электроинструменты", "Шлифмашины", "Граверы (прямошлифовальные машины)"),
+                List.of(new RawSpec("Мощность, Вт", "250")), List.of(), "<p>Описание</p>"));
+        ImportItem item = item("TG250V Гравер TEH TG250V");
+
+        processorFor(teh).process(item, tree);
+
+        assertThat(item.getRoute()).isEqualTo(Route.TEH);
+        assertThat(item.getStatus()).isEqualTo(ImportItemStatus.FOUND);
+        assertThat(item.getDecision()).isEqualTo(ImportDecision.NEW);
+        assertThat(item.getOfficialPrice()).isEqualByComparingTo("9490");
+        assertThat(item.getFinalPrice()).isEqualByComparingTo("9490");
+        assertThat(item.getSourceUrl()).isEqualTo(TEH_URL);
+        assertThat(item.getSourceSite()).isEqualTo("teh-russia.ru");
+        assertThat(item.getSku()).isEqualTo("TG250V");
+        assertThat(item.getName()).isEqualTo("Гравер TEH TG250V");
     }
 
     @Test
