@@ -59,6 +59,21 @@ public class UserService {
         return userRepository.existsByEmail(email);
     }
 
+    public boolean existsByEmailIgnoreCase(String email) {
+        return email != null && userRepository.existsByEmailIgnoreCase(email);
+    }
+
+    /**
+     * Приводит email к единому виду: trim + lower-case, пустую строку — к null.
+     */
+    public static String normalizeEmail(String email) {
+        if (email == null) {
+            return null;
+        }
+        String trimmed = email.trim();
+        return trimmed.isEmpty() ? null : trimmed.toLowerCase(Locale.ROOT);
+    }
+
     @Transactional
     public User registerUser(String username, String email, String password,
                              String firstName, String lastName, String phone) {
@@ -67,13 +82,14 @@ public class UserService {
             throw new IllegalArgumentException("Пользователь с таким именем уже существует");
         }
 
-        if (existsByEmail(email)) {
+        String normalizedEmail = normalizeEmail(email);
+        if (normalizedEmail != null && existsByEmailIgnoreCase(normalizedEmail)) {
             throw new IllegalArgumentException("Пользователь с таким email уже существует");
         }
 
         User user = User.builder()
                 .username(username)
-                .email(email)
+                .email(normalizedEmail)
                 .password(passwordEncoder.encode(password))
                 .firstName(firstName)
                 .lastName(lastName)
@@ -133,15 +149,17 @@ public class UserService {
         User user = userRepository.findById(userId)
                 .orElseThrow(() -> new IllegalArgumentException("Пользователь не найден"));
 
-        // Проверяем уникальность email
-        if (email != null && !email.equals(user.getEmail()) &&
-                userRepository.existsByEmail(email)) {
+        // Проверяем уникальность email (без учёта регистра, пустой = null)
+        String normalizedEmail = normalizeEmail(email);
+        if (normalizedEmail != null
+                && !normalizedEmail.equalsIgnoreCase(user.getEmail())
+                && existsByEmailIgnoreCase(normalizedEmail)) {
             throw new IllegalArgumentException("Email уже используется другим пользователем");
         }
 
         if (firstName != null) user.setFirstName(firstName);
         if (lastName != null) user.setLastName(lastName);
-        if (email != null) user.setEmail(email);
+        if (email != null) user.setEmail(normalizedEmail);
         if (phone != null) user.setPhone(phone);
         if (userType != null) user.setUserType(userType);
         if (note != null) user.setNote(note);
@@ -162,11 +180,12 @@ public class UserService {
                 .orElseThrow(() -> new IllegalArgumentException("Пользователь не найден"));
 
         // Обновление email
-        if (email != null && !email.equals(user.getEmail())) {
-            if (existsByEmail(email)) {
+        String normalizedEmail = normalizeEmail(email);
+        if (normalizedEmail != null && !normalizedEmail.equalsIgnoreCase(user.getEmail())) {
+            if (existsByEmailIgnoreCase(normalizedEmail)) {
                 throw new IllegalArgumentException("Email уже используется");
             }
-            user.setEmail(email);
+            user.setEmail(normalizedEmail);
         }
 
         // Обновление остальных полей
@@ -195,12 +214,14 @@ public class UserService {
 
         // ===== ОБНОВЛЕНИЕ ПРОФИЛЯ =====
 
-        if (!user.getEmail().equals(dto.getEmail()) &&
-                userRepository.existsByEmail(dto.getEmail())) {
+        String normalizedEmail = normalizeEmail(dto.getEmail());
+        if (normalizedEmail != null
+                && !normalizedEmail.equalsIgnoreCase(user.getEmail())
+                && existsByEmailIgnoreCase(normalizedEmail)) {
             throw new IllegalArgumentException("Email уже используется");
         }
 
-        user.setEmail(dto.getEmail());
+        user.setEmail(normalizedEmail);
         user.setFirstName(dto.getFirstName());
         user.setLastName(dto.getLastName());
         user.setPhone(dto.getPhone());
@@ -250,6 +271,25 @@ public class UserService {
         userRepository.save(user);
 
         log.info("Пароль пользователя {} изменен администратором", user.getUsername());
+    }
+
+    /**
+     * Сброс пароля по токену: старый пароль не требуется.
+     */
+    @Transactional
+    public void resetPassword(Long userId, String newPassword) {
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new IllegalArgumentException("Пользователь не найден"));
+
+        if (passwordEncoder.matches(newPassword, user.getPassword())) {
+            throw new IllegalArgumentException("Новый пароль должен отличаться от старого");
+        }
+
+        user.setPassword(passwordEncoder.encode(newPassword));
+        user.setUpdatedAt(Instant.now());
+
+        userRepository.save(user);
+        log.info("Пароль пользователя {} сброшен", user.getUsername());
     }
 
     private Role createRole(String name, String description) {
@@ -305,6 +345,11 @@ public class UserService {
     @Transactional(readOnly = true)
     public Optional<User> findByEmail(String email) {
         return userRepository.findByEmail(email);
+    }
+
+    @Transactional(readOnly = true)
+    public Optional<User> findByEmailIgnoreCase(String email) {
+        return email == null ? Optional.empty() : userRepository.findByEmailIgnoreCase(email);
     }
 
     /**

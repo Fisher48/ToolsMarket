@@ -67,6 +67,20 @@ public class EmailService {
         }
     }
 
+    public void sendPasswordResetEmail(String recipient, String username, String resetLink) {
+        log.info("Отправка ссылки сброса пароля пользователю: {}", username);
+
+        PendingEmail pending = EmailNotificationFactory.createPasswordResetEmail(
+                recipient, username, resetLink, (int) PasswordResetService.TOKEN_TTL.toMinutes(),
+                templateEngine);
+
+        EmailNotificationState result = sendWithEmailState(pending);
+
+        if (result instanceof FailedEmailState failed) {
+            log.error("Email sending FAILED after retries for password reset: {}", username);
+        }
+    }
+
     private EmailNotificationState sendWithEmailState(PendingEmail pending) {
         EmailNotificationState result = pending.send(this::doSend);
 

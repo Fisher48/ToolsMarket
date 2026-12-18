@@ -10,6 +10,8 @@ import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.validation.BindingResult;
 import org.springframework.web.bind.annotation.*;
+import ru.fisher.ToolsMarket.dto.UserDTO.ForgotPasswordDto;
+import ru.fisher.ToolsMarket.dto.UserDTO.ResetPasswordDto;
 import ru.fisher.ToolsMarket.dto.UserDTO.UserDto;
 import ru.fisher.ToolsMarket.models.User;
 import ru.fisher.ToolsMarket.recaptcha.CaptchaService;
@@ -17,6 +19,7 @@ import ru.fisher.ToolsMarket.recaptcha.RecaptchaConfig;
 
 import ru.fisher.ToolsMarket.recaptcha.RecaptchaValidationFilter;
 import ru.fisher.ToolsMarket.service.CartService;
+import ru.fisher.ToolsMarket.service.PasswordResetService;
 import ru.fisher.ToolsMarket.service.RegistrationService;
 import ru.fisher.ToolsMarket.util.LoginAttemptService;
 
@@ -34,6 +37,7 @@ public class AuthController {
     private final RecaptchaConfig recaptchaConfig;
     private final RecaptchaValidationFilter recaptchaValidationFilter;
     private final LoginAttemptService loginAttemptService;
+    private final PasswordResetService passwordResetService;
 
     @Value("${app.security.login-attempts.max-without-captcha}")
     private int maxWithoutCaptcha;
@@ -196,6 +200,92 @@ public class AuthController {
         model.addAttribute("recaptchaScriptUrl", captchaService.getScriptUrl());
         model.addAttribute("captchaRequired",
                 recaptchaConfig.isEnabled() && recaptchaConfig.isAlwaysOnRegister());
+    }
+
+    @GetMapping("/forgot-password")
+    public String forgotPasswordPage(@RequestParam(value = "sent", required = false) String sent,
+                                     @RequestParam(value = "error", required = false) String error,
+                                     HttpSession session,
+                                     Model model) {
+
+        model.addAttribute("forgotPasswordDto", new ForgotPasswordDto());
+        addCaptchaAttributes(model);
+        model.addAttribute("captchaRequired", recaptchaConfig.isEnabled());
+
+        if (sent != null) {
+            model.addAttribute("sentMessage",
+                    "Если аккаунт найден и к нему привязана почта, письмо со ссылкой отправлено. "
+                            + "Если доступа к почте нет — обратитесь к администратору.");
+        }
+
+        String captchaError = (String) session.getAttribute("captchaError");
+        if (captchaError != null) {
+            model.addAttribute("captchaError", captchaError);
+            session.removeAttribute("captchaError");
+        } else if ("captcha".equals(error)) {
+            model.addAttribute("captchaError",
+                    "Ошибка проверки безопасности. Попробуйте еще раз.");
+        }
+
+        return "auth/forgot-password";
+    }
+
+    @PostMapping("/forgot-password")
+    public String forgotPassword(@ModelAttribute("forgotPasswordDto") @Valid ForgotPasswordDto dto,
+                                 BindingResult bindingResult,
+                                 Model model,
+                                 HttpServletRequest request) {
+
+        // Проверка CAPTCHA уже выполнена в фильтре
+        if (bindingResult.hasErrors()) {
+            addCaptchaAttributes(model);
+            model.addAttribute("captchaRequired", recaptchaConfig.isEnabled());
+            return "auth/forgot-password";
+        }
+
+        passwordResetService.requestReset(
+                dto.getEmail(),
+                recaptchaValidationFilter.getClientIp(request));
+
+        return "redirect:/auth/forgot-password?sent";
+    }
+
+    @GetMapping("/reset-password")
+    public String resetPasswordPage(@RequestParam(value = "token", required = false) String token,
+                                    Model model) {
+
+        if (passwordResetService.validateToken(token).isEmpty()) {
+            model.addAttribute("tokenInvalid", true);
+            return "auth/reset-password";
+        }
+
+        ResetPasswordDto dto = new ResetPasswordDto();
+        dto.setToken(token);
+        model.addAttribute("resetPasswordDto", dto);
+        return "auth/reset-password";
+    }
+
+    @PostMapping("/reset-password")
+    public String resetPassword(@ModelAttribute("resetPasswordDto") @Valid ResetPasswordDto dto,
+                                BindingResult bindingResult,
+                                Model model) {
+
+        if (bindingResult.hasErrors()) {
+            return "auth/reset-password";
+        }
+
+        if (passwordResetService.validateToken(dto.getToken()).isEmpty()) {
+            model.addAttribute("tokenInvalid", true);
+            return "auth/reset-password";
+        }
+
+        try {
+            passwordResetService.resetPassword(dto.getToken(), dto.getPassword());
+            return "redirect:/auth/login?reset";
+        } catch (IllegalArgumentException e) {
+            model.addAttribute("passwordError", e.getMessage());
+            return "auth/reset-password";
+        }
     }
 
     @GetMapping("/access-denied")
