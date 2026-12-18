@@ -15,6 +15,7 @@ import ru.fisher.ToolsMarket.PostgresTestConfig;
 import ru.fisher.ToolsMarket.models.User;
 import ru.fisher.ToolsMarket.repository.PasswordResetTokenRepository;
 import ru.fisher.ToolsMarket.repository.UserRepository;
+import ru.fisher.ToolsMarket.recaptcha.RecaptchaValidationFilter;
 import ru.fisher.ToolsMarket.service.EmailService;
 import ru.fisher.ToolsMarket.service.PasswordResetService;
 
@@ -188,7 +189,8 @@ class PasswordResetControllerTest {
         assertThat(template).contains("th:src=\"${recaptchaScriptUrl}\"");
         assertThat(template).doesNotContain("https://www.google.com/recaptcha/api.js");
         assertThat(countOccurrences(template, "recaptchaScriptUrl")).isEqualTo(2);
-        assertThat(template).contains("action: 'password-reset'");
+        assertThat(RecaptchaValidationFilter.PASSWORD_RESET_ACTION).matches("[A-Za-z/_]+");
+        assertThat(template).contains("action: '" + RecaptchaValidationFilter.PASSWORD_RESET_ACTION + "'");
         assertThat(template).contains("typeof grecaptcha === 'undefined'");
     }
 
