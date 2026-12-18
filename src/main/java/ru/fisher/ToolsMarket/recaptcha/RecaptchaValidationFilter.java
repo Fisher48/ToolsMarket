@@ -64,6 +64,12 @@ public class RecaptchaValidationFilter extends OncePerRequestFilter {
             return;
         }
 
+        // 3. Проверка ВОССТАНОВЛЕНИЯ ПАРОЛЯ
+        if (uri.equals("/auth/forgot-password") && method.equalsIgnoreCase("POST")) {
+            handleForgotPassword(request, response, chain, ip);
+            return;
+        }
+
         // Для остальных запросов пропускаем дальше
         chain.doFilter(request, response);
     }
@@ -113,6 +119,22 @@ public class RecaptchaValidationFilter extends OncePerRequestFilter {
         } else {
             chain.doFilter(request, response);
         }
+    }
+
+    private void handleForgotPassword(HttpServletRequest request,
+                                      HttpServletResponse response,
+                                      FilterChain chain,
+                                      String ip) throws IOException, ServletException {
+
+        // Проверка, не отправлен ли уже ответ
+        if (response.isCommitted()) {
+            log.debug("Response already committed in handleForgotPassword, skipping");
+            return;
+        }
+
+        // Защита от email-бомбинга: CAPTCHA на восстановление включена всегда
+        log.debug("CAPTCHA required for password reset (always on)");
+        validateCaptcha(request, response, chain, ip, "password-reset");
     }
 
     private void validateCaptcha(HttpServletRequest request,
@@ -172,19 +194,24 @@ public class RecaptchaValidationFilter extends OncePerRequestFilter {
         String errorMessage = switch (action) {
             case "login" -> "Ошибка проверки безопасности при входе. Попробуйте еще раз.";
             case "register" -> "Ошибка проверки безопасности при регистрации. Подтвердите, что вы не робот.";
+            case "password-reset" -> "Ошибка проверки безопасности при восстановлении пароля. Попробуйте еще раз.";
             default -> "Ошибка проверки безопасности.";
         };
 
         session.setAttribute("captchaError", errorMessage);
 
-        String redirectUrl = action.equals("register")
-                ? "/auth/register?error=captcha"
-                : "/auth/login?error=captcha";
+        String redirectUrl = switch (action) {
+            case "register" -> "/auth/register?error=captcha";
+            case "password-reset" -> "/auth/forgot-password?error=captcha";
+            default -> "/auth/login?error=captcha";
+        };
 
         // Сохраняем redirect URL для возврата после логина
-        String originalRedirect = request.getParameter("redirect");
-        if (originalRedirect != null && !originalRedirect.isEmpty()) {
-            redirectUrl += "&redirect=" + originalRedirect;
+        if (action.equals("login")) {
+            String originalRedirect = request.getParameter("redirect");
+            if (originalRedirect != null && !originalRedirect.isEmpty()) {
+                redirectUrl += "&redirect=" + originalRedirect;
+            }
         }
 
         response.sendRedirect(redirectUrl);

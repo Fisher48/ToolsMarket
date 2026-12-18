@@ -56,6 +56,28 @@ public final class EmailNotificationFactory {
         );
     }
 
+    public static PendingEmail createPasswordResetEmail(
+            String recipient,
+            String username,
+            String resetLink,
+            int expiryMinutes,
+            SpringTemplateEngine templateEngine
+    ) {
+        Context context = new Context();
+        context.setVariable("username", username);
+        context.setVariable("resetLink", resetLink);
+        context.setVariable("expiryMinutes", expiryMinutes);
+        context.setVariable("formattedDate",
+                LocalDateTime.now().format(REGISTRATION_DATE));
+
+        String htmlContent = templateEngine.process("email/password-reset", context);
+        return new PendingEmail(
+                recipient,
+                "Сброс пароля на 18 Вольт",
+                htmlContent
+        );
+    }
+
     /**
      * Полиморфный билдер письма: форма одна для всех уведомлений, а шаблон,
      * тема, формат даты и наполнение контекста передаются параметрами. Что именно

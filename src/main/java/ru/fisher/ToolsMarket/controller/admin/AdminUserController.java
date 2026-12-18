@@ -14,6 +14,7 @@ import ru.fisher.ToolsMarket.models.User;
 import ru.fisher.ToolsMarket.models.UserDiscount;
 import ru.fisher.ToolsMarket.models.UserType;
 import ru.fisher.ToolsMarket.repository.UserDiscountRepository;
+import ru.fisher.ToolsMarket.service.PasswordResetService;
 import ru.fisher.ToolsMarket.service.UserService;
 import ru.fisher.ToolsMarket.util.SortParser;
 
@@ -28,6 +29,7 @@ public class AdminUserController {
 
     private final UserDiscountRepository discountRepository;
     private final UserService userService;
+    private final PasswordResetService passwordResetService;
 
     @GetMapping
     public String listUsers(Model model,
@@ -187,9 +189,23 @@ public class AdminUserController {
         }
     }
 
+    @PostMapping("/{id}/reset-link")
+    public String createResetLink(@PathVariable Long id,
+                                  RedirectAttributes redirectAttributes) {
+        try {
+            String link = passwordResetService.createResetLink(id);
+            redirectAttributes.addFlashAttribute("resetLink", link);
+            redirectAttributes.addFlashAttribute("success",
+                    "Ссылка сброса пароля создана. Передайте её пользователю.");
+        } catch (Exception e) {
+            redirectAttributes.addFlashAttribute("error",
+                    "Не удалось создать ссылку: " + e.getMessage());
+        }
+        return "redirect:/admin/users/" + id;
+    }
+
     @GetMapping("/{id}/change-password")
-    public String changePasswordForm(@PathVariable Long id, Model model) {
-        User user = userService.findById(id)
+    public String changePasswordForm(@PathVariable Long id, Model model) {        User user = userService.findById(id)
                 .orElseThrow(() -> new IllegalArgumentException("Пользователь не найден"));
 
         model.addAttribute("user", user);
