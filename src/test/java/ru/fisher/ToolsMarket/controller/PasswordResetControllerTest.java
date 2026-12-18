@@ -21,6 +21,8 @@ import java.time.Instant;
 import java.util.HashSet;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -70,6 +72,8 @@ class PasswordResetControllerTest {
     @Test
     void forgotPasswordShowsNeutralMessageAndCreatesToken() throws Exception {
         createUser();
+        when(emailService.sendPasswordResetEmail(anyString(), anyString(), anyString()))
+                .thenReturn(true);
 
         mockMvc.perform(post("/auth/forgot-password")
                         .with(csrf())
@@ -78,6 +82,21 @@ class PasswordResetControllerTest {
                 .andExpect(redirectedUrl("/auth/forgot-password?sent"));
 
         assertThat(tokenRepository.count()).isEqualTo(1);
+    }
+
+    @Test
+    void forgotPasswordHidesEmailFailureAndRevokesToken() throws Exception {
+        createUser();
+        when(emailService.sendPasswordResetEmail(anyString(), anyString(), anyString()))
+                .thenReturn(false);
+
+        mockMvc.perform(post("/auth/forgot-password")
+                        .with(csrf())
+                        .param("email", EMAIL))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/auth/forgot-password?sent"));
+
+        assertThat(tokenRepository.count()).isZero();
     }
 
     @Test
