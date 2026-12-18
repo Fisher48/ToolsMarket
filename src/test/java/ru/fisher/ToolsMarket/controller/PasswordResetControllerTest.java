@@ -5,6 +5,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.core.io.ClassPathResource;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.ContextConfiguration;
@@ -17,6 +18,7 @@ import ru.fisher.ToolsMarket.repository.UserRepository;
 import ru.fisher.ToolsMarket.service.EmailService;
 import ru.fisher.ToolsMarket.service.PasswordResetService;
 
+import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.HashSet;
 
@@ -177,6 +179,44 @@ class PasswordResetControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(view().name("auth/reset-password"))
                 .andExpect(model().attributeHasFieldErrors("resetPasswordDto", "passwordsMatch"));
+    }
+
+    @Test
+    void forgotPasswordTemplateLoadsRecaptchaOnce() throws Exception {
+        String template = readTemplate("templates/auth/forgot-password.html");
+
+        assertThat(template).contains("th:src=\"${recaptchaScriptUrl}\"");
+        assertThat(template).doesNotContain("https://www.google.com/recaptcha/api.js");
+        assertThat(countOccurrences(template, "recaptchaScriptUrl")).isEqualTo(2);
+        assertThat(template).contains("action: 'password-reset'");
+        assertThat(template).contains("typeof grecaptcha === 'undefined'");
+    }
+
+    @Test
+    void loginTemplateLoadsRecaptchaOnce() throws Exception {
+        String template = readTemplate("templates/auth/login.html");
+
+        assertThat(template).contains("th:src=\"${recaptchaScriptUrl}\"");
+        assertThat(template).doesNotContain("https://www.google.com/recaptcha/api.js");
+        assertThat(countOccurrences(template, "recaptchaScriptUrl")).isEqualTo(2);
+        assertThat(template).contains("action: 'login'");
+        assertThat(template).contains("typeof grecaptcha === 'undefined'");
+    }
+
+    private static String readTemplate(String path) throws Exception {
+        try (var stream = new ClassPathResource(path).getInputStream()) {
+            return new String(stream.readAllBytes(), StandardCharsets.UTF_8);
+        }
+    }
+
+    private static int countOccurrences(String text, String needle) {
+        int count = 0;
+        int index = 0;
+        while ((index = text.indexOf(needle, index)) >= 0) {
+            count++;
+            index += needle.length();
+        }
+        return count;
     }
 
     private User createUser() {
