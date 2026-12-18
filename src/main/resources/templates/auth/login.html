@@ -176,11 +176,6 @@
 <!-- Footer -->
 <div th:replace="~{fragments/footer :: #site-footer}"></div>
 
-<!-- reCAPTCHA v3 -->
-<script th:if="${recaptchaSiteKey != null}"
-        th:src="'https://www.google.com/recaptcha/api.js?render=' + ${recaptchaSiteKey}">
-</script>
-
 <!-- Bootstrap JS -->
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/js/bootstrap.bundle.min.js"></script>
 
@@ -206,6 +201,12 @@
 
                 const submitBtn = document.getElementById('loginButton');
                 const originalText = submitBtn.innerHTML;
+
+                if (typeof grecaptcha === 'undefined') {
+                    console.error('reCAPTCHA script is not loaded');
+                    alert('Ошибка проверки безопасности');
+                    return;
+                }
 
                 submitBtn.innerHTML = '<span class="spinner-border spinner-border-sm"></span> Проверка...';
                 submitBtn.disabled = true;
