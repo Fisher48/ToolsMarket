@@ -17,7 +17,6 @@ import ru.fisher.ToolsMarket.PostgresTestConfig;
 import ru.fisher.ToolsMarket.service.CurrentUserService;
 import ru.fisher.ToolsMarket.supplierimport.ImportItemService;
 import ru.fisher.ToolsMarket.supplierimport.ImportValidationException;
-import ru.fisher.ToolsMarket.supplierimport.ManualExport;
 import ru.fisher.ToolsMarket.supplierimport.SupplierImportService;
 import ru.fisher.ToolsMarket.supplierimport.model.*;
 
@@ -48,8 +47,6 @@ class SupplierImportControllerTest {
     private SupplierImportService service;
     @MockitoBean
     private ImportItemService itemService;
-    @MockitoBean
-    private ManualExport manualExport;
     @MockitoBean
     private CurrentUserService currentUserService;
 
@@ -107,7 +104,8 @@ class SupplierImportControllerTest {
                 Map.of(ImportItemStatus.FOUND, 4L, ImportItemStatus.ERROR, 1L, ImportItemStatus.SKIPPED, 3L),
                 Map.of(ImportDecision.NEEDS_APPROVAL, 1L, ImportDecision.NEW_NEEDS_APPROVAL, 1L),
                 1L,
-                List.of(new ImportItemService.ProposalGroup(CategoryProposal.under(106L, "Зубила"), "Слесарный инструмент", 1)),
+                List.of(new ImportItemService.ProposalGroup(CategoryProposal.under(106L, "Зубила"), "Слесарный инструмент", 1,
+                        List.of(new ImportItemService.ProposalItem(9, "Зубило 25 мм", new BigDecimal("100.00"))))),
                 List.of(new ImportItemService.ReasonCount("Товар не найден на сайтах поставщиков", 2))));
     }
 
@@ -137,7 +135,10 @@ class SupplierImportControllerTest {
                 .andExpect(content().string(Matchers.containsString("Слесарный инструмент / Родитель")))
                 .andExpect(content().string(Matchers.containsString("Создать внутри")))
                 .andExpect(content().string(Matchers.containsString("оставить как предложено")))
-                .andExpect(content().string(Matchers.containsString("В нашу категорию")));
+                .andExpect(content().string(Matchers.containsString("В нашу категорию")))
+                .andExpect(content().string(Matchers.containsString("data-bs-toggle=\"popover\"")))
+                .andExpect(content().string(Matchers.containsString("Товары в новой категории")))
+                .andExpect(content().string(Matchers.containsString("Зубило 25 мм")));
     }
 
     @Test

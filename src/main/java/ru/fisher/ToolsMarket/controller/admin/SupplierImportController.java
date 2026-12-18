@@ -3,10 +3,7 @@ package ru.fisher.ToolsMarket.controller.admin;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
-import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
-import org.springframework.http.MediaType;
-import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.core.userdetails.UserDetails;
@@ -19,7 +16,6 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 import ru.fisher.ToolsMarket.service.CurrentUserService;
 import ru.fisher.ToolsMarket.supplierimport.ImportItemService;
 import ru.fisher.ToolsMarket.supplierimport.ImportValidationException;
-import ru.fisher.ToolsMarket.supplierimport.ManualExport;
 import ru.fisher.ToolsMarket.supplierimport.ManualSearch;
 import ru.fisher.ToolsMarket.supplierimport.SupplierImportService;
 import ru.fisher.ToolsMarket.supplierimport.model.*;
@@ -47,7 +43,6 @@ public class SupplierImportController {
 
     private final SupplierImportService service;
     private final ImportItemService itemService;
-    private final ManualExport manualExport;
     private final CurrentUserService currentUserService;
     private final SupplierSources sources;
 
@@ -287,15 +282,6 @@ public class SupplierImportController {
             flash.addFlashAttribute("error", e.getMessage());
         }
         return "redirect:" + BASE + "/" + id;
-    }
-
-    @GetMapping("/{id}/manual.xlsx")
-    public ResponseEntity<byte[]> manual(@PathVariable Long id) throws IOException {
-        service.findJob(id).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
-        return ResponseEntity.ok()
-                .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"manual-prices-" + id + ".xlsx\"")
-                .contentType(MediaType.parseMediaType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"))
-                .body(manualExport.build(id));
     }
 
     // ---------- Вспомогательное ----------

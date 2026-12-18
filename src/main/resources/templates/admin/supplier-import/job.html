@@ -14,6 +14,8 @@
         .row-applied { background: #f1f8f1; }
         .price-input { width: 110px; }
         .url-input { width: 220px; }
+        .popover.proposal-popover { max-width: 420px; }
+        .popover.proposal-popover .popover-body { max-height: 320px; overflow-y: auto; }
     </style>
 </head>
 <body>
@@ -69,10 +71,6 @@
                                       th:action="@{/admin/supplier-import/{id}/retry(id=${job.id})}" method="post">
                                     <button class="btn btn-outline-secondary btn-sm"><i class="fas fa-redo me-1"></i> Повторить ошибки</button>
                                 </form>
-                                <a class="btn btn-outline-success btn-sm"
-                                   th:href="@{/admin/supplier-import/{id}/manual.xlsx(id=${job.id})}">
-                                    <i class="fas fa-file-excel me-1"></i> Нужна цена (xlsx)
-                                </a>
                                 <form th:if="${job.status.name() == 'READY' or job.status.name() == 'APPLIED'}"
                                       th:action="@{/admin/supplier-import/{id}/apply(id=${job.id})}" method="post"
                                       onsubmit="return confirm('Записать утверждённые позиции в каталог?');">
@@ -138,7 +136,19 @@
                                     <strong th:text="'«' + ${p.proposal().name()} + '»'">Категория</strong>
                                     <span class="text-muted">в</span>
                                     <span th:text="${p.parentName()}">родитель</span>
-                                    <span class="badge bg-secondary" th:text="${p.count()} + ' поз.'">1</span>
+                                    <span class="badge bg-secondary" role="button" tabindex="0"
+                                          th:attr="data-bs-toggle='popover',data-bs-content-id=${'proposal-items-' + pStat.index},data-bs-title='Товары в новой категории'"
+                                          th:text="${p.count()} + ' поз.'">1</span>
+                                </div>
+                                <div class="d-none" th:id="${'proposal-items-' + pStat.index}">
+                                    <ul class="mb-0 ps-3 small">
+                                        <li th:each="it : ${p.items()}">
+                                            <span class="text-muted" th:text="${it.rowNum()} + '.'"></span>
+                                            <span th:text="${it.name()}"></span>
+                                            <span class="text-nowrap" th:if="${it.price() != null}"
+                                                  th:text="${#numbers.formatDecimal(it.price(), 1, 'WHITESPACE', 2, 'COMMA')} + ' ₽'"></span>
+                                        </li>
+                                    </ul>
                                 </div>
                                 <div class="d-flex gap-2">
                                     <form th:action="@{/admin/supplier-import/{id}/proposals/rename(id=${job.id})}" method="post"
@@ -351,7 +361,20 @@
     </div>
 </div>
 
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/js/bootstrap.bundle.min.js"></script>
 <script>
+    document.querySelectorAll('[data-bs-toggle="popover"]').forEach(function (el) {
+        new bootstrap.Popover(el, {
+            html: true,
+            trigger: 'hover focus',
+            placement: 'auto',
+            customClass: 'proposal-popover',
+            content: function () {
+                var src = document.getElementById(el.getAttribute('data-bs-content-id'));
+                return src ? src.innerHTML : '';
+            }
+        });
+    });
     (function () {
         var card = document.getElementById('jobCard');
         if (!card || card.dataset.active !== 'true') {

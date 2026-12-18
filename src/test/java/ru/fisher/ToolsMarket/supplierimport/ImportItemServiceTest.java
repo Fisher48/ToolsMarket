@@ -310,6 +310,13 @@ class ImportItemServiceTest {
         assertThat(summary.proposals()).hasSize(1);
         assertThat(summary.proposals().get(0).count()).isEqualTo(2);
         assertThat(summary.proposals().get(0).parentName()).contains("Мебель");
+        assertThat(summary.proposals().get(0).items())
+                .extracting(ImportItemService.ProposalItem::rowNum)
+                .containsExactly(1, 2);
+        assertThat(summary.proposals().get(0).items())
+                .extracting(ImportItemService.ProposalItem::name)
+                .containsExactly("позиция 1", "позиция 2");
+        assertThat(summary.proposals().get(0).items().get(0).price()).isEqualByComparingTo("100.00");
         assertThat(summary.notFoundReasons()).extracting(ImportItemService.ReasonCount::reason).containsExactly(
                 "Товар не найден на сайтах поставщиков", "В строке нет артикула и модели, искать нечем");
         assertThat(summary.notFoundReasons().get(0).count()).isEqualTo(2);

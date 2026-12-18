@@ -33,8 +33,6 @@ public interface ImportItemRepository extends JpaRepository<ImportItem, Long>, J
                                   @Param("error") ImportItemStatus error,
                                   @Param("applyErrorPrefix") String applyErrorPrefix);
 
-    List<ImportItem> findByJobIdAndDecisionOrderByRowNumAsc(Long jobId, ImportDecision decision);
-
     List<ImportItem> findByJobIdAndStatusOrderByRowNumAsc(Long jobId, ImportItemStatus status);
 
     long countByJobIdAndAppliedAtIsNotNull(Long jobId);
@@ -52,7 +50,8 @@ public interface ImportItemRepository extends JpaRepository<ImportItem, Long>, J
             + "GROUP BY i.message ORDER BY COUNT(i) DESC")
     List<Object[]> countByMessage(@Param("jobId") Long jobId, @Param("status") ImportItemStatus status);
 
-    @Query("SELECT i FROM ImportItem i WHERE i.jobId = :jobId AND i.categoryProposal IS NOT NULL AND i.appliedAt IS NULL")
+    @Query("SELECT i FROM ImportItem i WHERE i.jobId = :jobId AND i.categoryProposal IS NOT NULL "
+            + "AND i.appliedAt IS NULL ORDER BY i.rowNum ASC")
     List<ImportItem> findWithProposal(@Param("jobId") Long jobId);
 
     /** Утверждает все найденные позиции с указанными решениями, у которых уже есть цена. */

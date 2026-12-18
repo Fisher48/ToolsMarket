@@ -38,7 +38,12 @@ public class ImportItemService {
     public record ItemFilter(ImportDecision decision, ImportItemStatus status, Route route) {
     }
 
-    public record ProposalGroup(CategoryProposal proposal, String parentName, long count) {
+    /** Краткая карточка позиции для подсказки у новой категории. */
+    public record ProposalItem(int rowNum, String name, BigDecimal price) {
+    }
+
+    public record ProposalGroup(CategoryProposal proposal, String parentName, long count,
+                                List<ProposalItem> items) {
     }
 
     /** Вариант ручного выбора: существующая категория каталога с полным путём для подписи. */
@@ -100,15 +105,16 @@ public class ImportItemService {
         for (Object[] row : items.countByDecision(jobId)) {
             byDecision.put((ImportDecision) row[0], (Long) row[1]);
         }
-        Map<CategoryProposal, Long> counts = new LinkedHashMap<>();
+        Map<CategoryProposal, List<ImportItem>> grouped = new LinkedHashMap<>();
         for (ImportItem item : items.findWithProposal(jobId)) {
             if (item.getCategoryProposal().accepted()) {
                 continue;
             }
-            counts.merge(item.getCategoryProposal(), 1L, Long::sum);
+            grouped.computeIfAbsent(item.getCategoryProposal(), key -> new ArrayList<>()).add(item);
         }
-        List<ProposalGroup> groups = counts.entrySet().stream()
-                .map(e -> new ProposalGroup(e.getKey(), parentName(e.getKey()), e.getValue()))
+        List<ProposalGroup> groups = grouped.entrySet().stream()
+                .map(e -> new ProposalGroup(e.getKey(), parentName(e.getKey()), e.getValue().size(),
+                        e.getValue().stream().map(ImportItemService::preview).toList()))
                 .toList();
         return new JobSummary(byStatus, byDecision, items.countByJobIdAndAppliedAtIsNotNull(jobId), groups,
                 notFoundReasons(jobId));
@@ -120,6 +126,12 @@ public class ImportItemService {
                 .limit(10)
                 .map(row -> new ReasonCount(row[0] == null ? "Без причины" : (String) row[0], (Long) row[1]))
                 .toList();
+    }
+
+    private static ProposalItem preview(ImportItem item) {
+        String name = item.getName() != null ? item.getName() : item.getRawText();
+        BigDecimal price = item.getFinalPrice() != null ? item.getFinalPrice() : item.getProposedPrice();
+        return new ProposalItem(item.getRowNum(), name, price);
     }
 
     /** Названия категорий для таблицы (одним запросом). */
