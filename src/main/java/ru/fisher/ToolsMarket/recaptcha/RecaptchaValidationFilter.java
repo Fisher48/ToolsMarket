@@ -21,6 +21,8 @@ import java.io.IOException;
 @RequiredArgsConstructor
 public class RecaptchaValidationFilter extends OncePerRequestFilter {
 
+    public static final String PASSWORD_RESET_ACTION = "password_reset";
+
     private final CaptchaService captchaService;
     private final LoginAttemptService attemptService;
     private final RecaptchaConfig recaptchaConfig;
@@ -134,7 +136,7 @@ public class RecaptchaValidationFilter extends OncePerRequestFilter {
 
         // Защита от email-бомбинга: CAPTCHA на восстановление включена всегда
         log.debug("CAPTCHA required for password reset (always on)");
-        validateCaptcha(request, response, chain, ip, "password-reset");
+        validateCaptcha(request, response, chain, ip, PASSWORD_RESET_ACTION);
     }
 
     private void validateCaptcha(HttpServletRequest request,
@@ -194,7 +196,7 @@ public class RecaptchaValidationFilter extends OncePerRequestFilter {
         String errorMessage = switch (action) {
             case "login" -> "Ошибка проверки безопасности при входе. Попробуйте еще раз.";
             case "register" -> "Ошибка проверки безопасности при регистрации. Подтвердите, что вы не робот.";
-            case "password-reset" -> "Ошибка проверки безопасности при восстановлении пароля. Попробуйте еще раз.";
+            case PASSWORD_RESET_ACTION -> "Ошибка проверки безопасности при восстановлении пароля. Попробуйте еще раз.";
             default -> "Ошибка проверки безопасности.";
         };
 
@@ -202,7 +204,7 @@ public class RecaptchaValidationFilter extends OncePerRequestFilter {
 
         String redirectUrl = switch (action) {
             case "register" -> "/auth/register?error=captcha";
-            case "password-reset" -> "/auth/forgot-password?error=captcha";
+            case PASSWORD_RESET_ACTION -> "/auth/forgot-password?error=captcha";
             default -> "/auth/login?error=captcha";
         };
 
