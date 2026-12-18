@@ -55,7 +55,7 @@ public class PasswordResetService {
                 .filter(u -> UserService.normalizeEmail(u.getEmail()) != null);
 
         if (userOpt.isEmpty()) {
-            log.info("Запрос сброса пароля для неизвестного email: {}", normalizedEmail);
+            log.info("Запрос сброса пароля для неизвестного email: {}", maskEmail(normalizedEmail));
             return;
         }
 
@@ -63,8 +63,14 @@ public class PasswordResetService {
         String rawToken = createToken(user, ipAddress);
         String resetLink = buildResetLink(rawToken);
 
-        emailService.sendPasswordResetEmail(user.getEmail(), user.getUsername(), resetLink);
-        log.info("Ссылка сброса пароля создана для пользователя {}", user.getUsername());
+        boolean sent = emailService.sendPasswordResetEmail(user.getEmail(), user.getUsername(), resetLink);
+        if (!sent) {
+            tokenRepository.deleteByUserId(user.getId());
+            log.warn("Письмо для сброса пароля не отправлено пользователю {}; токен отозван",
+                    user.getUsername());
+            return;
+        }
+        log.info("Ссылка сброса пароля создана и отправлена пользователю {}", user.getUsername());
     }
 
     /**
@@ -176,5 +182,22 @@ public class PasswordResetService {
         } catch (NoSuchAlgorithmException e) {
             throw new IllegalStateException("SHA-256 недоступен", e);
         }
+    }
+
+    static String maskEmail(String email) {
+        if (email == null || email.isBlank()) {
+            return "***";
+        }
+        String trimmed = email.trim();
+        int at = trimmed.lastIndexOf('@');
+        String local = at >= 0 ? trimmed.substring(0, at) : trimmed;
+        String domain = at >= 0 ? trimmed.substring(at + 1) : null;
+
+        String visible = local.substring(0, Math.min(2, local.length()));
+        StringBuilder masked = new StringBuilder(visible).append("***");
+        if (domain != null && !domain.isEmpty()) {
+            masked.append('@').append(domain);
+        }
+        return masked.toString();
     }
 }

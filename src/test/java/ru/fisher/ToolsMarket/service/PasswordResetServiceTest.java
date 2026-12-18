@@ -21,11 +21,13 @@ import java.util.HashSet;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.reset;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
 
 @SpringBootTest
 @ContextConfiguration(initializers = PostgresTestConfig.class)
@@ -61,6 +63,7 @@ class PasswordResetServiceTest {
     @Test
     void requestResetCreatesSingleUseTokenAndSendsEmail() {
         User user = createUser("reset_user", "reset_user@example.com");
+        stubEmailSent();
 
         passwordResetService.requestReset("reset_user@example.com", "127.0.0.1");
 
@@ -91,8 +94,32 @@ class PasswordResetServiceTest {
     }
 
     @Test
+    void requestResetForExistingUserWithoutEmailDoesNothing() {
+        createUser("no_email_user", null);
+
+        passwordResetService.requestReset("no_email_user@example.com", "127.0.0.1");
+
+        assertThat(tokenRepository.count()).isZero();
+        verifyNoInteractions(emailService);
+    }
+
+    @Test
+    void requestResetRevokesTokenWhenEmailFails() {
+        User user = createUser("fail_user", "fail@example.com");
+        when(emailService.sendPasswordResetEmail(
+                anyString(), anyString(), anyString())).thenReturn(false);
+
+        passwordResetService.requestReset("fail@example.com", "127.0.0.1");
+
+        assertThat(tokenRepository.count()).isZero();
+        verify(emailService).sendPasswordResetEmail(
+                eq("fail@example.com"), eq(user.getUsername()), anyString());
+    }
+
+    @Test
     void requestResetIsCaseInsensitive() {
         User user = createUser("mixed_user", "Mixed@Case.COM");
+        stubEmailSent();
 
         passwordResetService.requestReset("mixed@case.com", "127.0.0.1");
 
@@ -107,6 +134,7 @@ class PasswordResetServiceTest {
     @Test
     void requestResetRevokesPreviousToken() {
         createUser("repeat_user", "repeat@example.com");
+        stubEmailSent();
 
         passwordResetService.requestReset("repeat@example.com", "127.0.0.1");
         passwordResetService.requestReset("repeat@example.com", "127.0.0.1");
@@ -145,6 +173,7 @@ class PasswordResetServiceTest {
     @Test
     void resetRejectsPasswordEqualToCurrent() {
         createUser("same_user", "same@example.com");
+        stubEmailSent();
 
         passwordResetService.requestReset("same@example.com", "127.0.0.1");
 
@@ -179,6 +208,27 @@ class PasswordResetServiceTest {
                 .isEqualTo("user@example.com");
         assertThat(UserService.normalizeEmail("   ")).isNull();
         assertThat(UserService.normalizeEmail(null)).isNull();
+    }
+
+    @Test
+    void maskEmailHidesLocalPart() {
+        assertThat(PasswordResetService.maskEmail("rybakov48@yandex.ru"))
+                .isEqualTo("ry***@yandex.ru");
+        assertThat(PasswordResetService.maskEmail("a@b.ru"))
+                .isEqualTo("a***@b.ru");
+        assertThat(PasswordResetService.maskEmail("no-at-sign"))
+                .isEqualTo("no***");
+        assertThat(PasswordResetService.maskEmail("@example.com"))
+                .isEqualTo("***@example.com");
+        assertThat(PasswordResetService.maskEmail("   "))
+                .isEqualTo("***");
+        assertThat(PasswordResetService.maskEmail(null))
+                .isEqualTo("***");
+    }
+
+    private void stubEmailSent() {
+        when(emailService.sendPasswordResetEmail(anyString(), anyString(), anyString()))
+                .thenReturn(true);
     }
 
     private User createUser(String username, String email) {
