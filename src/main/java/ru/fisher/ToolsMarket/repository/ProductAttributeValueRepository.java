@@ -7,6 +7,7 @@ import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 import ru.fisher.ToolsMarket.models.ProductAttributeValue;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
@@ -32,6 +33,20 @@ public interface ProductAttributeValueRepository extends JpaRepository<ProductAt
     @Modifying
     @Query("DELETE FROM ProductAttributeValue pav WHERE pav.product.id = :productId")
     void deleteByProductId(@Param("productId") Long productId);
+
+    /**
+     * Удаляет значения товара только на атрибутах перечисленных категорий.
+     * Значения атрибутов других категорий (например, «Прочие») остаются.
+     */
+    @Modifying(flushAutomatically = true)
+    @Query("""
+            DELETE FROM ProductAttributeValue pav
+            WHERE pav.product.id = :productId
+              AND pav.attribute.category.id IN :categoryIds
+            """)
+    int deleteByProductIdAndAttributeCategoryIds(
+            @Param("productId") Long productId,
+            @Param("categoryIds") Collection<Long> categoryIds);
 
     @Modifying
     @Query("DELETE FROM ProductAttributeValue pav WHERE pav.attribute.id = :attributeId")

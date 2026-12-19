@@ -3,6 +3,7 @@ package ru.fisher.ToolsMarket.service;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -14,6 +15,7 @@ import ru.fisher.ToolsMarket.repository.AttributeRepository;
 import ru.fisher.ToolsMarket.repository.ProductAttributeValueRepository;
 
 import java.math.BigDecimal;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -53,6 +55,7 @@ class AttributeServiceTest {
                 .price(new BigDecimal("15000.00"))
                 .categories(Set.of(category))
                 .build();
+        product.setAttributeValues(new LinkedHashSet<>());
 
         requiredAttribute = Attribute.builder()
                 .id(1L)
@@ -82,16 +85,15 @@ class AttributeServiceTest {
                 2L, "Черный"
         );
 
-        when(attributeRepository.findByCategoryIdAndRequiredTrue(1L))
-                .thenReturn(List.of(requiredAttribute));
-        when(attributeRepository.findById(1L)).thenReturn(Optional.of(requiredAttribute));
-        when(attributeRepository.findById(2L)).thenReturn(Optional.of(optionalAttribute));
+        when(attributeRepository.findByCategoryIds(List.of(1L)))
+                .thenReturn(List.of(requiredAttribute, optionalAttribute));
 
         // Act
         attributeService.saveProductAttributes(product, attributeValues);
 
         // Assert
-        verify(valueRepository).deleteByProductId(1L);
+        verify(valueRepository).deleteByProductIdAndAttributeCategoryIds(1L, Set.of(1L));
+        verify(valueRepository, never()).deleteByProductId(any());
         verify(valueRepository, times(2)).save(any(ProductAttributeValue.class));
     }
 
@@ -100,8 +102,8 @@ class AttributeServiceTest {
         // Arrange
         Map<Long, String> attributeValues = Map.of(2L, "Черный"); // Только опциональный атрибут
 
-        when(attributeRepository.findByCategoryIdAndRequiredTrue(1L))
-                .thenReturn(List.of(requiredAttribute));
+        when(attributeRepository.findByCategoryIds(List.of(1L)))
+                .thenReturn(List.of(requiredAttribute, optionalAttribute));
 
         // Act & Assert
         ValidationException exception = assertThrows(ValidationException.class,
@@ -109,6 +111,7 @@ class AttributeServiceTest {
 
         assertEquals("Обязательный атрибут 'Мощность' не заполнен", exception.getMessage());
         verify(valueRepository, never()).deleteByProductId(any());
+        verify(valueRepository, never()).deleteByProductIdAndAttributeCategoryIds(any(), any());
         verify(valueRepository, never()).save(any());
     }
 
@@ -117,7 +120,7 @@ class AttributeServiceTest {
         // Arrange
         Map<Long, String> attributeValues = Map.of(1L, ""); // Пустое значение для обязательного атрибута
 
-        when(attributeRepository.findByCategoryIdAndRequiredTrue(1L))
+        when(attributeRepository.findByCategoryIds(List.of(1L)))
                 .thenReturn(List.of(requiredAttribute));
 
         // Act & Assert
@@ -125,6 +128,95 @@ class AttributeServiceTest {
                 () -> attributeService.saveProductAttributes(product, attributeValues));
 
         assertEquals("Обязательный атрибут 'Мощность' не заполнен", exception.getMessage());
+        verify(valueRepository, never()).deleteByProductIdAndAttributeCategoryIds(any(), any());
+    }
+
+    @Test
+    void saveProductAttributes_IgnoresForeignAttributes() {
+        when(attributeRepository.findByCategoryIds(List.of(1L)))
+                .thenReturn(List.of(requiredAttribute));
+
+        attributeService.saveProductAttributes(product, Map.of(1L, " 850 ", 99L, "чужое"));
+
+        verify(valueRepository).deleteByProductIdAndAttributeCategoryIds(1L, Set.of(1L));
+        ArgumentCaptor<ProductAttributeValue> captor = ArgumentCaptor.forClass(ProductAttributeValue.class);
+        verify(valueRepository, times(1)).save(captor.capture());
+        assertEquals(requiredAttribute, captor.getValue().getAttribute());
+        assertEquals("850", captor.getValue().getValue());
+        assertEquals(requiredAttribute.getSortOrder(), captor.getValue().getSortOrder());
+    }
+
+    @Test
+    void saveProductAttributes_WithNoCategoriesAndValues_ShouldFailWithoutDeleting() {
+        product.setCategories(Set.of());
+
+        ValidationException exception = assertThrows(ValidationException.class,
+                () -> attributeService.saveProductAttributes(product, Map.of(1L, "850")));
+
+        assertEquals("Нельзя сохранить характеристики: у товара не выбраны категории", exception.getMessage());
+        verifyNoInteractions(attributeRepository);
+        verifyNoInteractions(valueRepository);
+    }
+
+    @Test
+    void saveProductAttributes_WithNoCategoriesAndEmptyValues_ShouldDoNothing() {
+        product.setCategories(Set.of());
+
+        attributeService.saveProductAttributes(product, Map.of());
+
+        verifyNoInteractions(attributeRepository);
+        verifyNoInteractions(valueRepository);
+    }
+
+    @Test
+    void saveProductAttributes_WithOnlyUnknownAttributeIds_ShouldDeleteOwnValuesButNotSaveUnknown() {
+        when(attributeRepository.findByCategoryIds(List.of(1L)))
+                .thenReturn(List.of(optionalAttribute));
+
+        attributeService.saveProductAttributes(product, Map.of(99L, "чужое"));
+
+        verify(valueRepository).deleteByProductIdAndAttributeCategoryIds(1L, Set.of(1L));
+        verify(valueRepository, never()).save(any());
+    }
+
+    @Test
+    void saveProductAttributes_ShouldSyncLoadedCollectionAndKeepForeignValue() {
+        Category foreignCategory = Category.builder().id(7L).name("Чужие").build();
+        Attribute foreignAttribute = Attribute.builder()
+                .id(77L)
+                .name("Чужой")
+                .type(AttributeType.STRING)
+                .category(foreignCategory)
+                .sortOrder(1)
+                .build();
+        ProductAttributeValue oldOwn = ProductAttributeValue.builder()
+                .product(product)
+                .attribute(optionalAttribute)
+                .value("старое")
+                .sortOrder(optionalAttribute.getSortOrder())
+                .build();
+        ProductAttributeValue foreignValue = ProductAttributeValue.builder()
+                .product(product)
+                .attribute(foreignAttribute)
+                .value("чужое")
+                .sortOrder(foreignAttribute.getSortOrder())
+                .build();
+        product.getAttributeValues().add(oldOwn);
+        product.getAttributeValues().add(foreignValue);
+
+        when(attributeRepository.findByCategoryIds(List.of(1L)))
+                .thenReturn(List.of(optionalAttribute));
+
+        attributeService.saveProductAttributes(product, Map.of(2L, "новое"));
+
+        assertFalse(product.getAttributeValues().contains(oldOwn));
+        assertTrue(product.getAttributeValues().contains(foreignValue));
+        assertEquals(2, product.getAttributeValues().size());
+        ArgumentCaptor<ProductAttributeValue> captor = ArgumentCaptor.forClass(ProductAttributeValue.class);
+        verify(valueRepository).save(captor.capture());
+        assertEquals(optionalAttribute, captor.getValue().getAttribute());
+        assertEquals("новое", captor.getValue().getValue());
+        assertTrue(product.getAttributeValues().contains(captor.getValue()));
     }
 
     @Test

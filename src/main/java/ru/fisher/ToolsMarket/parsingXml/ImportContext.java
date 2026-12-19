@@ -3,8 +3,10 @@ package ru.fisher.ToolsMarket.parsingXml;
 import lombok.Getter;
 import lombok.Setter;
 import ru.fisher.ToolsMarket.models.*;
+import ru.fisher.ToolsMarket.supplierimport.attribute.AttributeSynonyms;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -18,6 +20,7 @@ public class ImportContext {
     private final Map<String, Product> productsBySku;
     private final Map<String, Attribute> attributeCache;
     private final Map<String, ProductAttributeValue> valueCache;
+    private final Map<Long, List<Attribute>> attributesByCategory = new HashMap<>();
 
     // Дедуплицируем списки сохранения через LinkedHashSet, чтобы один и тот же
     // товар/значение атрибута не попадал в saveAll дважды — иначе при повторной
@@ -64,5 +67,30 @@ public class ImportContext {
         this.attributeCache = attributeCache;
         this.valueCache = valueCache;
         this.currentUserId = currentUserId;
+        if (attributeCache != null) {
+            for (Attribute attribute : attributeCache.values()) {
+                if (attribute != null && attribute.getCategory() != null
+                        && attribute.getCategory().getId() != null) {
+                    attributesByCategory
+                            .computeIfAbsent(attribute.getCategory().getId(), id -> new ArrayList<>())
+                            .add(attribute);
+                }
+            }
+        }
+    }
+
+    /** Ключ кэша атрибутов: категория + нормализованные имя и единица. */
+    public static String attributeCacheKey(Long categoryId, String name, String unit) {
+        return categoryId + "|" + AttributeSynonyms.foldName(name)
+                + "|" + AttributeSynonyms.foldUnit(unit);
+    }
+
+    /** Ключ кэша значений: SKU + id атрибута, а для транзиентного (dry-run) — нормализованные имя/единица. */
+    public static String valueCacheKey(String sku, Attribute attribute) {
+        String attributeKey = attribute.getId() != null
+                ? "id:" + attribute.getId()
+                : AttributeSynonyms.foldName(attribute.getName())
+                    + "|" + AttributeSynonyms.foldUnit(attribute.getUnit());
+        return sku + "|" + attributeKey;
     }
 }

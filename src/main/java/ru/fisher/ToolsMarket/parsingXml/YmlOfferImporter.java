@@ -7,6 +7,9 @@ import ru.fisher.ToolsMarket.models.*;
 import ru.fisher.ToolsMarket.repository.AttributeRepository;
 import ru.fisher.ToolsMarket.repository.ProductAttributeValueRepository;
 import ru.fisher.ToolsMarket.repository.ProductRepository;
+import ru.fisher.ToolsMarket.supplierimport.attribute.AttributeMatcher;
+import ru.fisher.ToolsMarket.supplierimport.attribute.AttributeNaming;
+import ru.fisher.ToolsMarket.supplierimport.attribute.AttributeSynonyms;
 
 import javax.xml.stream.XMLStreamReader;
 import java.math.BigDecimal;
@@ -456,36 +459,54 @@ public class YmlOfferImporter {
         Set<Long> keepAttributeIds = new HashSet<>();
 
         for (Map.Entry<String, String> entry : params.entrySet()) {
-            String paramName = entry.getKey().trim();
+            AttributeSynonyms.NamesAndUnit parsed = AttributeSynonyms.parseNameAndUnit(
+                    entry.getKey(), paramUnits.get(entry.getKey()));
+            String paramName = parsed.name();
+            String paramUnit = parsed.unit();
+            if (paramName == null || paramName.isBlank()) {
+                log.warn("Оффер {}: параметр после нормализации без имени пропущен (value={})",
+                        product.getSku(), entry.getValue());
+                continue;
+            }
 
-            String key = category.getId() + "_" + paramName;
+            Long categoryId = category.getId();
+            String key = ImportContext.attributeCacheKey(categoryId, paramName, paramUnit);
             Attribute attribute = ctx.getAttributeCache().get(key);
 
             if (attribute == null) {
-                if (dryRun) {
-                    // В предпросмотре не ходим в БД за точечным атрибутом и не сохраняем:
-                    // кэш уже наполнен attributeRepository.findAll() в сервисе. Если атрибута
-                    // нет в кэше, считаем его новым и создаём в памяти (без save).
-                    attribute = Attribute.builder()
-                            .name(paramName)
-                            .unit(paramUnits.get(paramName))
-                            .category(category)
-                            .type(AttributeType.STRING)
-                            .build();
-                } else {
-                    attribute = attributeRepository.findFirstByCategoryIdAndNameOrderByIdAsc(category.getId(), paramName)
-                        .orElse(null);
+                List<Attribute> categoryAttributes = ctx.getAttributesByCategory()
+                        .computeIfAbsent(categoryId, id -> new ArrayList<>());
+                attribute = AttributeMatcher.find(categoryAttributes, paramName, paramUnit).orElse(null);
 
-                    if (attribute == null) {
-                        attribute = attributeRepository.save(
-                                Attribute.builder()
-                                        .name(paramName)
-                                        .unit(paramUnits.get(paramName))
-                                        .category(category)
-                                        .type(AttributeType.STRING)
-                                        .build()
-                        );
+                if (attribute == null) {
+                    String attributeName = AttributeNaming.uniqueName(categoryAttributes, paramName, paramUnit);
+                    if (dryRun) {
+                        // В предпросмотре не ходим в БД за точечным атрибутом и не сохраняем:
+                        // кэш уже наполнен attributeRepository.findAll() в сервисе. Если атрибута
+                        // нет в кэше, считаем его новым и создаём в памяти (без save).
+                        attribute = Attribute.builder()
+                                .name(attributeName)
+                                .unit(paramUnit)
+                                .category(category)
+                                .type(AttributeType.STRING)
+                                .build();
+                    } else {
+                        attribute = attributeRepository.findFirstByCategoryIdAndNameOrderByIdAsc(
+                                        categoryId, attributeName)
+                                .orElse(null);
+
+                        if (attribute == null) {
+                            attribute = attributeRepository.save(
+                                    Attribute.builder()
+                                            .name(attributeName)
+                                            .unit(paramUnit)
+                                            .category(category)
+                                            .type(AttributeType.STRING)
+                                            .build()
+                            );
+                        }
                     }
+                    categoryAttributes.add(attribute);
                 }
 
                 ctx.getAttributeCache().put(key, attribute);
@@ -493,10 +514,10 @@ public class YmlOfferImporter {
 
             keepAttributeIds.add(attribute.getId());
 
-            String valueKey = product.getSku() + "_" + attribute.getName();
+            String valueKey = ImportContext.valueCacheKey(product.getSku(), attribute);
             ProductAttributeValue pav = ctx.getValueCache().get(valueKey);
 
-            if (pav == null && product.getId() != null && !dryRun) {
+            if (pav == null && product.getId() != null && attribute.getId() != null && !dryRun) {
                 pav = findAttributeValueInDb(product.getId(), attribute.getId());
             }
 
@@ -562,9 +583,12 @@ public class YmlOfferImporter {
     private ProductAttributeValue findInProductAttributeValues(Product product, Attribute attribute) {
         if (product.getAttributeValues() == null || attribute == null) return null;
         Long attributeId = attribute.getId();
-        if (attributeId == null) return null;
         for (ProductAttributeValue pav : product.getAttributeValues()) {
-            if (pav.getAttribute() != null && attributeId.equals(pav.getAttribute().getId())) {
+            if (pav.getAttribute() == null) continue;
+            if (attributeId != null && attributeId.equals(pav.getAttribute().getId())) {
+                return pav;
+            }
+            if (attributeId == null && pav.getAttribute() == attribute) {
                 return pav;
             }
         }

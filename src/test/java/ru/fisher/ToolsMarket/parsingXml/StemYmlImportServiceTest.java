@@ -392,6 +392,100 @@ class StemYmlImportServiceTest {
         assertThat(skuCaptor.getValue()).containsExactlyInAnyOrder("NEW-1", "EXIST-1");
     }
 
+    @Test
+    void importFromUrl_reusesAttributeMatchedAfterNormalizationAndPipeStrip() throws Exception {
+        Category cat = Category.builder().id(2L).name("Дрели").title("dreli").build();
+        Attribute existing = Attribute.builder()
+                .id(10L).name("Мощность (кВт)").type(AttributeType.STRING).category(cat).build();
+        when(attributeRepository.findAll()).thenReturn(List.of(existing));
+        when(productRepository.findAllBySkusWithDetails(anySet())).thenReturn(List.of());
+
+        CategoryRepository categoryRepo = mock(CategoryRepository.class);
+        when(categoryRepo.findByTitle(anyString())).thenAnswer(inv ->
+                "dreli".equals(inv.getArgument(0)) ? Optional.of(cat) : Optional.empty());
+
+        String xml = """
+                <?xml version="1.0" encoding="UTF-8"?>
+                <yml_catalog date="2026-08-29 10:00">
+                    <shop>
+                        <categories>
+                            <category id="2">Дрели</category>
+                        </categories>
+                        <offers>
+                            <offer id="1001">
+                                <name>Дрель новая</name>
+                                <price>3000</price>
+                                <vendorCode>NEW-1</vendorCode>
+                                <categoryId>2</categoryId>
+                                <param name="Мощность (кВт) | Дрели" unit="кВт">2200</param>
+                            </offer>
+                        </offers>
+                    </shop>
+                </yml_catalog>
+                """;
+        StemYmlImportService service = new StemYmlImportService(
+                new YmlCategoryImporter(categoryRepo),
+                new YmlOfferImporter(valueRepository, productRepository, attributeRepository),
+                productRepository, valueRepository, imageRepository, attributeRepository);
+
+        StemYmlImportService.ImportResult result = service.importFromUrl(writeTempXml(xml), 1L);
+
+        assertThat(result.isSuccess()).isTrue();
+        verify(attributeRepository, never()).save(any(Attribute.class));
+        ArgumentCaptor<List<Product>> saveCaptor = ArgumentCaptor.forClass(List.class);
+        verify(productRepository).saveAll(saveCaptor.capture());
+        Product saved = saveCaptor.getValue().get(0);
+        assertThat(saved.getAttributeValues()).hasSize(1);
+        var savedValue = saved.getAttributeValues().iterator().next();
+        assertThat(savedValue.getAttribute().getId()).isEqualTo(10L);
+        assertThat(savedValue.getValue()).isEqualTo("2200");
+    }
+
+    @Test
+    void importFromUrl_createsAttributeWithCleanNormalizedNameAndUnit() throws Exception {
+        Category cat = Category.builder().id(2L).name("Дрели").title("dreli").build();
+        when(attributeRepository.findAll()).thenReturn(List.of());
+        when(attributeRepository.save(any(Attribute.class)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+        when(productRepository.findAllBySkusWithDetails(anySet())).thenReturn(List.of());
+
+        CategoryRepository categoryRepo = mock(CategoryRepository.class);
+        when(categoryRepo.findByTitle(anyString())).thenAnswer(inv ->
+                "dreli".equals(inv.getArgument(0)) ? Optional.of(cat) : Optional.empty());
+
+        String xml = """
+                <?xml version="1.0" encoding="UTF-8"?>
+                <yml_catalog date="2026-08-29 10:00">
+                    <shop>
+                        <categories>
+                            <category id="2">Дрели</category>
+                        </categories>
+                        <offers>
+                            <offer id="1001">
+                                <name>Дрель новая</name>
+                                <price>3000</price>
+                                <vendorCode>NEW-1</vendorCode>
+                                <categoryId>2</categoryId>
+                                <param name="Объем двигателя, см 3 | Дрели">50</param>
+                            </offer>
+                        </offers>
+                    </shop>
+                </yml_catalog>
+                """;
+        StemYmlImportService service = new StemYmlImportService(
+                new YmlCategoryImporter(categoryRepo),
+                new YmlOfferImporter(valueRepository, productRepository, attributeRepository),
+                productRepository, valueRepository, imageRepository, attributeRepository);
+
+        StemYmlImportService.ImportResult result = service.importFromUrl(writeTempXml(xml), 1L);
+
+        assertThat(result.isSuccess()).isTrue();
+        ArgumentCaptor<Attribute> attributeCaptor = ArgumentCaptor.forClass(Attribute.class);
+        verify(attributeRepository).save(attributeCaptor.capture());
+        assertThat(attributeCaptor.getValue().getName()).isEqualTo("Объем двигателя");
+        assertThat(attributeCaptor.getValue().getUnit()).isEqualTo("см3");
+    }
+
     private String writeTempXml(String xml) throws Exception {
         File tmp = File.createTempFile("yml-feed", ".xml");
         tmp.deleteOnExit();
