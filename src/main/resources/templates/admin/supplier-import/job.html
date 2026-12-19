@@ -25,7 +25,7 @@
             <div th:replace="~{fragments/admin-panel :: admin-panel}"></div>
         </div>
 
-        <main class="col-md-9 ms-sm-auto col-lg-10 px-md-4">
+        <main class="col-md-9 ms-sm-auto col-lg-10 px-md-4" id="jobContent">
             <div class="content pt-3">
                 <nav aria-label="breadcrumb" class="mb-3">
                     <ol class="breadcrumb">
@@ -299,7 +299,7 @@
                             <td>
                                 <span th:text="${r.item().proposedPrice != null} ? ${#numbers.formatDecimal(r.item().proposedPrice, 1, 'WHITESPACE', 2, 'COMMA')} : '—'">0</span>
                                 <div class="small" th:if="${r.delta() != ''}" th:text="${r.delta()}"
-                                     th:classappend="${#strings.startsWith(r.delta(), '+')} ? 'text-danger' : 'text-success'"></div>
+                                     th:classappend="${#strings.startsWith(r.delta(), '+')} ? 'text-success' : (${#strings.startsWith(r.delta(), '-')} ? 'text-danger' : 'text-muted')"></div>
                             </td>
                             <td th:text="${r.categoryLabel()}">Категория</td>
                             <td>
@@ -363,41 +363,316 @@
 
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/js/bootstrap.bundle.min.js"></script>
 <script>
-    document.querySelectorAll('[data-bs-toggle="popover"]').forEach(function (el) {
-        new bootstrap.Popover(el, {
-            html: true,
-            trigger: 'hover focus',
-            placement: 'auto',
-            customClass: 'proposal-popover',
-            content: function () {
-                var src = document.getElementById(el.getAttribute('data-bs-content-id'));
-                return src ? src.innerHTML : '';
-            }
-        });
-    });
-    (function () {
-        var card = document.getElementById('jobCard');
-        if (!card || card.dataset.active !== 'true') {
+    function disposeProposalPopovers(root) {
+        if (!window.bootstrap || !root) {
             return;
         }
-        var url = '/admin/supplier-import/' + card.dataset.jobId + '/progress';
-        var timer = setInterval(function () {
+        root.querySelectorAll('[data-bs-toggle="popover"]').forEach(function (el) {
+            var instance = bootstrap.Popover.getInstance(el);
+            if (instance) {
+                instance.dispose();
+            }
+        });
+    }
+
+    function initProposalPopovers(root) {
+        if (!window.bootstrap) {
+            return;
+        }
+        (root || document).querySelectorAll('[data-bs-toggle="popover"]').forEach(function (el) {
+            if (bootstrap.Popover.getInstance(el)) {
+                return;
+            }
+            new bootstrap.Popover(el, {
+                html: true,
+                trigger: 'hover focus',
+                placement: 'auto',
+                customClass: 'proposal-popover',
+                content: function () {
+                    var src = document.getElementById(el.getAttribute('data-bs-content-id'));
+                    return src ? src.innerHTML : '';
+                }
+            });
+        });
+    }
+
+    initProposalPopovers(document);
+    (function () {
+        var JOB_BASE = '/admin/supplier-import/';
+        var timer = null;
+        var lastClicked = null;
+
+        function jobCard() {
+            return document.getElementById('jobCard');
+        }
+
+        function content() {
+            return document.getElementById('jobContent');
+        }
+
+        function toast(text, kind) {
+            if (!text) {
+                return;
+            }
+            var stack = document.getElementById('ajaxToasts');
+            if (!stack) {
+                stack = document.createElement('div');
+                stack.id = 'ajaxToasts';
+                stack.className = 'position-fixed top-0 end-0 p-3 d-flex flex-column gap-2';
+                stack.style.zIndex = '1080';
+                stack.style.maxWidth = '32rem';
+                document.body.appendChild(stack);
+            }
+            var box = document.createElement('div');
+            box.className = 'alert alert-' + (kind || 'info') + ' alert-dismissible shadow-sm mb-0';
+            box.setAttribute('role', 'alert');
+            var textNode = document.createElement('span');
+            textNode.textContent = text;
+            box.appendChild(textNode);
+            var close = document.createElement('button');
+            close.type = 'button';
+            close.className = 'btn-close';
+            close.setAttribute('aria-label', 'Закрыть');
+            close.addEventListener('click', function () { box.remove(); });
+            box.appendChild(close);
+            stack.appendChild(box);
+            window.setTimeout(function () { box.remove(); }, 8000);
+        }
+
+        function extractServerMessage(html) {
+            if (!html) {
+                return '';
+            }
+            try {
+                var doc = new DOMParser().parseFromString(html, 'text/html');
+                var node = doc.querySelector('h1, h2, .error-code');
+                var text = node ? node.textContent : '';
+                text = (text || '').replace(/\s+/g, ' ').trim();
+                return text.length > 200 ? text.slice(0, 200) + '…' : text;
+            } catch (e) {
+                return '';
+            }
+        }
+
+        /** Флеш-сообщения сервера показываем поверх экрана, а не вверху скрытой области. */
+        function liftFlash() {
+            var host = content();
+            if (!host) {
+                return;
+            }
+            var alerts = host.querySelectorAll('.content > .alert');
+            Array.prototype.forEach.call(alerts, function (el) {
+                var kind = 'info';
+                if (el.classList.contains('alert-success')) {
+                    kind = 'success';
+                } else if (el.classList.contains('alert-danger')) {
+                    kind = 'danger';
+                } else if (el.classList.contains('alert-warning')) {
+                    kind = 'warning';
+                }
+                var text = el.textContent.replace(/\s+/g, ' ').trim();
+                if (text) {
+                    toast(text, kind);
+                }
+                el.remove();
+            });
+        }
+
+        function swapContent(html) {
+            var fresh = new DOMParser().parseFromString(html, 'text/html').getElementById('jobContent');
+            var current = content();
+            if (!fresh || !current) {
+                return false;
+            }
+            var y = window.scrollY;
+            disposeProposalPopovers(current);
+            current.innerHTML = fresh.innerHTML;
+            initProposalPopovers(current);
+            window.scrollTo(0, y);
+            return true;
+        }
+
+        function refreshContent() {
+            fetch(window.location.href, {headers: {'Accept': 'text/html'}, credentials: 'same-origin'})
+                .then(function (r) { return r.text(); })
+                .then(function (html) {
+                    if (!swapContent(html)) {
+                        window.location.reload();
+                        return;
+                    }
+                    liftFlash();
+                    ensurePolling();
+                })
+                .catch(function () { /* сеть мигнула: оставим прежний экран */ });
+        }
+
+        function setEnabled(form, enabled) {
+            form.querySelectorAll('button, input, select').forEach(function (el) {
+                el.disabled = !enabled;
+            });
+        }
+
+        /** Мягко подсвечиваем строку, которую только что изменили. */
+        function highlightAction(actionUrl) {
+            var match = /\/items\/(\d+)$/.exec(actionUrl || '');
+            if (!match) {
+                return;
+            }
+            var form = document.querySelector('#jobContent form[action$="/items/' + match[1] + '"]');
+            var row = form ? form.closest('tr') : null;
+            if (!row) {
+                return;
+            }
+            row.classList.add('table-success');
+            window.setTimeout(function () { row.classList.remove('table-success'); }, 2000);
+            var rect = row.getBoundingClientRect();
+            var height = window.innerHeight || document.documentElement.clientHeight;
+            if (rect.top < 0 || rect.bottom > height) {
+                row.scrollIntoView({block: 'nearest'});
+            }
+        }
+
+        function submitForm(form, submitter) {
+            if (!(form instanceof HTMLFormElement)) {
+                return;
+            }
+            var body = new URLSearchParams();
+            new FormData(form).forEach(function (value, key) {
+                body.append(key, value);
+            });
+            if (submitter && submitter.name) {
+                body.append(submitter.name, submitter.value);
+            }
+            // form.action затеняется кнопками name="action" и отдаёт RadioNodeList,
+            // поэтому адрес берём из атрибута.
+            var actionAttr = form.getAttribute('action');
+            var actionUrl = actionAttr ? new URL(actionAttr, document.baseURI).href : window.location.href;
+            setEnabled(form, false);
+            fetch(actionUrl, {
+                method: 'POST',
+                headers: {'Content-Type': 'application/x-www-form-urlencoded'},
+                body: body,
+                credentials: 'same-origin'
+            })
+                .then(function (response) {
+                    if (response.redirected && response.url.indexOf('/auth/login') !== -1) {
+                        window.location.href = response.url;
+                        return null;
+                    }
+                    return response.text().then(function (html) {
+                        if (!response.ok) {
+                            var error = new Error(extractServerMessage(html) || ('HTTP ' + response.status));
+                            error.status = response.status;
+                            error.url = response.url;
+                            error.body = html;
+                            throw error;
+                        }
+                        if (!swapContent(html)) {
+                            throw new Error(extractServerMessage(html) || 'Сервер вернул неожиданный ответ');
+                        }
+                        if (response.redirected) {
+                            history.replaceState(null, '', response.url);
+                        }
+                        liftFlash();
+                        highlightAction(actionUrl);
+                        ensurePolling();
+                    });
+                })
+                .catch(function (error) {
+                    setEnabled(form, true);
+                    console.error('Не удалось выполнить действие', actionUrl, error);
+                    var prefix = (error && error.status) ? 'HTTP ' + error.status + ': ' : '';
+                    var message = (error && error.message) ? error.message
+                            : 'Не удалось выполнить действие, попробуйте ещё раз';
+                    toast(prefix + message, 'danger');
+                });
+        }
+
+        /** Запоминаем именно нажатую кнопку: на submit у неё уже может не быть event.submitter. */
+        document.addEventListener('click', function (event) {
+            var target = event.target;
+            var button = target && target.closest ? target.closest('button') : null;
+            var host = content();
+            if (!button || !button.form || !host || !host.contains(button.form)) {
+                return;
+            }
+            lastClicked = button;
+        }, true);
+
+        document.addEventListener('submit', function (event) {
+            var form = event.target;
+            var host = content();
+            if (!form || form.tagName !== 'FORM' || !host || !host.contains(form)) {
+                return;
+            }
+            if ((form.method || 'get').toLowerCase() !== 'post') {
+                return;
+            }
+            if (event.defaultPrevented) {
+                return;
+            }
+            event.preventDefault();
+            var submitter = event.submitter;
+            if (!submitter || !submitter.name) {
+                submitter = (lastClicked && lastClicked.form === form && lastClicked.isConnected) ? lastClicked : null;
+            }
+            if (!submitter || !submitter.name) {
+                submitter = form.querySelector('button[name="action"]');
+            }
+            lastClicked = null;
+            if (form.querySelector('button[name="action"]') && (!submitter || !submitter.name)) {
+                toast('Не удалось определить действие кнопки. Обновите страницу и повторите.', 'danger');
+                return;
+            }
+            submitForm(form, submitter);
+        });
+
+        function ensurePolling() {
+            var card = jobCard();
+            var active = card && card.dataset.active === 'true';
+            if (active) {
+                if (!timer) {
+                    timer = setInterval(poll, 4000);
+                }
+            } else if (timer) {
+                clearInterval(timer);
+                timer = null;
+            }
+        }
+
+        function poll() {
+            var card = jobCard();
+            if (!card) {
+                return;
+            }
+            var url = JOB_BASE + card.dataset.jobId + '/progress';
             fetch(url, {headers: {'Accept': 'application/json'}, credentials: 'same-origin'})
                 .then(function (r) { return r.json(); })
                 .then(function (p) {
-                    document.getElementById('processed').textContent = p.processed;
+                    var processed = document.getElementById('processed');
+                    if (processed) {
+                        processed.textContent = p.processed;
+                    }
                     var applied = document.getElementById('appliedCount');
                     if (applied && p.applied != null) {
                         applied.textContent = p.applied;
                     }
-                    document.getElementById('bar').style.width = p.percent + '%';
+                    var bar = document.getElementById('bar');
+                    if (bar) {
+                        bar.style.width = p.percent + '%';
+                    }
                     if (!p.active) {
-                        clearInterval(timer);
-                        location.reload();
+                        if (timer) {
+                            clearInterval(timer);
+                            timer = null;
+                        }
+                        refreshContent();
                     }
                 })
                 .catch(function () { /* сеть мигнула: попробуем в следующий раз */ });
-        }, 4000);
+        }
+
+        ensurePolling();
     })();
 </script>
 </body>

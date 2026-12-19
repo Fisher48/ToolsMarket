@@ -29,6 +29,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -143,6 +144,79 @@ class SupplierImportControllerTest {
 
     @Test
     @WithMockUser(roles = "ADMIN")
+    void priceDeltaColorMatchesDirection() throws Exception {
+        ImportItem up = item(1, ImportDecision.AUTO_UPDATE);
+        up.setCurrentPrice(new BigDecimal("600.00"));
+        up.setProposedPrice(new BigDecimal("640.00"));
+        up.setFinalPrice(new BigDecimal("640.00"));
+        ImportItem down = item(2, ImportDecision.AUTO_UPDATE);
+        down.setCurrentPrice(new BigDecimal("600.00"));
+        down.setProposedPrice(new BigDecimal("560.00"));
+        down.setFinalPrice(new BigDecimal("560.00"));
+        ImportItem same = item(3, ImportDecision.AUTO_UPDATE);
+        same.setCurrentPrice(new BigDecimal("600.00"));
+        same.setProposedPrice(new BigDecimal("600.00"));
+        same.setFinalPrice(new BigDecimal("600.00"));
+
+        when(service.findJob(7L)).thenReturn(Optional.of(job(ImportJobStatus.READY)));
+        when(itemService.page(eq(7L), any(), eq(0)))
+                .thenReturn(new PageImpl<>(List.of(up, down, same), PageRequest.of(0, 100), 3));
+        when(itemService.categoryNames(any())).thenReturn(Map.of());
+        when(itemService.categoryOptions()).thenReturn(List.of());
+        when(itemService.proposalParentOptions()).thenReturn(List.of());
+        when(itemService.summary(7L)).thenReturn(new ImportItemService.JobSummary(
+                Map.of(ImportItemStatus.FOUND, 3L), Map.of(ImportDecision.AUTO_UPDATE, 3L), 0L,
+                List.of(), List.of()));
+
+        mockMvc.perform(get("/admin/supplier-import/7").with(csrf()))
+                .andExpect(status().isOk())
+                .andExpect(content().string(Matchers.containsString("class=\"small text-success\">+6,7 %")))
+                .andExpect(content().string(Matchers.containsString("class=\"small text-danger\">-6,7 %")))
+                .andExpect(content().string(Matchers.containsString("class=\"small text-muted\">0,0 %")));
+    }
+
+    /**
+     * Сырое Thymeleaf-выражение вида @{...} в action содержит "{", "}", "@",
+     * которые Tomcat отбивает 400 ещё до Spring. Проверяем, что рендер чистый.
+     */
+    @Test
+    @WithMockUser(roles = "ADMIN")
+    void jobPageRendersOnlyCleanFormActions() throws Exception {
+        stubJobPage(ImportJobStatus.READY);
+
+        String html = mockMvc.perform(get("/admin/supplier-import/7").with(csrf()))
+                .andExpect(status().isOk())
+                .andReturn().getResponse()
+                .getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
+
+        java.util.regex.Matcher m = java.util.regex.Pattern
+                .compile("action=\"([^\"]*)\"").matcher(html);
+        java.util.List<String> actions = new java.util.ArrayList<>();
+        while (m.find()) {
+            actions.add(m.group(1));
+        }
+
+        org.junit.jupiter.api.Assertions.assertFalse(actions.isEmpty(), "на странице нет форм с action");
+        for (String action : actions) {
+            org.junit.jupiter.api.Assertions.assertFalse(
+                    action.matches(".*[{}@%|\\\\^<>\\s].*"),
+                    "action содержит символ, который Tomcat отбивает 400: " + action);
+            if (action.startsWith("/admin/supplier-import/")) {
+                org.junit.jupiter.api.Assertions.assertTrue(
+                        action.matches("/admin/supplier-import/\\d+(/.*)?"),
+                        "некорректный action: " + action);
+            }
+        }
+        org.junit.jupiter.api.Assertions.assertTrue(
+                actions.stream().anyMatch(a -> a.matches(".*/items/\\d+$")),
+                "нет формы действия над позицией");
+        org.junit.jupiter.api.Assertions.assertTrue(
+                actions.stream().anyMatch(a -> a.endsWith("/approve-all")),
+                "нет формы массового утверждения");
+    }
+
+    @Test
+    @WithMockUser(roles = "ADMIN")
     void jobPageAllowsManualLinkForErrorItem() throws Exception {
         ImportItem error = item(5, null);
         error.setStatus(ImportItemStatus.ERROR);
@@ -248,6 +322,19 @@ class SupplierImportControllerTest {
                 .andExpect(flash().attribute("message", Matchers.containsString("утверждена")));
 
         verify(itemService).act(7L, 3L, "approve", null);
+    }
+
+    @Test
+    @WithMockUser(roles = "ADMIN")
+    void missingItemActionRedirectsBackWithMessageInsteadOfServerError() throws Exception {
+        mockMvc.perform(post("/admin/supplier-import/7/items/3")
+                        .param("returnQuery", "page=0")
+                        .with(csrf()))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/admin/supplier-import/7?page=0"))
+                .andExpect(flash().attributeExists("error"));
+
+        verifyNoInteractions(itemService);
     }
 
     @Test
