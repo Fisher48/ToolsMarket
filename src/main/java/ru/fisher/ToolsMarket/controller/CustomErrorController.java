@@ -5,7 +5,6 @@ import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.boot.web.servlet.error.ErrorController;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
-import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 
 @Controller
@@ -13,23 +12,23 @@ import org.springframework.web.bind.annotation.RequestMapping;
 public class CustomErrorController implements ErrorController {
 
     // Конкретные страницы ошибок
-    @GetMapping("/403")
+    @RequestMapping("/403")
     public String accessDenied() {
         return "error/403";
     }
 
-    @GetMapping("/404")
+    @RequestMapping("/404")
     public String notFound() {
         return "error/404";
     }
 
-    @GetMapping("/500")
+    @RequestMapping("/500")
     public String serverError() {
         return "error/500";
     }
 
     // Основной обработчик для Spring Boot
-    @GetMapping
+    @RequestMapping
     public String handleError(HttpServletRequest request, Model model) {
         Object status = request.getAttribute(RequestDispatcher.ERROR_STATUS_CODE);
 

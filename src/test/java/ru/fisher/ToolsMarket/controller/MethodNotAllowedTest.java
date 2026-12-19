@@ -52,4 +52,22 @@ class MethodNotAllowedTest {
     void realAuthPagesAreNotBlocked() throws Exception {
         mockMvc.perform(get("/auth/login").with(csrf())).andExpect(status().isOk());
     }
+
+    /**
+     * accessDeniedPage("/error/403") делает forward с сохранением исходного метода,
+     * поэтому POST на страницу ошибки не должен превращаться в 405.
+     */
+    @Test
+    void postToAccessDeniedPageRendersForbiddenInsteadOf405() throws Exception {
+        mockMvc.perform(post("/error/403"))
+                .andExpect(status().isOk())
+                .andExpect(view().name("error/403"));
+    }
+
+    @Test
+    void postToErrorDispatcherRendersErrorPageInsteadOf405() throws Exception {
+        mockMvc.perform(post("/error"))
+                .andExpect(status().isOk())
+                .andExpect(view().name("error/error"));
+    }
 }

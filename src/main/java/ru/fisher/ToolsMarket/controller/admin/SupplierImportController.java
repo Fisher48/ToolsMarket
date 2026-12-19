@@ -169,10 +169,14 @@ public class SupplierImportController {
 
     @PostMapping("/{id}/items/{itemId}")
     public String item(@PathVariable Long id, @PathVariable Long itemId,
-                       @RequestParam String action,
+                       @RequestParam(required = false) String action,
                        @RequestParam(required = false) String price,
                        @RequestParam(required = false) String returnQuery,
                        RedirectAttributes flash) {
+        if (action == null || action.isBlank()) {
+            flash.addFlashAttribute("error", "Строка " + itemId + ": действие не передано, обновите страницу и повторите");
+            return "redirect:" + BASE + "/" + id + safeQuery(returnQuery);
+        }
         try {
             itemService.act(id, itemId, action, price);
             flash.addFlashAttribute("message", "Строка " + itemId + ": " + actionMessage(action));
