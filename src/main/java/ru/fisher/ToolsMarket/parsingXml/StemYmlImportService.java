@@ -105,7 +105,7 @@ public class StemYmlImportService {
             if (p.getAttributeValues() == null) continue;
             for (ProductAttributeValue pav : p.getAttributeValues()) {
                 if (pav.getAttribute() != null) {
-                    valueCache.put(p.getSku() + "_" + pav.getAttribute().getName(), pav);
+                    valueCache.put(ImportContext.valueCacheKey(p.getSku(), pav.getAttribute()), pav);
                 }
             }
         }
@@ -117,15 +117,18 @@ public class StemYmlImportService {
         // остальные логируем для последующей вычистки.
         Map<String, Attribute> attributeCache = attributeRepository.findAll().stream()
                 .collect(Collectors.groupingBy(
-                        a -> a.getCategory().getId() + "_" + a.getName(),
+                        a -> ImportContext.attributeCacheKey(
+                                a.getCategory().getId(), a.getName(), a.getUnit()),
                         Collectors.collectingAndThen(
                                 Collectors.toList(),
                                 list -> {
                                     if (list.size() > 1) {
                                         list.sort(Comparator.comparing(Attribute::getId));
-                                        log.warn("Дубликаты атрибутов: {} шт. по ключу '{}_{}' — оставлен id={}",
-                                                list.size(), list.get(0).getCategory().getId(),
-                                                list.get(0).getName(), list.get(0).getId());
+                                        log.warn("Дубликаты атрибутов: {} шт. по ключу '{}' — оставлен id={}",
+                                                list.size(), ImportContext.attributeCacheKey(
+                                                        list.get(0).getCategory().getId(),
+                                                        list.get(0).getName(), list.get(0).getUnit()),
+                                                list.get(0).getId());
                                     }
                                     return list.get(0);
                                 }

@@ -75,14 +75,8 @@ public class ProductAttributeWriter {
      * единицей, единица добавляется в имя: «Габариты без упаковки (см)». Unit существующего атрибута не меняется.
      */
     private Attribute createAttribute(Category category, List<Attribute> attributes, SpecValue spec, int sortOrder) {
-        String name = spec.name().trim();
         String unit = blankToNull(spec.unit());
-        String foldedName = AttributeMatcher.fold(name);
-        boolean sameNameExists = attributes.stream()
-                .anyMatch(a -> AttributeMatcher.fold(a.getName()).equals(foldedName));
-        if (sameNameExists && unit != null) {
-            name = attributeNameWithUnit(name, unit);
-        }
+        String name = AttributeNaming.uniqueName(attributes, spec.name().trim(), unit);
         Attribute attribute = attributeRepository.save(Attribute.builder()
                 .name(name)
                 .unit(unit)
@@ -92,12 +86,6 @@ public class ProductAttributeWriter {
                 .build());
         attributes.add(attribute);
         return attribute;
-    }
-
-    private static String attributeNameWithUnit(String name, String unit) {
-        return unit.startsWith("(") && unit.endsWith(")")
-                ? name + " " + unit
-                : name + " (" + unit + ")";
     }
 
     private int putValue(Product product, Attribute attribute, String value, Mode mode) {

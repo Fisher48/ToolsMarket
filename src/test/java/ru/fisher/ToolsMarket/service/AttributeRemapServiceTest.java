@@ -77,12 +77,16 @@ class AttributeRemapServiceTest {
     }
 
     private List<String> valuesOf(String attributeName) {
+        return valuesOf(attributeName, target.getId());
+    }
+
+    private List<String> valuesOf(String attributeName, Long categoryId) {
         em.flush();
         return jdbc.queryForList("""
                 SELECT pav.value FROM product_attribute_values pav
                 JOIN attribute a ON a.id = pav.attribute_id
                 WHERE pav.product_id = ? AND a.name = ? AND a.category_id = ?""",
-                String.class, product.getId(), attributeName, target.getId());
+                String.class, product.getId(), attributeName, categoryId);
     }
 
     private int attributesNamed(Category category, String name) {
@@ -212,5 +216,73 @@ class AttributeRemapServiceTest {
         assertThat(result.nothingToDo()).isTrue();
         assertThat(service.countForeignValues(product.getId())).isZero();
         assertThat(valuesOf("Свой")).containsExactly("a");
+    }
+
+    @Test
+    void noCategoriesMeansNoForeignValuesAndNothingToRemap() {
+        Product noCategories = new Product();
+        noCategories.setSku("IMPORTTEST-NOCAT");
+        noCategories.setName("Товар без категорий");
+        noCategories.setTitle("importtest-nocat");
+        noCategories.setPrice(BigDecimal.TEN);
+        em.persist(noCategories);
+        commitAndDetach();
+
+        assertThat(service.countForeignValues(noCategories.getId())).isZero();
+        assertThat(service.remap(noCategories.getId(), null).nothingToDo()).isTrue();
+    }
+
+    @Test
+    void createsNameWithUnitWhenSameNameExistsWithDifferentUnit() {
+        givenProductInTarget();
+        attribute(target, "Мощность", "Вт", 1);
+        value(attribute(other, "Мощность", "л.с.", 1), "100");
+        commitAndDetach();
+
+        AttributeRemapService.Result result = service.remap(product.getId(), null);
+
+        assertThat(result.moved()).isEqualTo(1);
+        assertThat(attributesNamed(target, "Мощность (л.с.)")).isEqualTo(1);
+        assertThat(valuesOf("Мощность (л.с.)")).containsExactly("100");
+    }
+
+    @Test
+    void preservesTypeAndOptionsOfCreatedAttribute() {
+        givenProductInTarget();
+        Attribute old = attributes.save(Attribute.builder()
+                .name("Уровень шума")
+                .unit("дБ")
+                .type(AttributeType.NUMBER)
+                .options("60;70")
+                .category(other)
+                .sortOrder(1)
+                .build());
+        value(old, "70");
+        commitAndDetach();
+
+        service.remap(product.getId(), null);
+
+        Attribute created = attributes.findByCategoryIdOrderBySortOrder(target.getId()).stream()
+                .filter(a -> "Уровень шума".equals(a.getName()))
+                .findFirst()
+                .orElseThrow();
+        assertThat(created.getType()).isEqualTo(AttributeType.NUMBER);
+        assertThat(created.getOptions()).isEqualTo("60;70");
+        assertThat(created.getUnit()).isEqualTo("дБ");
+    }
+
+    @Test
+    void whenSeveralForeignValuesMapToOneAttributeChoosesLongestDeterministically() {
+        givenProductInTarget();
+        Category foreign2 = category("Импорттест чужая2", "importtest_foreign2");
+        value(attribute(other, "Масса", null, 1), "1");
+        value(attribute(foreign2, "Масса", null, 1), "10 кг");
+        commitAndDetach();
+
+        AttributeRemapService.Result result = service.remap(product.getId(), null);
+
+        assertThat(result.moved()).isEqualTo(1);
+        assertThat(result.dropped()).isEqualTo(1);
+        assertThat(valuesOf("Масса")).containsExactly("10 кг");
     }
 }

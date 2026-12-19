@@ -5,8 +5,6 @@ import ru.fisher.ToolsMarket.supplierimport.model.SpecValue;
 import ru.fisher.ToolsMarket.supplierimport.source.RawSpec;
 
 import java.util.*;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 /**
  * Приводит характеристики с сайта поставщика к виду «имя / единица / значение» для атрибутов категории.
@@ -30,22 +28,14 @@ public class SpecNormalizer {
     // Параметры, которые по сути являются описанием: переносим в описание товара, как YmlOfferImporter.
     private static final Set<String> DESCRIPTION_NAMES = Set.of("комплектация и преимущества");
 
-    private static final Set<String> UNITS = Set.of(
-            "кг", "г", "гр", "мм", "см", "м", "л", "мл", "вт", "квт", "в", "а", "а·ч", "ач", "об/мин", "уд/мин",
-            "нм", "дж", "бар", "атм", "л/мин", "м³/ч", "м3/ч", "дб", "°", "%", "шт", "л.с.", "куб.см", "см³",
-            "гц", "ч", "мин");
-
-    private static final Pattern PAREN_UNIT = Pattern.compile("^(.*?)\\s*\\(([^()]+)\\)\\s*$");
-    private static final Pattern COMMA_UNIT = Pattern.compile("^(.+),\\s*([^,]+)$");
-
     public NormalizedSpecs normalize(List<RawSpec> raw) {
         List<SpecValue> specs = new ArrayList<>();
         Set<String> usedNames = new HashSet<>();
         StringBuilder extra = new StringBuilder();
 
         for (RawSpec spec : raw == null ? List.<RawSpec>of() : raw) {
-            String name = clean(spec.name());
-            String value = clean(spec.value());
+            String name = AttributeSynonyms.cleanName(AttributeSynonyms.stripPipeSuffix(spec.name()));
+            String value = AttributeSynonyms.cleanName(spec.value());
             if (name.isEmpty() || value.isEmpty() || isService(name)) {
                 continue;
             }
@@ -57,16 +47,9 @@ public class SpecNormalizer {
                 continue;
             }
 
-            String unit = null;
-            Matcher paren = PAREN_UNIT.matcher(name);
-            Matcher comma = COMMA_UNIT.matcher(name);
-            if (paren.matches() && isUnit(paren.group(2))) {
-                name = paren.group(1).trim();
-                unit = paren.group(2).trim();
-            } else if (comma.matches() && isUnit(comma.group(2))) {
-                name = comma.group(1).trim();
-                unit = comma.group(2).trim();
-            }
+            AttributeSynonyms.NamesAndUnit parsed = AttributeSynonyms.parseNameAndUnit(name, null);
+            name = parsed.name();
+            String unit = parsed.unit();
             if (name.isEmpty()) {
                 continue;
             }
@@ -101,20 +84,8 @@ public class SpecNormalizer {
         return false;
     }
 
-    private static boolean isUnit(String candidate) {
-        return UNITS.contains(fold(candidate));
-    }
-
-    private static String clean(String s) {
-        if (s == null) {
-            return "";
-        }
-        String text = s.replace('\u00A0', ' ').replaceAll("\\s+", " ").trim();
-        return text.endsWith(":") ? text.substring(0, text.length() - 1).trim() : text;
-    }
-
     private static String fold(String s) {
-        return s.toLowerCase(Locale.ROOT).replace('ё', 'е').trim();
+        return AttributeSynonyms.foldName(s);
     }
 
     private static String truncate(String s, int max) {

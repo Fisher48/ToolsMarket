@@ -83,4 +83,38 @@ class AttributeMatcherTest {
         assertThat(matchedId(List.of(attr(1, "Вес", "кг")), " ", "кг")).isNull();
         assertThat(matchedId(List.of(attr(1, "Вес", "кг")), null, "кг")).isNull();
     }
+
+    @Test
+    void matchesCuratedSynonyms() {
+        assertThat(matchedId(List.of(attr(1, "Max крутящего момента", null)),
+                "Мах крутящего момента", null)).isEqualTo(1L);
+        assertThat(matchedId(List.of(attr(2, "CEE 230V", null)),
+                "CEE230V", null)).isEqualTo(2L);
+        assertThat(matchedId(List.of(attr(3, "CEE230V", null)),
+                "CEE 230V", null)).isEqualTo(3L);
+    }
+
+    @Test
+    void matchesUnitAliasesAndEmbeddedUnitsWithSynonyms() {
+        List<Attribute> existing = List.of(
+                attr(1, "Объем двигателя", "см3"),
+                attr(2, "Полная мощность", "кВА"),
+                attr(3, "Габариты в упаковке (ДхШхВ, см)", null),
+                attr(4, "Габариты в упаковке (ДхШхВ)", "см"),
+                attr(5, "Объем двигателя, см 3", null));
+
+        assertThat(matchedId(existing, "Объем двигателя", "см 3")).isEqualTo(1L);
+        assertThat(matchedId(existing, "Полная мощность", "ква")).isEqualTo(2L);
+        assertThat(matchedId(existing, "Габариты в упаковке (ДхШхВ)", "см")).isEqualTo(3L);
+        assertThat(matchedId(existing, "Габариты в упаковке (ДхШхВ, см)", null)).isEqualTo(3L);
+        assertThat(matchedId(existing, "Объем двигателя", "см³")).isEqualTo(1L);
+        assertThat(matchedId(existing, "Объем двигателя", "см3")).isEqualTo(1L);
+    }
+
+    @Test
+    void matchesUnitAliasesInDifferentFormatting() {
+        assertThat(matchedId(List.of(attr(1, "Мощность", "кВт")), "Мощность", "квт")).isEqualTo(1L);
+        assertThat(matchedId(List.of(attr(2, "Напряжение", "В")), "Напряжение", "в")).isEqualTo(2L);
+        assertThat(matchedId(List.of(attr(3, "Емкость", "Ач")), "Емкость", "А*ч")).isEqualTo(3L);
+    }
 }

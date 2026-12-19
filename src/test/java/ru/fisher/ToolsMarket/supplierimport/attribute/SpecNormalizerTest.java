@@ -118,4 +118,38 @@ class SpecNormalizerTest {
         assertThat(result.specs()).isEmpty();
         assertThat(result.extraDescription()).isEmpty();
     }
+
+    @Test
+    void stripsPipeCategorySuffixBeforeUnitExtraction() {
+        NormalizedSpecs result = normalize(
+                new RawSpec("Обороты, об/мин | Пилы дисковые циркулярные", "3000"),
+                new RawSpec("Мощность (кВт)|Электродрели", "1,2"),
+                new RawSpec("Напряжение, В | Шлифмашины", "220"));
+
+        assertThat(result.specs()).containsExactly(
+                new SpecValue("Обороты", "об/мин", "3000"),
+                new SpecValue("Мощность", "кВт", "1,2"),
+                new SpecValue("Напряжение", "В", "220"));
+    }
+
+    @Test
+    void normalizesUnitAliases() {
+        NormalizedSpecs result = normalize(
+                new RawSpec("Объем двигателя (см 3)", "50"),
+                new RawSpec("Объем бака (см³)", "2"),
+                new RawSpec("Мощность (л.с)", "5"),
+                new RawSpec("Мощность двигателя (квт)", "3,7"),
+                new RawSpec("Полная мощность (ква)", "4"),
+                new RawSpec("Напряжение (в)", "220"),
+                new RawSpec("Емкость (а·ч)", "2"));
+
+        assertThat(result.specs()).containsExactly(
+                new SpecValue("Объем двигателя", "см3", "50"),
+                new SpecValue("Объем бака", "см3", "2"),
+                new SpecValue("Мощность", "л.с.", "5"),
+                new SpecValue("Мощность двигателя", "кВт", "3,7"),
+                new SpecValue("Полная мощность", "кВА", "4"),
+                new SpecValue("Напряжение", "В", "220"),
+                new SpecValue("Емкость", "Ач", "2"));
+    }
 }

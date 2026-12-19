@@ -2,6 +2,7 @@ package ru.fisher.ToolsMarket.service;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.hibernate.Hibernate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import ru.fisher.ToolsMarket.dto.AttributeOrderDto;
@@ -96,37 +97,98 @@ public class AttributeService {
 
     @Transactional
     public void saveProductAttributes(Product product, Map<Long, String> attributeValues) {
-        log.info("Saving attributes for product {}: {}", product.getId(), attributeValues);
+        Map<Long, String> submittedValues = attributeValues == null ? Map.of() : attributeValues;
+        log.info("Saving attributes for product {}: {}", product.getId(), submittedValues);
 
-        // Проверяем обязательные атрибуты
-        List<Attribute> requiredAttributes = getRequiredAttributesForProduct(product);
-        for (Attribute requiredAttr : requiredAttributes) {
-            if (!attributeValues.containsKey(requiredAttr.getId()) ||
-                    attributeValues.get(requiredAttr.getId()) == null ||
-                    attributeValues.get(requiredAttr.getId()).trim().isEmpty()) {
+        Set<Category> categories = product.getCategories();
+        Set<Long> categoryIds = categories == null ? Set.of() : categories.stream()
+                .filter(Objects::nonNull)
+                .map(Category::getId)
+                .filter(Objects::nonNull)
+                .collect(Collectors.toCollection(LinkedHashSet::new));
+        if (categoryIds.isEmpty()) {
+            boolean hasValues = submittedValues.values().stream()
+                    .anyMatch(v -> v != null && !v.trim().isEmpty());
+            if (hasValues) {
+                log.warn("Product {} has no categories; refusing to save attributes {}", product.getId(), submittedValues);
+                throw new ValidationException("Нельзя сохранить характеристики: у товара не выбраны категории");
+            }
+            log.warn("Product {} has no categories; attributes are left unchanged", product.getId());
+            return;
+        }
+
+        List<Attribute> ownAttributes = attributeRepository.findByCategoryIds(new ArrayList<>(categoryIds));
+        Map<Long, Attribute> ownById = new LinkedHashMap<>();
+        for (Attribute attribute : ownAttributes == null ? List.<Attribute>of() : ownAttributes) {
+            if (attribute != null && attribute.getId() != null) {
+                ownById.putIfAbsent(attribute.getId(), attribute);
+            }
+        }
+
+        // Обязательные атрибуты проверяем только среди атрибутов текущих категорий.
+        for (Attribute requiredAttr : ownById.values()) {
+            if (!requiredAttr.isRequired()) {
+                continue;
+            }
+            String value = submittedValues.get(requiredAttr.getId());
+            if (value == null || value.trim().isEmpty()) {
                 throw new ValidationException("Обязательный атрибут '" + requiredAttr.getName() + "' не заполнен");
             }
         }
 
-        // Удаляем старые значения
-        valueRepository.deleteByProductId(product.getId());
-
-        // Сохраняем новые значения
-        for (Map.Entry<Long, String> entry : attributeValues.entrySet()) {
-            if (entry.getValue() != null && !entry.getValue().trim().isEmpty()) {
-                Attribute attribute = attributeRepository.findById(entry.getKey())
-                        .orElseThrow(() -> new RuntimeException("Attribute not found: " + entry.getKey()));
-
-                ProductAttributeValue value = ProductAttributeValue.builder()
-                        .product(product)
-                        .attribute(attribute)
-                        .value(entry.getValue().trim())
-                        .sortOrder(attribute.getSortOrder())
-                        .build();
-
-                valueRepository.save(value);
-                log.info("Saved attribute value: {} = {}", attribute.getName(), entry.getValue());
+        Map<Long, String> valuesToSave = new LinkedHashMap<>();
+        for (Map.Entry<Long, String> entry : submittedValues.entrySet()) {
+            String rawValue = entry.getValue();
+            if (rawValue == null || rawValue.trim().isEmpty()) {
+                continue;
             }
+            Long attributeId = entry.getKey();
+            if (attributeId == null) {
+                log.warn("Ignoring attribute value without attributeId for product {}", product.getId());
+                continue;
+            }
+            Attribute attribute = ownById.get(attributeId);
+            if (attribute == null) {
+                log.warn("Ignoring attribute {} for product {}: it does not belong to product categories {}",
+                        attributeId, product.getId(), categoryIds);
+                continue;
+            }
+            valuesToSave.put(attributeId, rawValue.trim());
+        }
+
+        // Убираем из уже загруженной managed-коллекции только свои старые значения:
+        // иначе orphanRemoval/уникальность увидят устаревшие сущности после bulk-delete.
+        Set<ProductAttributeValue> currentValues = product.getAttributeValues();
+        boolean syncCollection = currentValues != null && Hibernate.isInitialized(currentValues);
+        if (syncCollection) {
+            List<ProductAttributeValue> staleOwn = currentValues.stream()
+                    .filter(v -> v != null
+                            && v.getAttribute() != null
+                            && v.getAttribute().getId() != null
+                            && ownById.containsKey(v.getAttribute().getId()))
+                    .toList();
+            staleOwn.forEach(currentValues::remove);
+        }
+
+        // Удаляем старые значения только текущих категорий; чужие значения не трогаем.
+        int deleted = valueRepository.deleteByProductIdAndAttributeCategoryIds(product.getId(), categoryIds);
+        log.info("Deleted {} attribute values of product {} own categories {}", deleted, product.getId(), categoryIds);
+
+        // Сохраняем новые значения только для атрибутов текущих категорий.
+        for (Map.Entry<Long, String> entry : valuesToSave.entrySet()) {
+            Attribute attribute = ownById.get(entry.getKey());
+            ProductAttributeValue value = ProductAttributeValue.builder()
+                    .product(product)
+                    .attribute(attribute)
+                    .value(entry.getValue())
+                    .sortOrder(attribute.getSortOrder() == null ? 0 : attribute.getSortOrder())
+                    .build();
+
+            valueRepository.save(value);
+            if (syncCollection) {
+                currentValues.add(value);
+            }
+            log.info("Saved attribute value: {} = {}", attribute.getName(), entry.getValue());
         }
     }
 
@@ -150,16 +212,6 @@ public class AttributeService {
                 .collect(Collectors.toSet());
 
         return attributeRepository.findByCategoryIds(new ArrayList<>(categoryIds));
-    }
-
-    private List<Attribute> getRequiredAttributesForProduct(Product product) {
-        Set<Long> categoryIds = product.getCategories().stream()
-                .map(Category::getId)
-                .collect(Collectors.toSet());
-
-        return categoryIds.stream()
-                .flatMap(categoryId -> attributeRepository.findByCategoryIdAndRequiredTrue(categoryId).stream())
-                .collect(Collectors.toList());
     }
 
     public Map<Long, List<String>> getFilterOptionsForCategories(List<Long> categoryIds) {
