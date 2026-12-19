@@ -133,6 +133,13 @@
                                 </div>
                             </div>
                             <div class="card-body">
+                                <div th:if="${foreignAttributeCount != null and foreignAttributeCount > 0}"
+                                     class="alert alert-warning">
+                                    <i class="fas fa-exclamation-triangle me-2"></i>
+                                    У товара есть значения атрибутов вне его категорий:
+                                    <strong th:text="${foreignAttributeCount}"></strong>.
+                                    Они не отображаются в таблице ниже, пока не перенесены.
+                                </div>
                                 <div th:if="${not #lists.isEmpty(product.attributeValues)}">
                                     <div class="table-responsive">
                                         <table class="table table-striped">

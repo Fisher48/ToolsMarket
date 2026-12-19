@@ -7,10 +7,13 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
 import ru.fisher.ToolsMarket.dto.ProductDTO.*;
 import ru.fisher.ToolsMarket.exceptions.DuplicateSkuException;
+import ru.fisher.ToolsMarket.exceptions.ValidationException;
 import ru.fisher.ToolsMarket.mapper.ProductMapperService;
 import ru.fisher.ToolsMarket.models.Category;
 import ru.fisher.ToolsMarket.models.Product;
@@ -22,6 +25,7 @@ import ru.fisher.ToolsMarket.util.PathSegmentEncoder;
 import ru.fisher.ToolsMarket.util.SearchQueryBuilder;
 
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.util.*;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -134,9 +138,17 @@ public class ProductService {
 
     private ProductAdminDto mapToDto(Product product) {
 
-        List<String> categories = product.getCategories()
+        Set<Category> productCategories = product.getCategories() == null ? Set.of() : product.getCategories();
+        List<String> categories = productCategories
                 .stream()
                 .map(Category::getName)
+                .toList();
+        List<Long> categoryIds = productCategories
+                .stream()
+                .map(Category::getId)
+                .filter(Objects::nonNull)
+                .distinct()
+                .sorted()
                 .toList();
 
         String createdByUserName = null;
@@ -162,12 +174,78 @@ public class ProductService {
                 product.isActive(),
                 product.getProductType().getDisplayName(),
                 categories,
+                categoryIds,
                 product.getCreatedAt(),
                 product.getCreatedByUserId(),
                 createdByUserName,
                 product.getUpdatedByUserId(),
                 updatedByUserName
         );
+    }
+
+    @Transactional(readOnly = true)
+    public List<Long> findCategoryIds(Long productId) {
+        Product product = productRepository.findById(productId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Товар не найден"));
+        Set<Category> categories = product.getCategories() == null ? Set.of() : product.getCategories();
+        return categories.stream()
+                .map(Category::getId)
+                .filter(Objects::nonNull)
+                .distinct()
+                .sorted()
+                .toList();
+    }
+
+    public List<Long> normalizeCategoryIds(List<Long> categoryIds) {
+        if (categoryIds == null) {
+            return List.of();
+        }
+        if (categoryIds.stream().anyMatch(id -> id == null || id <= 0)) {
+            throw new ValidationException("Некорректный идентификатор категории");
+        }
+        List<Long> uniqueIds = categoryIds.stream().distinct().sorted().toList();
+        if (uniqueIds.size() > 1) {
+            throw new ValidationException("Товар может быть только в одной категории");
+        }
+        return uniqueIds;
+    }
+
+    @Transactional
+    public List<Long> updateCategories(Long productId, List<Long> categoryIds, Long userId) {
+        Product product = productRepository.findById(productId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Товар не найден"));
+        if (categoryIds == null) {
+            throw new ValidationException("Поле categoryIds обязательно");
+        }
+        List<Long> uniqueIds = normalizeCategoryIds(categoryIds);
+        List<Category> categories = uniqueIds.isEmpty()
+                ? List.of()
+                : categoryRepository.findAllById(uniqueIds);
+        Set<Long> foundIds = categories.stream()
+                .map(Category::getId)
+                .collect(Collectors.toSet());
+        List<Long> missingIds = uniqueIds.stream()
+                .filter(id -> !foundIds.contains(id))
+                .toList();
+        if (!missingIds.isEmpty()) {
+            throw new ValidationException("Категория не найдена: " + missingIds);
+        }
+
+        Set<Category> currentCategories = product.getCategories();
+        if (currentCategories == null) {
+            product.setCategories(new HashSet<>(categories));
+        } else {
+            currentCategories.clear();
+            currentCategories.addAll(categories);
+        }
+        product.setUpdatedByUserId(userId);
+        product.setUpdatedAt(Instant.now());
+        productRepository.saveAndFlush(product);
+
+        return categories.stream()
+                .map(Category::getId)
+                .sorted()
+                .toList();
     }
 
     @Transactional
@@ -218,7 +296,7 @@ public class ProductService {
         // Устанавливаем категории вручную
         if (productDto.getCategoryIds() != null) {
             Set<Category> categories = new HashSet<>();
-            for (Long categoryId : productDto.getCategoryIds()) {
+            for (Long categoryId : normalizeCategoryIds(productDto.getCategoryIds())) {
                 categoryRepository.findById(categoryId).ifPresent(categories::add);
             }
             product.setCategories(categories);
@@ -239,7 +317,7 @@ public class ProductService {
         // Обновляем категории если переданы
         if (productDto.getCategoryIds() != null) {
             Set<Category> categories = new HashSet<>();
-            for (Long categoryId : productDto.getCategoryIds()) {
+            for (Long categoryId : normalizeCategoryIds(productDto.getCategoryIds())) {
                 categoryRepository.findById(categoryId).ifPresent(categories::add);
             }
             existingProduct.setCategories(categories);

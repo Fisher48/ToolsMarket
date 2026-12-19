@@ -9,6 +9,7 @@ import org.springframework.security.authorization.AuthorizationDeniedException;
 import org.springframework.ui.Model;
 import org.springframework.web.HttpMediaTypeNotAcceptableException;
 import org.springframework.web.HttpRequestMethodNotSupportedException;
+import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.MissingRequestCookieException;
 import org.springframework.web.bind.annotation.ControllerAdvice;
@@ -269,6 +270,31 @@ public class GlobalExceptionHandler {
         }
 
         return errorView(status, reason, request.getRequestURI());
+    }
+
+    @ExceptionHandler(HttpMessageNotReadableException.class)
+    public Object handleMessageNotReadable(HttpMessageNotReadableException ex,
+                                           HttpServletRequest request) {
+        HttpStatus status = HttpStatus.BAD_REQUEST;
+        String message = "Некорректное тело запроса";
+
+        ResponseKind kind = responseKind(request);
+
+        if (kind == ResponseKind.JSON) {
+            Map<String, Object> body = new HashMap<>();
+            body.put("timestamp", LocalDateTime.now());
+            body.put("status", status.value());
+            body.put("error", "Bad Request");
+            body.put("message", message);
+            body.put("path", request.getRequestURI());
+            return new ResponseEntity<>(body, status);
+        }
+
+        if (kind == ResponseKind.NO_BODY) {
+            return ResponseEntity.status(status).build();
+        }
+
+        return errorView(status, message, request.getRequestURI());
     }
 
     @ExceptionHandler(MissingRequestCookieException.class)
