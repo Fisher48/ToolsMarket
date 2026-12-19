@@ -211,6 +211,46 @@
                 <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
             </div>
 
+            <div th:if="${not #lists.isEmpty(foreignValues)}" class="alert alert-warning rounded-3 mb-4">
+                <div class="d-flex justify-content-between align-items-start flex-wrap gap-2">
+                    <div>
+                        <i class="fas fa-exclamation-triangle me-2"></i>
+                        <strong>Значения атрибутов вне текущих категорий товара</strong>
+                        <span class="badge bg-warning text-dark ms-2" th:text="${foreignValues.size()}"></span>
+                        <div class="small mt-1">
+                            Эти значения сохранены отдельно и не удаляются при сохранении формы.
+                            Перенести их можно на странице товара.
+                        </div>
+                    </div>
+                    <a th:href="@{/admin/products/{id}(id=${product.id})}" class="btn btn-sm btn-outline-primary">
+                        <i class="fas fa-eye me-1"></i> Открыть товар
+                    </a>
+                </div>
+                <div class="table-responsive mt-3">
+                    <table class="table table-sm bg-white mb-0">
+                        <thead>
+                        <tr>
+                            <th>Категория</th>
+                            <th>Характеристика</th>
+                            <th>Значение</th>
+                        </tr>
+                        </thead>
+                        <tbody>
+                        <tr th:each="foreignValue : ${foreignValues}">
+                            <td th:text="${foreignValue.attribute.category.name}"></td>
+                            <td>
+                                <span th:text="${foreignValue.attribute.name}"></span>
+                                <small th:if="${foreignValue.attribute.unit}"
+                                       class="text-muted ms-1"
+                                       th:text="${foreignValue.attribute.unit}"></small>
+                            </td>
+                            <td class="fw-bold" th:text="${foreignValue.value}"></td>
+                        </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
             <form th:action="@{/admin/products/{id}/specifications(id=${product.id})}" method="post">
                 <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
                 <!-- Categories Sections -->

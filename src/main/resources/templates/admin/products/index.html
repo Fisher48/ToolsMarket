@@ -3,11 +3,14 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="_csrf" th:content="${_csrf.token}"/>
+    <meta name="_csrf_header" th:content="${_csrf.headerName}"/>
     <title>Управление товарами - Admin Panel</title>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/css/bootstrap.min.css" rel="stylesheet">
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" rel="stylesheet">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.0/font/bootstrap-icons.css">
     <link rel="stylesheet" th:href="@{/css/admin-sidebar.css}">
+    <link href="https://cdn.jsdelivr.net/npm/tom-select/dist/css/tom-select.bootstrap5.min.css" rel="stylesheet">
     <style>
         .filter-section {
             background-color: #f8fafc;
@@ -18,6 +21,12 @@
         .table-actions {
             white-space: nowrap;
             min-width: 130px;
+        }
+        .product-categories-trigger {
+            cursor: pointer;
+        }
+        .product-categories-trigger:hover {
+            filter: brightness(0.95);
         }
     </style>
 </head>
@@ -219,10 +228,22 @@
                                     <td th:text="${product.productType}"></td>
 
                                     <td>
-        <span th:each="category : ${product.categories}"
-              class="badge bg-light text-dark me-1"
-              th:text="${category}">
-        </span>
+                                        <th:block th:if="${product.categories != null and not product.categories.isEmpty()}">
+                                            <button type="button"
+                                                    th:each="category : ${product.categories}"
+                                                    class="badge bg-light text-dark me-1 border-0 product-categories-trigger"
+                                                    title="Изменить категорию"
+                                                    th:attr="data-product-id=${product.id},data-product-name=${product.name}"
+                                                    th:text="${category}">
+                                            </button>
+                                        </th:block>
+                                        <button th:if="${product.categories == null or product.categories.isEmpty()}"
+                                                type="button"
+                                                class="badge bg-secondary border-0 product-categories-trigger"
+                                                title="Изменить категорию"
+                                                th:attr="data-product-id=${product.id},data-product-name=${product.name}">
+                                            Без категории
+                                        </button>
                                     </td>
 
                                     <td th:text="${#temporals.format(product.createdAt, 'dd.MM.yyyy')}"></td>
@@ -329,6 +350,221 @@
     </div>
 </div>
 
+<div class="modal fade" id="categoryModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">
+                    Категория товара: <span id="categoryModalProductName"></span>
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Закрыть"></button>
+            </div>
+            <div class="modal-body">
+                <div id="categoryModalError" class="alert alert-danger d-none"></div>
+                <label class="form-label" for="categoryModalCategoryIds">Категория</label>
+                <select id="categoryModalCategoryIds" class="form-select">
+                    <option th:each="category : ${categories}"
+                            th:value="${category.id}"
+                            th:text="${category.name + (category.parent != null ? ' (родитель: ' + category.parent.name + ')' : '')}">
+                    </option>
+                </select>
+                <div id="categoryModalForeignWarning" class="alert alert-warning mt-3 d-none">
+                    <div id="categoryModalForeignText"></div>
+                    <div class="d-flex gap-2 mt-2 align-items-center flex-wrap">
+                        <button type="button" class="btn btn-sm btn-warning" id="categoryModalRemapBtn">
+                            Перенести сейчас
+                        </button>
+                        <a href="#" id="categoryModalOpenProductLink" class="btn btn-sm btn-outline-primary">
+                            Открыть товар
+                        </a>
+                    </div>
+                </div>
+                <div id="categoryModalResult" class="alert alert-success mt-3 d-none"></div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Отмена</button>
+                <button type="button" class="btn btn-primary" id="categoryModalSaveBtn">Сохранить</button>
+            </div>
+        </div>
+    </div>
+</div>
+
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/js/bootstrap.bundle.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/tom-select/dist/js/tom-select.complete.min.js"></script>
+<script>
+    document.addEventListener('DOMContentLoaded', function () {
+        const modalElement = document.getElementById('categoryModal');
+        if (!modalElement) {
+            return;
+        }
+        const modal = new bootstrap.Modal(modalElement);
+        const productNameElement = document.getElementById('categoryModalProductName');
+        const categorySelect = document.getElementById('categoryModalCategoryIds');
+        const categoryTomSelect = window.TomSelect
+            ? new TomSelect(categorySelect, {
+                plugins: ['clear_button'],
+                maxOptions: null,
+                dropdownParent: 'body',
+                placeholder: 'Начните вводить название категории...'
+            })
+            : null;
+        const errorElement = document.getElementById('categoryModalError');
+        const warningElement = document.getElementById('categoryModalForeignWarning');
+        const warningText = document.getElementById('categoryModalForeignText');
+        const resultElement = document.getElementById('categoryModalResult');
+        const openProductLink = document.getElementById('categoryModalOpenProductLink');
+        const saveBtn = document.getElementById('categoryModalSaveBtn');
+        const remapBtn = document.getElementById('categoryModalRemapBtn');
+        const csrfToken = document.querySelector('meta[name="_csrf"]')?.content;
+        const csrfHeader = document.querySelector('meta[name="_csrf_header"]')?.content;
+
+        let currentProductId = null;
+        let reloadOnHide = false;
+
+        function csrfHeaders(extra) {
+            const headers = Object.assign({}, extra || {});
+            if (csrfToken && csrfHeader) {
+                headers[csrfHeader] = csrfToken;
+            }
+            return headers;
+        }
+
+        async function requestJson(url, options) {
+            const response = await fetch(url, Object.assign({}, options, {
+                headers: csrfHeaders(Object.assign({
+                    'Accept': 'application/json',
+                    'X-Requested-With': 'XMLHttpRequest'
+                }, options && options.headers ? options.headers : {}))
+            }));
+            let data = {};
+            try {
+                data = await response.json();
+            } catch (e) {
+                data = {};
+            }
+            if (!response.ok) {
+                throw new Error(data.message || data.error || 'Ошибка запроса');
+            }
+            return data;
+        }
+
+        function showError(message) {
+            errorElement.textContent = message;
+            errorElement.classList.remove('d-none');
+        }
+
+        function hideMessages() {
+            errorElement.classList.add('d-none');
+            resultElement.classList.add('d-none');
+            warningElement.classList.add('d-none');
+        }
+
+        function setBusy(busy) {
+            saveBtn.disabled = busy;
+            remapBtn.disabled = busy;
+        }
+
+        modalElement.addEventListener('hidden.bs.modal', function () {
+            if (categoryTomSelect) {
+                categoryTomSelect.close();
+                categoryTomSelect.setTextboxValue('');
+            }
+            if (reloadOnHide) {
+                reloadOnHide = false;
+                window.location.reload();
+            }
+        });
+
+        document.querySelectorAll('.product-categories-trigger').forEach(function (button) {
+            button.addEventListener('click', async function () {
+                currentProductId = button.dataset.productId;
+                productNameElement.textContent = button.dataset.productName || '';
+                hideMessages();
+                if (categoryTomSelect) {
+                    categoryTomSelect.clear(true);
+                    categoryTomSelect.setTextboxValue('');
+                } else {
+                    categorySelect.value = '';
+                }
+                setBusy(true);
+                modal.show();
+                try {
+                    const data = await requestJson(`/admin/products/${currentProductId}/categories`);
+                    const selectedIds = (data.categoryIds || []).map(String);
+                    if (categoryTomSelect) {
+                        if (selectedIds.length > 0) {
+                            categoryTomSelect.setValue(selectedIds[0], true);
+                        } else {
+                            categoryTomSelect.clear(true);
+                        }
+                    } else {
+                        categorySelect.value = selectedIds[0] || '';
+                    }
+                } catch (e) {
+                    showError(e.message);
+                } finally {
+                    setBusy(false);
+                }
+            });
+        });
+
+        saveBtn.addEventListener('click', async function () {
+            if (!currentProductId) {
+                return;
+            }
+            hideMessages();
+            setBusy(true);
+            const selectedValue = categoryTomSelect ? categoryTomSelect.getValue() : categorySelect.value;
+            const categoryIds = selectedValue ? [Number(selectedValue)] : [];
+            try {
+                const data = await requestJson(`/admin/products/${currentProductId}/categories`, {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({categoryIds: categoryIds})
+                });
+                if (Number(data.foreignCount) === 0) {
+                    reloadOnHide = true;
+                    modal.hide();
+                    return;
+                }
+                reloadOnHide = true;
+                warningText.textContent = `У товара есть значения атрибутов вне новых категорий: ${data.foreignCount}`;
+                openProductLink.href = `/admin/products/${currentProductId}`;
+                warningElement.classList.remove('d-none');
+            } catch (e) {
+                showError(e.message);
+            } finally {
+                setBusy(false);
+            }
+        });
+
+        remapBtn.addEventListener('click', async function () {
+            if (!currentProductId) {
+                return;
+            }
+            errorElement.classList.add('d-none');
+            resultElement.classList.add('d-none');
+            setBusy(true);
+            try {
+                const data = await requestJson(`/admin/products/${currentProductId}/categories/remap`, {
+                    method: 'POST'
+                });
+                resultElement.textContent =
+                    `Перенесено значений: ${data.moved}. Осталось чужих значений: ${data.remainingForeign}`;
+                resultElement.classList.remove('d-none');
+                if (Number(data.remainingForeign) === 0) {
+                    warningElement.classList.add('d-none');
+                } else {
+                    warningText.textContent =
+                        `У товара есть значения атрибутов вне новых категорий: ${data.remainingForeign}`;
+                }
+            } catch (e) {
+                showError(e.message);
+            } finally {
+                setBusy(false);
+            }
+        });
+    });
+</script>
 </body>
 </html>

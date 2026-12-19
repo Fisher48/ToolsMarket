@@ -22,6 +22,7 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 import ru.fisher.ToolsMarket.dto.ImageOrderDto;
 import ru.fisher.ToolsMarket.dto.ParsedProductData;
 import ru.fisher.ToolsMarket.dto.ProductDTO.ProductAdminDto;
+import ru.fisher.ToolsMarket.dto.ProductDTO.ProductCategoryUpdateRequest;
 import ru.fisher.ToolsMarket.exceptions.DuplicateSkuException;
 import ru.fisher.ToolsMarket.exceptions.ValidationException;
 import ru.fisher.ToolsMarket.models.*;
@@ -136,6 +137,14 @@ public class ProductAdminController {
                 .map(User::getId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "User not found"));
 
+        List<Long> normalizedCategoryIds;
+        try {
+            normalizedCategoryIds = productService.normalizeCategoryIds(categoryIds);
+        } catch (ValidationException e) {
+            redirectAttributes.addFlashAttribute("error", e.getMessage());
+            return "redirect:/admin/products/new";
+        }
+
         Product product = Product.builder()
                 .name(name)
                 .title(title)
@@ -155,8 +164,8 @@ public class ProductAdminController {
                 .build();
 
         // Устанавливаем категории
-        if (categoryIds != null && !categoryIds.isEmpty()) {
-            Set<Category> categories = new HashSet<>(categoryService.findByIds(categoryIds));
+        if (!normalizedCategoryIds.isEmpty()) {
+            Set<Category> categories = new HashSet<>(categoryService.findByIds(normalizedCategoryIds));
             product.setCategories(categories);
         }
 
@@ -359,9 +368,16 @@ public class ProductAdminController {
             product.setUpdatedAt(Instant.now());
 
             // Обновляем категории
-            Set<Category> newCategories = new HashSet<>(categoryService.findByIds(categoryIds));
-            product.getCategories().clear();
-            product.getCategories().addAll(newCategories);
+            List<Long> normalizedCategoryIds = productService.normalizeCategoryIds(categoryIds);
+            Set<Category> newCategories = normalizedCategoryIds.isEmpty()
+                    ? new HashSet<>()
+                    : new HashSet<>(categoryService.findByIds(normalizedCategoryIds));
+            if (product.getCategories() == null) {
+                product.setCategories(newCategories);
+            } else {
+                product.getCategories().clear();
+                product.getCategories().addAll(newCategories);
+            }
 
             productService.saveEntity(product);
 
@@ -373,6 +389,52 @@ public class ProductAdminController {
         }
 
         return "redirect:/admin/products/" + id + "#main-info";
+    }
+
+    @GetMapping("/{id}/categories")
+    @ResponseBody
+    public ResponseEntity<Map<String, Object>> getCategories(@PathVariable Long id) {
+        return ResponseEntity.ok(Map.of("categoryIds", productService.findCategoryIds(id)));
+    }
+
+    @PostMapping("/{id}/categories")
+    @ResponseBody
+    public ResponseEntity<Map<String, Object>> updateCategories(
+            @PathVariable Long id,
+            @RequestBody(required = false) ProductCategoryUpdateRequest request,
+            @AuthenticationPrincipal UserDetails userDetails) {
+        Long currentUserId = requireCurrentUserId(userDetails);
+        try {
+            if (request == null || request.categoryIds() == null) {
+                throw new ValidationException("Поле categoryIds обязательно");
+            }
+            List<Long> categoryIds = productService.updateCategories(id, request.categoryIds(), currentUserId);
+            long foreignCount = attributeRemapService.countForeignValues(id);
+            Map<String, Object> body = new LinkedHashMap<>();
+            body.put("categoryIds", categoryIds);
+            body.put("foreignCount", foreignCount);
+            return ResponseEntity.ok(body);
+        } catch (ValidationException e) {
+            return ResponseEntity.badRequest().body(Map.of("message", e.getMessage()));
+        }
+    }
+
+    @PostMapping("/{id}/categories/remap")
+    @ResponseBody
+    public ResponseEntity<Map<String, Object>> remapCategories(
+            @PathVariable Long id,
+            @AuthenticationPrincipal UserDetails userDetails) {
+        Long currentUserId = requireCurrentUserId(userDetails);
+        try {
+            AttributeRemapService.Result result = attributeRemapService.remap(id, currentUserId);
+            long remainingForeign = attributeRemapService.countForeignValues(id);
+            Map<String, Object> body = new LinkedHashMap<>();
+            body.put("moved", result.moved());
+            body.put("remainingForeign", remainingForeign);
+            return ResponseEntity.ok(body);
+        } catch (ValidationException e) {
+            return ResponseEntity.badRequest().body(Map.of("message", e.getMessage()));
+        }
     }
 
     // ============ ОБНОВЛЕНИЕ ИЗОБРАЖЕНИЙ (С MULTIPART) ============
@@ -608,9 +670,16 @@ public class ProductAdminController {
                 ));
         log.info("Current values: {}", currentValues);
 
+        List<ProductAttributeValue> foreignValues = attributeRemapService.findForeignValues(id);
+        if (foreignValues == null) {
+            foreignValues = List.of();
+        }
+
         model.addAttribute("product", product);
         model.addAttribute("attributes", allAttributes);
         model.addAttribute("currentValues", currentValues); // Это Map<Long, String>
+        model.addAttribute("foreignValues", foreignValues);
+        model.addAttribute("foreignAttributeCount", foreignValues.size());
         model.addAttribute("returnUrl", getReturnUrl(session));
 
         return "admin/products/specifications";
@@ -685,6 +754,12 @@ public class ProductAdminController {
             redirectAttributes.addFlashAttribute("errorMessage", e.getMessage());
         }
         return "redirect:/admin/products/" + id;
+    }
+
+    private Long requireCurrentUserId(UserDetails userDetails) {
+        return currentUserService.findCurrentUser(userDetails)
+                .map(User::getId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "User not found"));
     }
 
     private String getReturnUrl(HttpSession session) {

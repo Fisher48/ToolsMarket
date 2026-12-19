@@ -8,6 +8,7 @@
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" rel="stylesheet">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.0/font/bootstrap-icons.css">
     <link rel="stylesheet" th:href="@{/css/admin-sidebar.css}">
+    <link href="https://cdn.jsdelivr.net/npm/tom-select/dist/css/tom-select.bootstrap5.min.css" rel="stylesheet">
 </head>
 <body>
 <div class="container-fluid">
@@ -154,6 +155,20 @@
                                 </div>
                             </div>
 
+                            <!-- Категория -->
+                            <div class="mb-3">
+                                <label class="form-label" for="categoryIds">Категория</label>
+                                <select id="categoryIds" name="categoryIds" class="form-select">
+                                    <option th:each="category : ${categories}"
+                                            th:value="${category.id}"
+                                            th:text="${category.name + (category.parent != null ? ' (родитель: ' + category.parent.name + ')' : '')}">
+                                    </option>
+                                </select>
+                                <div th:if="${categories.isEmpty()}" class="text-muted small mt-1">
+                                    Категории не найдены
+                                </div>
+                            </div>
+
                             <!-- Описания -->
                             <div class="mb-3">
                                 <label for="shortDescription" class="form-label">Краткое описание</label>
@@ -165,28 +180,6 @@
                                 <label class="form-label">Полное описание</label>
                                 <textarea id="editor" name="description"
                                           th:text="${product.description}">Введите описание здесь...</textarea>
-                            </div>
-
-                            <!-- Категории -->
-                            <div class="mb-3">
-                                <label class="form-label">Категории</label>
-                                <div class="border rounded p-3" style="max-height: 200px; overflow-y: auto;">
-                                    <div th:each="category : ${categories}" class="form-check">
-                                        <input class="form-check-input" type="checkbox"
-                                               name="categoryIds"
-                                               th:value="${category.id}"
-                                               th:id="'category_' + ${category.id}">
-                                        <label class="form-check-label" th:for="'category_' + ${category.id}">
-                                            <span th:text="${category.name}"></span>
-                                            <small class="text-muted" th:if="${category.parent}">
-                                                (родитель: <span th:text="${category.parent.name}"></span>)
-                                            </small>
-                                        </label>
-                                    </div>
-                                    <div th:if="${categories.empty}" class="text-muted">
-                                        Категории не найдены
-                                    </div>
-                                </div>
                             </div>
 
                             <!-- Характеристики (появятся после выбора категорий) -->
@@ -267,6 +260,7 @@
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/js/bootstrap.bundle.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/tom-select/dist/js/tom-select.complete.min.js"></script>
 <script>
     document.addEventListener('DOMContentLoaded', function() {
         const container = document.getElementById('images-container');
@@ -303,43 +297,35 @@
     });
 </script>
 <script>
-    // Динамическая загрузка атрибутов при выборе категорий
     document.addEventListener('DOMContentLoaded', function() {
-        const categoryCheckboxes = document.querySelectorAll('input[name="categoryIds"]');
+        const categorySelect = document.getElementById('categoryIds');
         const attributesSection = document.getElementById('attributes-section');
-        const attributesContainer = document.getElementById('dynamic-attributes-container');
-
-        function updateAttributesVisibility() {
-            const selectedCategories = Array.from(categoryCheckboxes)
-                .filter(cb => cb.checked)
-                .map(cb => cb.value);
-
-            if (selectedCategories.length > 0) {
-                attributesSection.style.display = 'block';
-                // Здесь можно добавить AJAX запрос для загрузки атрибутов
-                // или просто показать информационное сообщение
-            } else {
-                attributesSection.style.display = 'none';
-            }
+        if (!categorySelect || !attributesSection) {
+            return;
         }
 
-        categoryCheckboxes.forEach(checkbox => {
-            checkbox.addEventListener('change', updateAttributesVisibility);
-        });
+        const tomSelect = window.TomSelect
+            ? new TomSelect(categorySelect, {
+                plugins: ['clear_button'],
+                maxOptions: null,
+                dropdownParent: 'body',
+                placeholder: 'Начните вводить название категории...'
+            })
+            : null;
 
-        // Инициализация при загрузке
+        function updateAttributesVisibility() {
+            const selectedCategory = tomSelect
+                ? tomSelect.getValue()
+                : categorySelect.value;
+            attributesSection.style.display = selectedCategory ? 'block' : 'none';
+        }
+
+        if (tomSelect) {
+            tomSelect.on('change', updateAttributesVisibility);
+        } else {
+            categorySelect.addEventListener('change', updateAttributesVisibility);
+        }
         updateAttributesVisibility();
-    });
-
-    // Для страницы редактирования - скрываем пустые категории
-    document.addEventListener('DOMContentLoaded', function() {
-        document.querySelectorAll('.category-section').forEach(section => {
-            const inputs = section.querySelectorAll('input, select');
-            const hasAttributes = Array.from(inputs).some(input => input.type !== 'hidden');
-            if (!hasAttributes) {
-                section.style.display = 'none';
-            }
-        });
     });
 </script>
 

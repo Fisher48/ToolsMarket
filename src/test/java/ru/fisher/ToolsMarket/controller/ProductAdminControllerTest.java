@@ -15,6 +15,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import ru.fisher.ToolsMarket.PostgresTestConfig;
 import ru.fisher.ToolsMarket.dto.ProductDTO.ProductAdminDto;
+import ru.fisher.ToolsMarket.exceptions.ValidationException;
 import ru.fisher.ToolsMarket.models.*;
 import ru.fisher.ToolsMarket.service.AttributeRemapService;
 import ru.fisher.ToolsMarket.service.AttributeService;
@@ -29,6 +30,7 @@ import java.util.*;
 
 import static org.hamcrest.Matchers.hasEntry;
 import static org.hamcrest.Matchers.hasKey;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
@@ -42,6 +44,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.flash;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.model;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -134,7 +137,7 @@ class ProductAdminControllerTest {
         // Given
         ProductAdminDto dto = new ProductAdminDto(1L, "Test Product", "test-product",
                 "TEST001", new BigDecimal("999.99"), true, "Обычный",
-                List.of(), Instant.now(), null, null, null, null);
+                List.of(), List.of(), Instant.now(), null, null, null, null);
         Page<ProductAdminDto> page = new PageImpl<>(List.of(dto));
 
         when(productService.search(any(), any(), any(), any(), any(), any(), any())).thenReturn(page);
@@ -326,7 +329,8 @@ class ProductAdminControllerTest {
         stubAdminUser();
         Product product = createTestProductWithDetails();
         when(productService.saveEntity(any(Product.class))).thenReturn(product);
-        when(categoryService.findByIds(any())).thenReturn(List.of());
+        when(productService.normalizeCategoryIds(List.of(1L))).thenReturn(List.of(1L));
+        when(categoryService.findByIds(List.of(1L))).thenReturn(List.of(createTestCategory()));
 
         // When & Then
         mockMvc.perform(post("/admin/products").with(csrf())
@@ -338,11 +342,33 @@ class ProductAdminControllerTest {
                         .param("shortDescription", "Short desc")
                         .param("description", "Full desc")
                         .param("active", "true")
-                        .param("categoryIds", "1", "2"))
+                        .param("categoryIds", "1"))
                 .andExpect(status().is3xxRedirection())
                 .andExpect(redirectedUrl("/admin/products"));
 
+        verify(categoryService).findByIds(List.of(1L));
         verify(productService, times(2)).saveEntity(any(Product.class));
+    }
+
+    @Test
+    @WithMockUser(username = "testuser", roles = "ADMIN")
+    void create_WithMultipleCategories_ShouldRedirectWithError() throws Exception {
+        stubAdminUser();
+        when(productService.normalizeCategoryIds(List.of(1L, 2L)))
+                .thenThrow(new ValidationException("Товар может быть только в одной категории"));
+
+        mockMvc.perform(post("/admin/products").with(csrf())
+                        .param("name", "New Product")
+                        .param("title", "new-product")
+                        .param("price", "1000.00")
+                        .param("currency", "RUB")
+                        .param("active", "true")
+                        .param("categoryIds", "1", "2"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/admin/products/new"))
+                .andExpect(flash().attribute("error", "Товар может быть только в одной категории"));
+
+        verify(productService, never()).saveEntity(any(Product.class));
     }
 
     @Test
@@ -409,7 +435,8 @@ class ProductAdminControllerTest {
         stubAdminUser();
         Product existingProduct = createTestProductWithDetails();
         when(productService.findByIdWithAllRelations(1L)).thenReturn(Optional.of(existingProduct));
-        when(categoryService.findByIds(any())).thenReturn(List.of());
+        when(productService.normalizeCategoryIds(List.of(1L))).thenReturn(List.of(1L));
+        when(categoryService.findByIds(List.of(1L))).thenReturn(List.of(createTestCategory()));
 
         // When & Then
         mockMvc.perform(post("/admin/products/1/update-info").with(csrf())
@@ -427,6 +454,51 @@ class ProductAdminControllerTest {
                 .andExpect(flash().attributeExists("message"));
 
         verify(productService, times(1)).saveEntity(any(Product.class));
+    }
+
+    @Test
+    @WithMockUser(username = "testuser", roles = "ADMIN")
+    void updateInfo_WithMultipleCategories_ShouldNotSaveProduct() throws Exception {
+        stubAdminUser();
+        Product existingProduct = createTestProductWithDetails();
+        when(productService.findByIdWithAllRelations(1L)).thenReturn(Optional.of(existingProduct));
+        when(productService.normalizeCategoryIds(List.of(1L, 2L)))
+                .thenThrow(new ValidationException("Товар может быть только в одной категории"));
+
+        mockMvc.perform(post("/admin/products/1/update-info").with(csrf())
+                        .param("name", "Updated Product")
+                        .param("title", "updated-product")
+                        .param("price", "1500.00")
+                        .param("currency", "RUB")
+                        .param("active", "true")
+                        .param("categoryIds", "1", "2"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/admin/products/1#main-info"))
+                .andExpect(flash().attribute("error", "Ошибка: Товар может быть только в одной категории"));
+
+        verify(productService, never()).saveEntity(any());
+    }
+
+    @Test
+    @WithMockUser(username = "testuser", roles = "ADMIN")
+    void updateInfo_WithoutCategoryIds_ShouldClearCategoriesWithoutFindByIds() throws Exception {
+        stubAdminUser();
+        Product existingProduct = createTestProductWithDetails();
+        existingProduct.getCategories().add(Category.builder().id(1L).name("Старая категория").build());
+        when(productService.findByIdWithAllRelations(1L)).thenReturn(Optional.of(existingProduct));
+
+        mockMvc.perform(post("/admin/products/1/update-info").with(csrf())
+                        .param("name", "Updated Product")
+                        .param("title", "updated-product")
+                        .param("price", "1500.00")
+                        .param("currency", "RUB")
+                        .param("active", "true"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/admin/products/1#main-info"));
+
+        verify(categoryService, never()).findByIds(any());
+        assertTrue(existingProduct.getCategories().isEmpty());
+        verify(productService).saveEntity(existingProduct);
     }
 
     @Test
@@ -601,5 +673,137 @@ class ProductAdminControllerTest {
         mockMvc.perform(post("/admin/products/{id}/specifications/remap", 1L).with(csrf()))
                 .andExpect(redirectedUrl("/admin/products/1"))
                 .andExpect(flash().attribute("successMessage", "Переносить нечего"));
+    }
+
+    @Test
+    @WithMockUser(username = "testuser", roles = "ADMIN")
+    void getCategories_ShouldReturnSingleCategoryIdJson() throws Exception {
+        when(productService.findCategoryIds(1L)).thenReturn(List.of(1L));
+
+        mockMvc.perform(get("/admin/products/1/categories")
+                        .with(csrf())
+                        .accept(MediaType.APPLICATION_JSON))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.categoryIds.length()").value(1))
+                .andExpect(jsonPath("$.categoryIds[0]").value(1));
+    }
+
+    @Test
+    @WithMockUser(username = "testuser", roles = "ADMIN")
+    void updateCategories_ShouldSaveCategoryAndReturnForeignCount() throws Exception {
+        stubAdminUser();
+        when(productService.updateCategories(1L, List.of(1L), 1L))
+                .thenReturn(List.of(1L));
+        when(attributeRemapService.countForeignValues(1L)).thenReturn(3L);
+
+        mockMvc.perform(post("/admin/products/1/categories")
+                        .with(csrf())
+                        .accept(MediaType.APPLICATION_JSON)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"categoryIds\":[1]}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.categoryIds.length()").value(1))
+                .andExpect(jsonPath("$.categoryIds[0]").value(1))
+                .andExpect(jsonPath("$.foreignCount").value(3));
+
+        verify(productService).updateCategories(1L, List.of(1L), 1L);
+    }
+
+    @Test
+    @WithMockUser(username = "testuser", roles = "ADMIN")
+    void updateCategories_WithMultipleCategories_ShouldReturnBadRequestJson() throws Exception {
+        stubAdminUser();
+        when(productService.updateCategories(1L, List.of(1L, 2L), 1L))
+                .thenThrow(new ValidationException("Товар может быть только в одной категории"));
+
+        mockMvc.perform(post("/admin/products/1/categories")
+                        .with(csrf())
+                        .accept(MediaType.APPLICATION_JSON)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"categoryIds\":[1,2]}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("Товар может быть только в одной категории"));
+    }
+
+    @Test
+    @WithMockUser(username = "testuser", roles = "ADMIN")
+    void updateCategories_WithEmptyList_ShouldClearCategories() throws Exception {
+        stubAdminUser();
+        when(productService.updateCategories(1L, List.of(), 1L)).thenReturn(List.of());
+        when(attributeRemapService.countForeignValues(1L)).thenReturn(0L);
+
+        mockMvc.perform(post("/admin/products/1/categories")
+                        .with(csrf())
+                        .accept(MediaType.APPLICATION_JSON)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"categoryIds\":[]}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.categoryIds").isEmpty())
+                .andExpect(jsonPath("$.foreignCount").value(0));
+
+        verify(productService).updateCategories(1L, List.of(), 1L);
+    }
+
+    @Test
+    @WithMockUser(username = "testuser", roles = "ADMIN")
+    void updateCategories_WithMissingCategoryIds_ShouldReturnBadRequestJson() throws Exception {
+        stubAdminUser();
+
+        mockMvc.perform(post("/admin/products/1/categories")
+                        .with(csrf())
+                        .accept(MediaType.APPLICATION_JSON)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("Поле categoryIds обязательно"));
+
+        verify(productService, never()).updateCategories(any(), any(), any());
+    }
+
+    @Test
+    @WithMockUser(username = "testuser", roles = "ADMIN")
+    void updateCategories_WithUnknownCategory_ShouldReturnBadRequestJson() throws Exception {
+        stubAdminUser();
+        when(productService.updateCategories(1L, List.of(99L), 1L))
+                .thenThrow(new ru.fisher.ToolsMarket.exceptions.ValidationException(
+                        "Категория не найдена: [99]"));
+
+        mockMvc.perform(post("/admin/products/1/categories")
+                        .with(csrf())
+                        .accept(MediaType.APPLICATION_JSON)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"categoryIds\":[99]}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("Категория не найдена: [99]"));
+    }
+
+    @Test
+    @WithMockUser(username = "testuser", roles = "ADMIN")
+    void updateCategories_WithMalformedJson_ShouldReturnBadRequestJson() throws Exception {
+        mockMvc.perform(post("/admin/products/1/categories")
+                        .with(csrf())
+                        .accept(MediaType.APPLICATION_JSON)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{bad json"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("Некорректное тело запроса"));
+    }
+
+    @Test
+    @WithMockUser(username = "testuser", roles = "ADMIN")
+    void remapCategories_ShouldReturnMovedAndRemainingForeign() throws Exception {
+        stubAdminUser();
+        when(attributeRemapService.remap(1L, 1L))
+                .thenReturn(new AttributeRemapService.Result(3, 1, 1));
+        when(attributeRemapService.countForeignValues(1L)).thenReturn(0L);
+
+        mockMvc.perform(post("/admin/products/1/categories/remap")
+                        .with(csrf())
+                        .accept(MediaType.APPLICATION_JSON))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.moved").value(3))
+                .andExpect(jsonPath("$.remainingForeign").value(0));
+
+        verify(attributeRemapService).remap(1L, 1L);
     }
 }

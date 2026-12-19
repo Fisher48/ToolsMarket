@@ -18,6 +18,7 @@ public class ProductAdminDto {
     private boolean active;
     private String productType;
     private List<String> categories;
+    private List<Long> categoryIds;
     private Instant createdAt;
 
     private Long createdByUserId;
