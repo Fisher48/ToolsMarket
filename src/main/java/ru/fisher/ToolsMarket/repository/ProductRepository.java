@@ -26,13 +26,14 @@ public interface ProductRepository extends JpaRepository<Product, Long>, JpaSpec
      * байте и пришёл на /product/&lt;slug&gt;- без кириллического SKU. Подчёркивания в
      * LIKE — одиночный wildcard, поэтому точный префикс отбирается в Java.
      */
-    @Query("SELECT p.title FROM Product p WHERE p.title LIKE :prefix || '%'")
+    @Query("SELECT p.title FROM Product p WHERE p.title LIKE :prefix || '%' AND p.active = true")
     List<String> findTitlesByPrefix(@Param("prefix") String prefix);
 
-    @Query("SELECT p.title FROM Product p WHERE p.title IN :titles")
+    @Query("SELECT p.title FROM Product p WHERE p.title IN :titles AND p.active = true")
     List<String> findTitlesByTitleIn(@Param("titles") Collection<String> titles);
 
-    @Query("SELECT p.title as title, p.createdAt as createdAt, p.updatedAt as updatedAt FROM Product p")
+    @Query("SELECT p.title as title, p.createdAt as createdAt, p.updatedAt as updatedAt " +
+            "FROM Product p WHERE p.active = true")
     List<Object[]> findAllForSitemap();
 
     /**
@@ -86,10 +87,12 @@ public interface ProductRepository extends JpaRepository<Product, Long>, JpaSpec
     @Query(value = """
             SELECT p.* FROM product p
             WHERE p.search_vector @@ to_tsquery('simple'::regconfig, :tsquery)
+              AND p.active = true
             """,
             countQuery = """
             SELECT count(*) FROM product p
             WHERE p.search_vector @@ to_tsquery('simple'::regconfig, :tsquery)
+              AND p.active = true
             """,
             nativeQuery = true)
     Page<Product> searchProduct(@Param("tsquery") String tsquery, Pageable pageable);

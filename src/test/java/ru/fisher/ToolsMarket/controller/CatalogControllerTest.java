@@ -4,6 +4,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.ContextConfiguration;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Transactional;
@@ -135,6 +136,45 @@ class CatalogControllerTest {
                 .andExpect(status().isOk());
 
         assertEquals(0L, productRepository.findByTitle(saved.getTitle()).orElseThrow().getViews());
+    }
+
+    @Test
+    void inactiveProductReturns404() throws Exception {
+        Product product = product("test_inactive_hidden");
+        product.setActive(false);
+        Product saved = productRepository.save(product);
+
+        mockMvc.perform(get("/product/" + saved.getTitle()))
+                .andExpect(status().isNotFound());
+
+        assertEquals(0L, productRepository.findByTitle(saved.getTitle()).orElseThrow().getViews());
+    }
+
+    @Test
+    @WithMockUser(roles = "ADMIN")
+    void adminCanPreviewInactiveProduct() throws Exception {
+        Product product = product("test_inactive_admin_preview");
+        product.setActive(false);
+        Product saved = productRepository.save(product);
+
+        mockMvc.perform(get("/product/" + saved.getTitle())
+                        .param("admin", "true")
+                        .with(csrf()))
+                .andExpect(status().isOk());
+
+        assertEquals(0L, productRepository.findByTitle(saved.getTitle()).orElseThrow().getViews());
+    }
+
+    @Test
+    void nonAdminCannotPreviewInactiveProduct() throws Exception {
+        Product product = product("test_inactive_no_preview");
+        product.setActive(false);
+        Product saved = productRepository.save(product);
+
+        mockMvc.perform(get("/product/" + saved.getTitle())
+                        .param("admin", "true")
+                        .with(csrf()))
+                .andExpect(status().isNotFound());
     }
 
     private Product product(String title) {
