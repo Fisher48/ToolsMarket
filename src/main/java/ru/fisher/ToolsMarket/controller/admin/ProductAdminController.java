@@ -118,7 +118,7 @@ public class ProductAdminController {
                          @RequestParam(required = false) String sku,
                          @RequestParam BigDecimal price,
                          @RequestParam String currency,
-                         @RequestParam(defaultValue = "false") boolean active,
+                         @RequestParam(defaultValue = "true") boolean active,
                          @RequestParam(required = false) List<Long> categoryIds,
                          @RequestParam(required = false) List<MultipartFile> images,
                          @RequestParam(required = false) List<String> imageAlts,
