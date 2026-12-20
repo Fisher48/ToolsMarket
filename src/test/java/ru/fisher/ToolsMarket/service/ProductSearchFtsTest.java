@@ -46,6 +46,10 @@ class ProductSearchFtsTest {
     }
 
     private void save(String name, String sku, String description) {
+        save(name, sku, description, true);
+    }
+
+    private void save(String name, String sku, String description, boolean active) {
         String suffix = UUID.randomUUID().toString().substring(0, 8);
         productService.saveEntity(Product.builder()
                 .name(name)
@@ -56,7 +60,7 @@ class ProductSearchFtsTest {
                 .shortDescription(description)
                 .description(description)
                 .productType(ProductType.TOOL)
-                .active(true)
+                .active(active)
                 .views(0L)
                 .createdAt(Instant.now())
                 .updatedAt(Instant.now())
@@ -109,6 +113,13 @@ class ProductSearchFtsTest {
         assertThat(search("TEPL-3KW"))
                 .extracting(ProductListDto::getName)
                 .contains("Тепловая пушка 3 кВт 220В");
+    }
+
+    @Test
+    void inactiveProductIsNotInSearch() {
+        save("Неактивныйперфоратор", "INACTIVE-1", "скрытая позиция", false);
+
+        assertThat(search("неактивныйперфоратор")).isEmpty();
     }
 
     @Test

@@ -85,6 +85,7 @@ public class CatalogController {
      */
     @GetMapping("/product/{title}")
     public Object product(@PathVariable String title,
+                          @RequestParam(value = "admin", defaultValue = "false") boolean adminPreview,
                           @AuthenticationPrincipal UserDetails userDetails,
                           HttpServletRequest request,
                           Model model) {
@@ -95,6 +96,13 @@ public class CatalogController {
         }
 
         ProductDto product = productService.findByTitleWithDiscounts(title, user).orElse(null);
+
+        // Неактивный товар скрыт от пользователей, но администраторы и менеджеры
+        // могут открыть карточку по ссылке ?admin=true (например, из админ-заказа).
+        boolean canPreviewInactive = adminPreview && isAdminOrManager(userDetails);
+        if (product != null && !product.isActive() && !canPreviewInactive) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Товар не найден");
+        }
 
         if (product == null) {
             String canonical = productService.findCanonicalTitleForTruncatedUrl(title);
@@ -113,8 +121,8 @@ public class CatalogController {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Товар не найден");
         }
 
-        // --- Увеличиваем счетчик просмотров (ботов не считаем) ---
-        if (!UserAgentUtils.isBot(request.getHeader("User-Agent"))) {
+        // --- Увеличиваем счетчик просмотров (ботов и админ-превью не считаем) ---
+        if (!canPreviewInactive && !UserAgentUtils.isBot(request.getHeader("User-Agent"))) {
             productService.incrementProductViews(title);
         }
 
@@ -236,6 +244,15 @@ public class CatalogController {
 
     private String encode(String value) {
         return URLEncoder.encode(value, StandardCharsets.UTF_8).replace("+", "%20");
+    }
+
+    private boolean isAdminOrManager(UserDetails userDetails) {
+        if (userDetails == null) {
+            return false;
+        }
+        return userDetails.getAuthorities().stream()
+                .anyMatch(authority -> "ROLE_ADMIN".equals(authority.getAuthority())
+                        || "ROLE_MANAGER".equals(authority.getAuthority()));
     }
 
 
