@@ -354,7 +354,28 @@ class ProductAdminControllerTest {
 
     @Test
     @WithMockUser(username = "testuser", roles = "ADMIN")
-    void create_WithoutActiveParam_ShouldCreateInactiveProduct() throws Exception {
+    void create_WithoutActiveParam_ShouldCreateActiveProduct() throws Exception {
+        stubAdminUser();
+        when(productService.saveEntity(any(Product.class)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+
+        mockMvc.perform(post("/admin/products").with(csrf())
+                        .param("name", "New Product")
+                        .param("title", "new-product-active")
+                        .param("sku", "NEW002")
+                        .param("price", "1000.00")
+                        .param("currency", "RUB"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/admin/products"));
+
+        ArgumentCaptor<Product> captor = ArgumentCaptor.forClass(Product.class);
+        verify(productService, times(2)).saveEntity(captor.capture());
+        assertTrue(captor.getAllValues().get(0).isActive());
+    }
+
+    @Test
+    @WithMockUser(username = "testuser", roles = "ADMIN")
+    void create_WithActiveFalse_ShouldCreateInactiveProduct() throws Exception {
         stubAdminUser();
         when(productService.saveEntity(any(Product.class)))
                 .thenAnswer(invocation -> invocation.getArgument(0));
@@ -362,9 +383,10 @@ class ProductAdminControllerTest {
         mockMvc.perform(post("/admin/products").with(csrf())
                         .param("name", "New Product")
                         .param("title", "new-product-inactive")
-                        .param("sku", "NEW002")
+                        .param("sku", "NEW003")
                         .param("price", "1000.00")
-                        .param("currency", "RUB"))
+                        .param("currency", "RUB")
+                        .param("active", "false"))
                 .andExpect(status().is3xxRedirection())
                 .andExpect(redirectedUrl("/admin/products"));
 
@@ -470,7 +492,7 @@ class ProductAdminControllerTest {
                         .param("currency", "RUB")
                         .param("shortDescription", "Updated short desc")
                         .param("description", "Updated full desc")
-                        .param("active", "true")
+                        .param("active", "true", "false")
                         .param("categoryIds", "1"))
                 .andExpect(status().is3xxRedirection())
                 .andExpect(redirectedUrl("/admin/products/1#main-info"))
