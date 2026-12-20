@@ -9,6 +9,7 @@ import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 import ru.fisher.ToolsMarket.dto.CartDTO.CartItemDto;
+import ru.fisher.ToolsMarket.exceptions.ProductUnavailableException;
 import ru.fisher.ToolsMarket.models.Cart;
 import ru.fisher.ToolsMarket.models.Product;
 import ru.fisher.ToolsMarket.models.User;
@@ -79,6 +80,9 @@ public class CartController {
 
         try {
             cartService.addProductToUserCart(user.getId(), productId, quantity);
+        } catch (ProductUnavailableException e) {
+            redirectAttributes.addFlashAttribute("errorMessage", e.getMessage());
+            return "redirect:/cart";
         } catch (IllegalArgumentException e) {
             // Своя проверка количества в сервисе: без неё запрос упирается в
             // CHECK (quantity > 0) и пользователь получает 500

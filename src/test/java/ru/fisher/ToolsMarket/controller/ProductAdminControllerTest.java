@@ -31,6 +31,7 @@ import java.util.*;
 
 import static org.hamcrest.Matchers.hasEntry;
 import static org.hamcrest.Matchers.hasKey;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
@@ -138,11 +139,11 @@ class ProductAdminControllerTest {
     void index_ShouldReturnProductsPage() throws Exception {
         // Given
         ProductAdminDto dto = new ProductAdminDto(1L, "Test Product", "test-product",
-                "TEST001", new BigDecimal("999.99"), true, "Обычный",
+                "TEST001", new BigDecimal("999.99"), true, ProductAvailability.IN_STOCK, "Обычный",
                 List.of(), List.of(), Instant.now(), null, null, null, null);
         Page<ProductAdminDto> page = new PageImpl<>(List.of(dto));
 
-        when(productService.search(any(), any(), any(), any(), any(), any(), any())).thenReturn(page);
+        when(productService.search(any(), any(), any(), any(), any(), any(), any(), any())).thenReturn(page);
         when(categoryService.findAllCategories()).thenReturn(List.of());
 
         // When & Then
@@ -500,6 +501,28 @@ class ProductAdminControllerTest {
 
         assertTrue(existingProduct.isActive());
         verify(productService, times(1)).saveEntity(any(Product.class));
+    }
+
+    @Test
+    @WithMockUser(username = "testuser", roles = "ADMIN")
+    void updateInfo_WithAvailability_ShouldUpdateStatus() throws Exception {
+        stubAdminUser();
+        Product existingProduct = createTestProductWithDetails();
+        when(productService.findByIdWithAllRelations(1L)).thenReturn(Optional.of(existingProduct));
+
+        mockMvc.perform(post("/admin/products/1/update-info").with(csrf())
+                        .param("name", "Updated Product")
+                        .param("title", "updated-product")
+                        .param("price", "1500.00")
+                        .param("currency", "RUB")
+                        .param("active", "true")
+                        .param("availability", "ON_ORDER"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/admin/products/1#main-info"))
+                .andExpect(flash().attributeExists("message"));
+
+        assertEquals(ProductAvailability.ON_ORDER, existingProduct.getAvailability());
+        verify(productService).saveEntity(existingProduct);
     }
 
     @Test

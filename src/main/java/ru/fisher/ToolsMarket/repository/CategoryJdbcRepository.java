@@ -7,6 +7,7 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 import ru.fisher.ToolsMarket.dto.ProductDTO.ProductCardDto;
+import ru.fisher.ToolsMarket.models.ProductAvailability;
 
 import java.util.List;
 
@@ -61,6 +62,7 @@ public class CategoryJdbcRepository {
         p.title,
         p.short_description,
         p.active,
+        p.availability,
         p.name,
         p.sku,
         p.price,
@@ -78,6 +80,7 @@ public class CategoryJdbcRepository {
     LEFT JOIN user_discounts ud ON ud.user_type = ?
         AND ud.product_type = p.product_type
         AND ud.is_active = true
+        AND p.availability = 'IN_STOCK'
     LEFT JOIN cart_item ci ON ci.product_id = p.id
         AND ci.cart_id = (SELECT id FROM cart WHERE user_id = ?)
     WHERE pc.category_id = ? AND p.active = true
@@ -97,6 +100,7 @@ public class CategoryJdbcRepository {
                         .name(rs.getString("name"))
                         .sku(rs.getString("sku"))
                         .active(rs.getBoolean("active"))
+                        .availability(ProductAvailability.valueOf(rs.getString("availability")))
                         .shortDescription(rs.getString("short_description"))
                         .price(rs.getBigDecimal("price"))
                         .mainImageUrl(rs.getString("main_image_url"))  // ← добавить

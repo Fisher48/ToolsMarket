@@ -3,6 +3,7 @@ package ru.fisher.ToolsMarket.dto.ProductDTO;
 import lombok.Data;
 import org.springframework.web.multipart.MultipartFile;
 import ru.fisher.ToolsMarket.models.Product;
+import ru.fisher.ToolsMarket.models.ProductAvailability;
 
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -19,6 +20,7 @@ public class ProductCreateDto {
     private BigDecimal price;
     private String currency;
     private boolean active = true;
+    private ProductAvailability availability = ProductAvailability.IN_STOCK;
     private List<Long> categoryIds;
     private List<MultipartFile> images;
     private List<String> imageAlts;
@@ -35,6 +37,7 @@ public class ProductCreateDto {
                 .price(this.price)
                 .currency(this.currency)
                 .active(this.active)
+                .availability(this.availability != null ? this.availability : ProductAvailability.IN_STOCK)
                 .createdAt(Instant.now())
                 .updatedAt(Instant.now())
                 .categories(new HashSet<>())

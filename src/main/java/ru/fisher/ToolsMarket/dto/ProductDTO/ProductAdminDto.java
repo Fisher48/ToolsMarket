@@ -2,6 +2,7 @@ package ru.fisher.ToolsMarket.dto.ProductDTO;
 
 import lombok.AllArgsConstructor;
 import lombok.Getter;
+import ru.fisher.ToolsMarket.models.ProductAvailability;
 
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -16,6 +17,7 @@ public class ProductAdminDto {
     private String sku;
     private BigDecimal price;
     private boolean active;
+    private ProductAvailability availability;
     private String productType;
     private List<String> categories;
     private List<Long> categoryIds;

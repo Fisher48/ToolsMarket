@@ -8,6 +8,7 @@ import org.springframework.stereotype.Service;
 import ru.fisher.ToolsMarket.dto.CategoryDTO.CategorySimpleDto;
 import ru.fisher.ToolsMarket.dto.ProductDTO.*;
 import ru.fisher.ToolsMarket.models.Product;
+import ru.fisher.ToolsMarket.models.ProductAvailability;
 import ru.fisher.ToolsMarket.models.ProductImage;
 import ru.fisher.ToolsMarket.models.ProductType;
 import ru.fisher.ToolsMarket.models.User;
@@ -49,6 +50,7 @@ public class ProductMapperService {
                 .price(product.getPrice())
                 .currency(product.getCurrency())
                 .active(product.isActive())
+                .availability(product.getAvailability())
                 .productType(product.getProductType())
                 .createdAt(product.getCreatedAt())
                 .updatedAt(product.getUpdatedAt())
@@ -130,6 +132,7 @@ public class ProductMapperService {
                 .price(product.getPrice())
                 .currency(product.getCurrency())
                 .active(product.isActive())
+                .availability(product.getAvailability())
                 .productType(product.getProductType())
                 .createdAt(product.getCreatedAt())
                 .build();
@@ -173,6 +176,12 @@ public class ProductMapperService {
     }
 
     public void updateEntityFromDto(ProductUpdateDto dto, Product product) {
+        ProductAvailability previousAvailability = product.getAvailability();
         modelMapper.map(dto, product);
+        if (dto.getAvailability() == null) {
+            product.setAvailability(previousAvailability != null
+                    ? previousAvailability
+                    : ProductAvailability.IN_STOCK);
+        }
     }
 }

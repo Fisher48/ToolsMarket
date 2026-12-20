@@ -114,7 +114,9 @@ public interface ProductRepository extends JpaRepository<Product, Long>, JpaSpec
      * применяет пагинацию в памяти при fetch-join коллекции.
      */
     @Query("SELECT p.id FROM Product p " +
-            "WHERE p.active = true AND p.productType IN :types " +
+            "WHERE p.active = true " +
+            "AND p.availability = ru.fisher.ToolsMarket.models.ProductAvailability.IN_STOCK " +
+            "AND p.productType IN :types " +
             "ORDER BY p.views DESC, p.updatedAt DESC")
     List<Long> findActiveIdsByProductTypes(@Param("types") Collection<ProductType> types, Pageable pageable);
 

@@ -11,6 +11,7 @@ import org.springframework.transaction.annotation.Transactional;
 import ru.fisher.ToolsMarket.PostgresTestConfig;
 import ru.fisher.ToolsMarket.models.Category;
 import ru.fisher.ToolsMarket.models.Product;
+import ru.fisher.ToolsMarket.models.ProductAvailability;
 import ru.fisher.ToolsMarket.repository.ProductRepository;
 import ru.fisher.ToolsMarket.service.CategoryService;
 import ru.fisher.ToolsMarket.service.ProductService;
@@ -21,10 +22,14 @@ import java.util.HashSet;
 import java.util.Set;
 import java.util.UUID;
 
+import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.matchesPattern;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.model;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @SpringBootTest
@@ -175,6 +180,39 @@ class CatalogControllerTest {
                         .param("admin", "true")
                         .with(csrf()))
                 .andExpect(status().isNotFound());
+    }
+
+    @Test
+    @WithMockUser(roles = "ADMIN")
+    void productPageShowsAvailabilitySelectorWithCurrentStatus() throws Exception {
+        Product product = product("test_availability_selector");
+        product.setAvailability(ProductAvailability.ON_ORDER);
+        Product saved = productRepository.save(product);
+
+        mockMvc.perform(get("/product/" + saved.getTitle()).with(csrf()))
+                .andExpect(status().isOk())
+                .andExpect(model().attribute("availabilities", ProductAvailability.values()))
+                .andExpect(content().string(containsString("id=\"availabilityQuick\"")))
+                .andExpect(content().string(matchesPattern(
+                        "(?s).*<option value=\"ON_ORDER\"\\s+selected=\"selected\">Под заказ</option>.*")))
+                .andExpect(content().string(containsString("Нет в наличии")));
+    }
+
+    @Test
+    @WithMockUser(roles = "ADMIN")
+    void productPageShowsProminentLastPriceAndAlignedSku() throws Exception {
+        Product product = product("test_out_of_stock_price");
+        product.setAvailability(ProductAvailability.OUT_OF_STOCK);
+        product.setSku("SKU-LAST-123");
+        Product saved = productRepository.save(product);
+
+        mockMvc.perform(get("/product/" + saved.getTitle()).with(csrf()))
+                .andExpect(status().isOk())
+                .andExpect(content().string(matchesPattern(
+                        "(?s).*<span class=\"display-6 fw-bold text-muted price-main\">.*")))
+                .andExpect(content().string(matchesPattern(
+                        "(?s).*<div class=\"text-muted small mt-2\">Артикул: SKU-LAST-123</div>.*")))
+                .andExpect(content().string(containsString("Нет в наличии")));
     }
 
     private Product product(String title) {

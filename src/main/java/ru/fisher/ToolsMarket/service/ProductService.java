@@ -17,6 +17,7 @@ import ru.fisher.ToolsMarket.exceptions.ValidationException;
 import ru.fisher.ToolsMarket.mapper.ProductMapperService;
 import ru.fisher.ToolsMarket.models.Category;
 import ru.fisher.ToolsMarket.models.Product;
+import ru.fisher.ToolsMarket.models.ProductAvailability;
 import ru.fisher.ToolsMarket.models.ProductType;
 import ru.fisher.ToolsMarket.models.User;
 import ru.fisher.ToolsMarket.repository.CategoryRepository;
@@ -91,6 +92,7 @@ public class ProductService {
             String sku,
             Long categoryId,
             Boolean active,
+            ProductAvailability availability,
             BigDecimal minPrice,
             BigDecimal maxPrice,
             Pageable pageable) {
@@ -115,6 +117,10 @@ public class ProductService {
 
         if (active != null) {
             spec = spec.and(ProductSpecification.hasStatus(active));
+        }
+
+        if (availability != null) {
+            spec = spec.and(ProductSpecification.hasAvailability(availability));
         }
 
         if (minPrice != null) {
@@ -172,6 +178,7 @@ public class ProductService {
                 product.getSku(),
                 product.getPrice(),
                 product.isActive(),
+                product.getAvailability(),
                 product.getProductType().getDisplayName(),
                 categories,
                 categoryIds,
@@ -325,6 +332,19 @@ public class ProductService {
 
         Product updated = productRepository.save(existingProduct);
         return productMapperService.toDto(updated);
+    }
+
+    @Transactional
+    public ProductAdminDto updateAvailability(Long id, ProductAvailability availability, Long userId) {
+        if (availability == null) {
+            throw new ValidationException("Статус наличия обязателен");
+        }
+        Product product = productRepository.findById(id)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Товар не найден"));
+        product.setAvailability(availability);
+        product.setUpdatedByUserId(userId);
+        product.setUpdatedAt(Instant.now());
+        return mapToDto(productRepository.saveAndFlush(product));
     }
 
     @Transactional

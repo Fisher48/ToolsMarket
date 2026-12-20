@@ -13,6 +13,7 @@ import ru.fisher.ToolsMarket.dto.OrderDTO.OrderStatisticsDto;
 import ru.fisher.ToolsMarket.dto.UserDTO.UserFilterDto;
 import ru.fisher.ToolsMarket.exceptions.OrderNotFoundException;
 import ru.fisher.ToolsMarket.exceptions.OrderValidationException;
+import ru.fisher.ToolsMarket.exceptions.ProductUnavailableException;
 import ru.fisher.ToolsMarket.models.*;
 import ru.fisher.ToolsMarket.service.order.*;
 import ru.fisher.ToolsMarket.repository.*;
@@ -99,6 +100,19 @@ public class OrderService {
 
         if (cart.getItems().isEmpty()) {
             throw new IllegalStateException("Cart is empty");
+        }
+
+        for (CartItem cartItem : cart.getItems()) {
+            Product product = cartItem.getProduct();
+            if (product == null || !product.isActive()
+                    || product.getAvailability() == null
+                    || !product.getAvailability().isPurchasable()) {
+                String name = cartItem.getProductName() != null
+                        ? cartItem.getProductName()
+                        : product != null ? product.getName() : "без названия";
+                throw new ProductUnavailableException(
+                        "Товар «" + name + "» недоступен. Удалите его из корзины, чтобы оформить заказ");
+            }
         }
 
         User user = cart.getUser();

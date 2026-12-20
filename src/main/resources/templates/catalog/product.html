@@ -59,7 +59,7 @@
 
             <!-- Price -->
             <div class="mb-4">
-                <div th:if="${product.hasDiscount != null and product.hasDiscount}">
+                <div th:if="${product.inStock and product.hasDiscount != null and product.hasDiscount}">
                     <div class="d-flex align-items-center gap-3">
                         <!-- Новая цена со скидкой (КРАСНАЯ) -->
                         <span class="price-discounted-lg" th:text="${product.formattedDiscountedPrice}">1 990 ₽</span>
@@ -73,17 +73,41 @@
                         </span>
                     </div>
                 </div>
-                <div th:unless="${product.hasDiscount != null and product.hasDiscount}">
+                <div th:if="${product.inStock and (product.hasDiscount == null or !product.hasDiscount)}">
                     <span class="display-5 fw-bold price-main" th:text="${product.formattedPrice}">1 990 ₽</span>
                 </div>
-                <span th:if="${product.sku != null and !product.sku.isEmpty()}" class="text-muted ms-2" th:text="'Артикул: ' + ${product.sku}"></span>
+                <div th:if="${!product.inStock}" class="d-flex flex-wrap align-items-baseline gap-2">
+                    <span class="text-muted fs-5">Последняя цена:</span>
+                    <span class="display-6 fw-bold text-muted price-main" th:text="${product.formattedPrice}">1 990 ₽</span>
+                </div>
+                <div th:if="${product.sku != null and !product.sku.isEmpty()}"
+                     class="text-muted small mt-2"
+                     th:text="'Артикул: ' + ${product.sku}"></div>
             </div>
 
             <!-- Status -->
             <div class="mb-4">
-                <span th:if="${product.active}" class="badge bg-success fs-6 px-3 py-2"><i class="bi bi-check-circle me-1"></i> В наличии</span>
-                <span th:if="${product.active != null and !product.active}" class="badge bg-secondary fs-6 px-3 py-2"><i class="bi bi-x-circle me-1"></i> Недоступен</span>
+                <span th:if="${product.inStock}" class="badge bg-success fs-6 px-3 py-2"><i class="bi bi-check-circle me-1"></i> В наличии</span>
+                <span th:if="${product.onOrder}" class="badge bg-warning text-dark fs-6 px-3 py-2"><i class="bi bi-clock me-1"></i> Под заказ</span>
+                <span th:if="${product.outOfStock}" class="badge bg-secondary fs-6 px-3 py-2"><i class="bi bi-x-circle me-1"></i> Нет в наличии</span>
+                <span th:if="${!product.active}" class="badge bg-dark fs-6 px-3 py-2 ms-1"><i class="bi bi-eye-slash me-1"></i> Скрыт из каталога</span>
             </div>
+
+            <form th:if="${canManageProducts}"
+                  th:action="@{/admin/products/{id}/availability(id=${product.id})}"
+                  method="post"
+                  class="d-flex align-items-center gap-2 mb-4">
+                <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
+                <label for="availabilityQuick" class="form-label mb-0 text-muted small">Наличие:</label>
+                <select id="availabilityQuick" name="availability" class="form-select form-select-sm" style="width: auto;">
+                    <option th:each="a : ${availabilities}"
+                            th:value="${a.name()}"
+                            th:text="${a.displayName}"
+                            th:selected="${product.availability != null and product.availability.name() == a.name()}">
+                    </option>
+                </select>
+                <button type="submit" class="btn btn-outline-primary btn-sm">Сохранить</button>
+            </form>
 
             <!-- Short Description -->
             <div th:if="${product.shortDescription != null and !product.shortDescription.isEmpty()}" class="lead mb-4 p-3 surface-box" th:text="${product.shortDescription}"></div>
@@ -116,13 +140,21 @@
 
                 <div id="add-to-cart-section" th:style="${currentUser == null} ? 'display: block;' : 'display: none;'">
                     <!-- Гостю корзина недоступна — предлагаем войти -->
-                    <a th:if="${currentUser == null}"
+                    <a th:if="${currentUser == null and product.active and product.purchasable}"
                        th:href="@{/auth/login(redirect=${currentUrl})}"
                        class="btn btn-primary btn-lg w-100 py-3 fw-bold">
                         <i class="bi bi-box-arrow-in-right me-2"></i>Войдите, чтобы купить
                     </a>
-                    <button th:if="${currentUser != null and product.active}" type="button" class="btn btn-primary btn-lg w-100 py-3 fw-bold" onclick="addToCart(this)" id="add-to-cart-btn"><i class="bi bi-cart-plus me-2"></i><span class="btn-text">Добавить в корзину</span></button>
-                    <button th:if="${currentUser != null and product.active != null and !product.active}" class="btn btn-secondary btn-lg w-100 py-3" disabled><i class="bi bi-envelope me-2"></i> Уведомить о поступлении</button>
+                    <button th:if="${currentUser == null and (!product.active or !product.purchasable)}"
+                            type="button" class="btn btn-secondary btn-lg w-100 py-3" disabled>
+                        <i class="bi bi-x-circle me-2"></i><span th:text="${!product.active ? 'Товар недоступен' : 'Нет в наличии'}">Нет в наличии</span>
+                    </button>
+                    <button th:if="${currentUser != null and product.active and product.purchasable}" type="button" class="btn btn-primary btn-lg w-100 py-3 fw-bold" onclick="addToCart(this)" id="add-to-cart-btn"><i class="bi bi-cart-plus me-2"></i><span class="btn-text">Добавить в корзину</span></button>
+                    <button th:if="${currentUser != null and (!product.active or !product.purchasable)}"
+                            type="button" class="btn btn-secondary btn-lg w-100 py-3" disabled>
+                        <i class="bi" th:classappend="${!product.active ? 'bi-eye-slash' : 'bi-x-circle'}"></i>
+                        <span th:text="${!product.active ? 'Товар скрыт из каталога' : 'Нет в наличии'}">Нет в наличии</span>
+                    </button>
                 </div>
             </div>
 

@@ -233,6 +233,18 @@
                                 </button>
                             </div>
 
+                            <!-- Наличие -->
+                            <div class="mb-3">
+                                <label for="availability" class="form-label">Наличие</label>
+                                <select class="form-select" id="availability" name="availability">
+                                    <option th:each="a : ${availabilities}"
+                                            th:value="${a.name()}"
+                                            th:text="${a.displayName}"
+                                            th:selected="${product.availability != null and product.availability.name() == a.name()}">
+                                    </option>
+                                </select>
+                            </div>
+
                             <!-- Статус -->
                             <div class="mb-3">
                                 <div class="form-check form-switch">

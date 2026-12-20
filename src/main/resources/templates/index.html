@@ -113,11 +113,14 @@
 
             <!-- Статус — как в обычных карточках каталога -->
             <div class="position-absolute top-0 end-0 m-2">
-              <span th:if="${product.active}" class="badge bg-success">
+              <span th:if="${product.inStock}" class="badge bg-success">
                 <i class="bi bi-check-circle" aria-hidden="true"></i> В наличии
               </span>
-              <span th:unless="${product.active}" class="badge bg-secondary">
-                <i class="bi bi-x-circle" aria-hidden="true"></i> Недоступен
+              <span th:if="${product.onOrder}" class="badge bg-warning text-dark">
+                <i class="bi bi-clock" aria-hidden="true"></i> Под заказ
+              </span>
+              <span th:if="${product.outOfStock}" class="badge bg-secondary">
+                <i class="bi bi-x-circle" aria-hidden="true"></i> Нет в наличии
               </span>
             </div>
           </div>
@@ -172,11 +175,11 @@
               </div>
             </div>
             <div class="add-to-cart-section is-visible" th:id="'add-section-' + ${product.id}">
-              <button type="button" th:if="${product.active}" class="btn add-to-cart-btn"
+              <button type="button" th:if="${product.purchasable}" class="btn add-to-cart-btn"
                       th:data-product-id="${product.id}" onclick="addToCart(this)">
                 <i class="bi bi-cart-plus me-1" aria-hidden="true"></i>В корзину
               </button>
-              <button type="button" th:unless="${product.active}" class="btn btn-secondary w-100" disabled>
+              <button type="button" th:unless="${product.purchasable}" class="btn btn-secondary w-100" disabled>
                 <i class="bi bi-clock me-1" aria-hidden="true"></i>Нет в наличии
               </button>
             </div>

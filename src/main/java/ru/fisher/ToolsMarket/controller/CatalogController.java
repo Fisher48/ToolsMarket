@@ -22,6 +22,7 @@ import ru.fisher.ToolsMarket.dto.CategoryDTO.CategoryPageData;
 import ru.fisher.ToolsMarket.dto.ProductDTO.ProductDto;
 import ru.fisher.ToolsMarket.dto.ProductDTO.ProductListDto;
 import ru.fisher.ToolsMarket.models.Cart;
+import ru.fisher.ToolsMarket.models.ProductAvailability;
 import ru.fisher.ToolsMarket.models.User;
 import ru.fisher.ToolsMarket.service.CartService;
 import ru.fisher.ToolsMarket.service.CategoryService;
@@ -68,6 +69,8 @@ public class CatalogController {
         // Флаг авторизации
         boolean isAuthenticated = userDetails != null;
         model.addAttribute("isAuthenticated", isAuthenticated);
+        model.addAttribute("canManageProducts", isAdminOrManager(userDetails));
+        model.addAttribute("availabilities", ProductAvailability.values());
 
         // Добавляем информацию о пользователе и скидках
         if (userDetails != null) {

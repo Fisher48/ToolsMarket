@@ -75,6 +75,26 @@
                                         <span th:unless="${product.active}" class="badge bg-secondary">Неактивен</span>
                                     </dd>
 
+                                    <dt class="col-sm-3">Наличие:</dt>
+                                    <dd class="col-sm-9">
+                                        <span class="badge"
+                                              th:classappend="${product.availability.name() == 'IN_STOCK' ? 'bg-success' : (product.availability.name() == 'ON_ORDER' ? 'bg-warning text-dark' : 'bg-secondary')}"
+                                              th:text="${product.availability.displayName}">В наличии</span>
+                                        <form th:action="@{/admin/products/{id}/availability(id=${product.id})}"
+                                              method="post"
+                                              class="d-inline-flex align-items-center gap-2 ms-3">
+                                            <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
+                                            <select name="availability" class="form-select form-select-sm" style="width: auto;">
+                                                <option th:each="a : ${availabilities}"
+                                                        th:value="${a.name()}"
+                                                        th:text="${a.displayName}"
+                                                        th:selected="${product.availability != null and product.availability.name() == a.name()}">
+                                                </option>
+                                            </select>
+                                            <button type="submit" class="btn btn-outline-primary btn-sm">Изменить</button>
+                                        </form>
+                                    </dd>
+
                                     <dt class="col-sm-3">Тип товара:</dt>
                                     <dd class="col-sm-9">
                                         <span th:each="productType, stat : ${product.productType}"
