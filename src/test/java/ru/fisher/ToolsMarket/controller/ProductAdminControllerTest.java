@@ -1,6 +1,7 @@
 package ru.fisher.ToolsMarket.controller;
 
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -30,6 +31,7 @@ import java.util.*;
 
 import static org.hamcrest.Matchers.hasEntry;
 import static org.hamcrest.Matchers.hasKey;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
@@ -352,6 +354,27 @@ class ProductAdminControllerTest {
 
     @Test
     @WithMockUser(username = "testuser", roles = "ADMIN")
+    void create_WithoutActiveParam_ShouldCreateInactiveProduct() throws Exception {
+        stubAdminUser();
+        when(productService.saveEntity(any(Product.class)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+
+        mockMvc.perform(post("/admin/products").with(csrf())
+                        .param("name", "New Product")
+                        .param("title", "new-product-inactive")
+                        .param("sku", "NEW002")
+                        .param("price", "1000.00")
+                        .param("currency", "RUB"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/admin/products"));
+
+        ArgumentCaptor<Product> captor = ArgumentCaptor.forClass(Product.class);
+        verify(productService, times(2)).saveEntity(captor.capture());
+        assertFalse(captor.getAllValues().get(0).isActive());
+    }
+
+    @Test
+    @WithMockUser(username = "testuser", roles = "ADMIN")
     void create_WithMultipleCategories_ShouldRedirectWithError() throws Exception {
         stubAdminUser();
         when(productService.normalizeCategoryIds(List.of(1L, 2L)))
@@ -453,7 +476,28 @@ class ProductAdminControllerTest {
                 .andExpect(redirectedUrl("/admin/products/1#main-info"))
                 .andExpect(flash().attributeExists("message"));
 
+        assertTrue(existingProduct.isActive());
         verify(productService, times(1)).saveEntity(any(Product.class));
+    }
+
+    @Test
+    @WithMockUser(username = "testuser", roles = "ADMIN")
+    void updateInfo_WithoutActiveParam_ShouldDeactivateProduct() throws Exception {
+        stubAdminUser();
+        Product existingProduct = createTestProductWithDetails();
+        when(productService.findByIdWithAllRelations(1L)).thenReturn(Optional.of(existingProduct));
+
+        mockMvc.perform(post("/admin/products/1/update-info").with(csrf())
+                        .param("name", "Updated Product")
+                        .param("title", "updated-product")
+                        .param("price", "1500.00")
+                        .param("currency", "RUB"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/admin/products/1#main-info"))
+                .andExpect(flash().attributeExists("message"));
+
+        assertFalse(existingProduct.isActive());
+        verify(productService).saveEntity(existingProduct);
     }
 
     @Test
