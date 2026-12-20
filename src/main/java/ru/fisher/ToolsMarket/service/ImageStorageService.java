@@ -32,6 +32,7 @@ public class ImageStorageService {
     private String baseUrl;
 
     private final ProductImageRepository productImageRepository;
+    private final WebpImageConverter webpImageConverter;
 
     public ProductImage saveImage(MultipartFile file, String productTitle) {
         log.info("Attempting to save image: {}, size: {}, type: {}",
@@ -77,8 +78,10 @@ public class ImageStorageService {
             Files.createDirectories(dir);
 
             String fileExtension = getFileExtension(file.getOriginalFilename());
-            String fileName = nameFactory.apply(title, fileExtension);
-            Files.write(dir.resolve(fileName), file.getBytes());
+            WebpImageConverter.Result converted = webpImageConverter.convert(
+                    file.getBytes(), fileExtension, file.getContentType());
+            String fileName = nameFactory.apply(title, converted.extension());
+            Files.write(dir.resolve(fileName), converted.bytes());
 
             return baseUrl + "/images/" + folder + "/" + fileName;
         } catch (IOException e) {
