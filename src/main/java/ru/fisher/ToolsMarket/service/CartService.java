@@ -5,6 +5,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import ru.fisher.ToolsMarket.dto.CartDTO.CartItemDto;
 import ru.fisher.ToolsMarket.dto.CartDTO.PricedLine;
+import ru.fisher.ToolsMarket.exceptions.ProductUnavailableException;
 import ru.fisher.ToolsMarket.models.*;
 import ru.fisher.ToolsMarket.repository.*;
 import ru.fisher.ToolsMarket.util.DiscountMath;
@@ -67,6 +68,7 @@ public class CartService {
         Cart cart = getOrCreateCart(userId);
         Product product = productRepository.findById(productId)
                 .orElseThrow(() -> new IllegalArgumentException("Product not found"));
+        ensurePurchasable(product);
 
         Optional<CartItem> existingItem = cartItemRepository.findByCartIdAndProductId(cart.getId(), productId);
 
@@ -112,6 +114,7 @@ public class CartService {
                 .orElseThrow(() -> new IllegalArgumentException("Cart not found"));
         Product product = productRepository.findById(productId)
                 .orElseThrow(() -> new IllegalArgumentException("Product not found"));
+        ensurePurchasable(product);
 
         // Ищем существующий элемент корзины
         CartItem existing = cartItemRepository.findByCartIdAndProductId(cartId, productId)
@@ -247,6 +250,7 @@ public class CartService {
 
         Product product = productRepository.findById(productId)
                 .orElseThrow(() -> new IllegalArgumentException("Product not found"));
+        ensurePurchasable(product);
 
         CartItem existing = cartItemRepository.findByCartIdAndProductId(cartId, productId)
                 .orElse(null);
@@ -284,6 +288,19 @@ public class CartService {
         return cartItemRepository.findByCartIdAndProductId(cartId, productId)
                 .map(CartItem::getQuantity)
                 .orElse(0);
+    }
+
+    private void ensurePurchasable(Product product) {
+        if (!product.isActive() || product.getAvailability() == null
+                || !product.getAvailability().isPurchasable()) {
+            String productLabel = product.getName() != null
+                    ? "Товар «" + product.getName() + "»"
+                    : "Товар";
+            String reason = product.getAvailability() != null && product.getAvailability().isOutOfStock()
+                    ? "отсутствует в наличии"
+                    : "недоступен для заказа";
+            throw new ProductUnavailableException(productLabel + " " + reason);
+        }
     }
 
 }

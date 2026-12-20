@@ -6,6 +6,7 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import ru.fisher.ToolsMarket.models.Product;
+import ru.fisher.ToolsMarket.models.ProductAvailability;
 import ru.fisher.ToolsMarket.models.ProductType;
 import ru.fisher.ToolsMarket.models.User;
 import ru.fisher.ToolsMarket.models.UserDiscount;
@@ -140,5 +141,31 @@ class DiscountServiceTest {
                 .isEqualByComparingTo(BigDecimal.ZERO);
 
         verify(userDiscountRepository, never()).findByUserType(any());
+    }
+
+    @Test
+    void outOfStockProductNeverGetsDiscount() {
+        Product product = product(ProductType.TOOL, "1000.00");
+        product.setAvailability(ProductAvailability.OUT_OF_STOCK);
+        when(userDiscountRepository.findByUserType(UserType.VIP)).thenReturn(List.of(
+                discount(UserType.VIP, ProductType.TOOL, "20", true)));
+
+        Map<ProductType, BigDecimal> discounts = discountService.getDiscountsForUser(user(UserType.VIP));
+
+        assertThat(discountService.calculateDiscount(user(UserType.VIP), product))
+                .isEqualByComparingTo(BigDecimal.ZERO);
+        assertThat(discountService.getDiscountPercentage(discounts, product))
+                .isEqualByComparingTo(BigDecimal.ZERO);
+        assertThat(discountService.getPriceWithDiscount(product, new BigDecimal("20")))
+                .isEqualByComparingTo("1000.00");
+    }
+
+    @Test
+    void onOrderProductUsesLastPriceWithoutDiscount() {
+        Product product = product(ProductType.TOOL, "1000.00");
+        product.setAvailability(ProductAvailability.ON_ORDER);
+
+        assertThat(discountService.getPriceWithDiscount(product, new BigDecimal("20")))
+                .isEqualByComparingTo("1000.00");
     }
 }

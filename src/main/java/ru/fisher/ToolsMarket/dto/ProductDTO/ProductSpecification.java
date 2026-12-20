@@ -2,6 +2,7 @@ package ru.fisher.ToolsMarket.dto.ProductDTO;
 
 import org.springframework.data.jpa.domain.Specification;
 import ru.fisher.ToolsMarket.models.Product;
+import ru.fisher.ToolsMarket.models.ProductAvailability;
 
 import java.math.BigDecimal;
 
@@ -36,6 +37,11 @@ public class ProductSpecification {
     public static Specification<Product> hasStatus(Boolean active) {
         return (root, query, cb) ->
                 cb.equal(root.get("active"), active);
+    }
+
+    public static Specification<Product> hasAvailability(ProductAvailability availability) {
+        return (root, query, cb) ->
+                cb.equal(root.get("availability"), availability);
     }
 
     // Фильтр по категории

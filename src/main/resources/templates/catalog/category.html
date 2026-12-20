@@ -99,8 +99,9 @@
 
                                 <!-- Статус -->
                                 <div class="position-absolute top-0 end-0 m-2">
-                                    <span th:if="${product.active}" class="badge bg-success"><i class="bi bi-check-circle"></i> В наличии</span>
-                                    <span th:if="${!product.active}" class="badge bg-secondary"><i class="bi bi-x-circle"></i> Недоступен</span>
+                                    <span th:if="${product.inStock}" class="badge bg-success"><i class="bi bi-check-circle"></i> В наличии</span>
+                                    <span th:if="${product.onOrder}" class="badge bg-warning text-dark"><i class="bi bi-clock"></i> Под заказ</span>
+                                    <span th:if="${product.outOfStock}" class="badge bg-secondary"><i class="bi bi-x-circle"></i> Нет в наличии</span>
                                 </div>
                             </div>
 
@@ -118,7 +119,7 @@
                                     <div class="d-flex justify-content-between align-items-center">
                                         <!-- Цена -->
                                         <div>
-                                            <div th:if="${product.hasDiscount}">
+                                            <div th:if="${product.inStock and product.hasDiscount}">
                                                 <div class="d-flex align-items-center gap-2">
                                                     <!-- Новая цена со скидкой (КРАСНАЯ) -->
                                                     <span class="price-discounted" th:text="${product.formattedDiscountedPrice}">1 990 ₽</span>
@@ -126,8 +127,12 @@
                                                     <span class="price-old" th:text="${product.formattedPrice}">2 990 ₽</span>
                                                 </div>
                                             </div>
-                                            <div th:unless="${product.hasDiscount != null and product.hasDiscount}">
+                                            <div th:if="${product.inStock and (product.hasDiscount == null or !product.hasDiscount)}">
                                                 <span class="h4 mb-0 fw-bold price-main" th:if="${product.formattedPrice != null}" th:text="${product.formattedPrice}"></span>
+                                            </div>
+                                            <div th:if="${!product.inStock}">
+                                                <small class="text-muted d-block">Последняя цена:</small>
+                                                <span class="h5 mb-0 fw-bold text-muted" th:text="${product.formattedPrice}"></span>
                                             </div>
                                         </div>
                                         <small class="text-muted" th:if="${product.sku}" th:text="${product.sku}">Артикул</small>
@@ -148,8 +153,8 @@
                                     </div>
                                 </div>
                                 <div class="add-to-cart-section is-visible" th:id="'add-section-' + ${product.id}">
-                                    <button th:if="${product.active}" class="btn add-to-cart-btn" th:data-product-id="${product.id}" onclick="addToCart(this)"><i class="bi bi-cart-plus me-1"></i>В корзину</button>
-                                    <button th:if="${!product.active}" class="btn btn-secondary w-100" disabled><i class="bi bi-clock me-1"></i>Нет в наличии</button>
+                                    <button th:if="${product.purchasable}" class="btn add-to-cart-btn" th:data-product-id="${product.id}" onclick="addToCart(this)"><i class="bi bi-cart-plus me-1"></i>В корзину</button>
+                                    <button th:if="${!product.purchasable}" class="btn btn-secondary w-100" disabled><i class="bi bi-clock me-1"></i>Нет в наличии</button>
                                 </div>
                             </div>
                         </div>

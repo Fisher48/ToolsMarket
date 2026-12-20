@@ -14,6 +14,7 @@ import ru.fisher.ToolsMarket.dto.CartDTO.CartItemDto;
 import ru.fisher.ToolsMarket.dto.OrderDTO.OrderItemDto;
 import ru.fisher.ToolsMarket.exceptions.OrderFinalizedException;
 import ru.fisher.ToolsMarket.exceptions.OrderNotFoundException;
+import ru.fisher.ToolsMarket.exceptions.ProductUnavailableException;
 import ru.fisher.ToolsMarket.models.*;
 import ru.fisher.ToolsMarket.service.*;
 
@@ -161,6 +162,10 @@ public class OrderController {
 
             return "redirect:/order/" + order.getId();
 
+        } catch (ProductUnavailableException e) {
+            log.warn("Заказ не создан, товар недоступен: userId={}, {}", userId, e.getMessage());
+            redirectAttributes.addFlashAttribute("errorMessage", e.getMessage());
+            return "redirect:/cart";
         } catch (IllegalStateException e) {
             log.warn("Попытка создать заказ из пустой корзины: userId={}", userId);
             redirectAttributes.addFlashAttribute("errorMessage",

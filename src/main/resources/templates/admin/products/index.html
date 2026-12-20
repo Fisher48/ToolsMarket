@@ -113,6 +113,18 @@
                             </select>
                         </div>
 
+                        <div class="col-md-2">
+                            <label class="form-label small text-muted">Наличие</label>
+                            <select name="availability" class="form-select form-select-sm">
+                                <option value="">Все</option>
+                                <option th:each="a : ${availabilities}"
+                                        th:value="${a.name()}"
+                                        th:text="${a.displayName}"
+                                        th:selected="${param.availability != null and param.availability[0] == a.name()}">
+                                </option>
+                            </select>
+                        </div>
+
                         <!-- Цена от -->
                         <div class="col-md-2">
                             <label class="form-label small text-muted">Цена от</label>
@@ -151,7 +163,7 @@
                                     <th>
                                         <a th:href="@{/admin/products(sort='id,' + (${currentSort == 'id,asc'} ? 'desc' : 'asc'),
                name=${param.name}, sku=${param.sku}, categoryId=${param.categoryId},
-               active=${param.active}, minPrice=${param.minPrice}, maxPrice=${param.maxPrice})}">
+               active=${param.active}, availability=${param.availability}, minPrice=${param.minPrice}, maxPrice=${param.maxPrice})}">
                                             ID
                                             <i th:if="${currentSort.startsWith('id')}"
                                                th:class="${currentSort == 'id,asc'} ? 'fas fa-sort-up' : 'fas fa-sort-down'"></i>
@@ -162,7 +174,7 @@
                                     <th>
                                         <a th:href="@{/admin/products(sort='name,' + (${currentSort == 'name,asc'} ? 'desc' : 'asc'),
                name=${param.name}, sku=${param.sku}, categoryId=${param.categoryId},
-               active=${param.active}, minPrice=${param.minPrice}, maxPrice=${param.maxPrice})}">
+               active=${param.active}, availability=${param.availability}, minPrice=${param.minPrice}, maxPrice=${param.maxPrice})}">
                                             Название
                                             <i th:if="${currentSort.startsWith('name')}"
                                                th:class="${currentSort == 'name,asc'} ? 'fas fa-sort-up' : 'fas fa-sort-down'"></i>
@@ -175,7 +187,7 @@
                                     <th>
                                         <a th:href="@{/admin/products(sort='price,' + (${currentSort == 'price,asc'} ? 'desc' : 'asc'),
                name=${param.name}, sku=${param.sku}, categoryId=${param.categoryId},
-               active=${param.active}, minPrice=${param.minPrice}, maxPrice=${param.maxPrice})}">
+               active=${param.active}, availability=${param.availability}, minPrice=${param.minPrice}, maxPrice=${param.maxPrice})}">
                                             Цена
                                             <i th:if="${currentSort.startsWith('price')}"
                                                th:class="${currentSort == 'price,asc'} ? 'fas fa-sort-up' : 'fas fa-sort-down'"></i>
@@ -184,13 +196,14 @@
                                     </th>
 
                                     <th>Статус</th>
+                                    <th>Наличие</th>
                                     <th>Тип</th>
                                     <th>Категории</th>
 
                                     <th>
                                         <a th:href="@{/admin/products(sort='createdAt,' + (${currentSort == 'createdAt,asc'} ? 'desc' : 'asc'),
                name=${param.name}, sku=${param.sku}, categoryId=${param.categoryId},
-               active=${param.active}, minPrice=${param.minPrice}, maxPrice=${param.maxPrice})}">
+               active=${param.active}, availability=${param.availability}, minPrice=${param.minPrice}, maxPrice=${param.maxPrice})}">
                                             Дата создания
                                             <i th:if="${currentSort.startsWith('createdAt')}"
                                                th:class="${currentSort == 'createdAt,asc'} ? 'fas fa-sort-up' : 'fas fa-sort-down'"></i>
@@ -223,6 +236,12 @@
               class="badge bg-success">Активен</span>
                                         <span th:unless="${product.active}"
                                               class="badge bg-secondary">Неактивен</span>
+                                    </td>
+
+                                    <td>
+                                        <span class="badge"
+                                              th:classappend="${product.availability.name() == 'IN_STOCK' ? 'bg-success' : (product.availability.name() == 'ON_ORDER' ? 'bg-warning text-dark' : 'bg-secondary')}"
+                                              th:text="${product.availability.displayName}">В наличии</span>
                                     </td>
 
                                     <td th:text="${product.productType}"></td>

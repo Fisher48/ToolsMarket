@@ -12,7 +12,9 @@ import ru.fisher.ToolsMarket.dto.CartDTO.CartItemDto;
 import ru.fisher.ToolsMarket.models.Cart;
 import ru.fisher.ToolsMarket.models.CartItem;
 import ru.fisher.ToolsMarket.models.Product;
+import ru.fisher.ToolsMarket.models.ProductAvailability;
 import ru.fisher.ToolsMarket.models.ProductType;
+import ru.fisher.ToolsMarket.exceptions.ProductUnavailableException;
 import ru.fisher.ToolsMarket.models.User;
 import ru.fisher.ToolsMarket.repository.CartItemRepository;
 import ru.fisher.ToolsMarket.repository.CartRepository;
@@ -483,5 +485,68 @@ class CartServiceTest {
         List<CartItem> items = cartItemRepository.findByCartId(cart.getId());
         assertThat(items).hasSize(1);
         assertThat(items.getFirst().getQuantity()).isEqualTo(2);
+    }
+
+    @Test
+    void outOfStockProductCannotBeAddedToCart() {
+        Cart cart = cartService.getOrCreateCart(testUser.getId());
+        Product product = createAndSaveProduct("Out-of-stock", new BigDecimal("100"));
+        product.setAvailability(ProductAvailability.OUT_OF_STOCK);
+        productService.saveEntity(product);
+
+        assertThatThrownBy(() -> cartService.addProduct(cart.getId(), product.getId()))
+                .isInstanceOf(ProductUnavailableException.class)
+                .hasMessageContaining("отсутствует в наличии");
+
+        assertThat(cartItemRepository.findByCartId(cart.getId())).isEmpty();
+    }
+
+    @Test
+    void onOrderProductCanBeAddedToCart() {
+        Cart cart = cartService.getOrCreateCart(testUser.getId());
+        Product product = createAndSaveProduct("On-order", new BigDecimal("100"));
+        product.setAvailability(ProductAvailability.ON_ORDER);
+        productService.saveEntity(product);
+
+        cartService.addProduct(cart.getId(), product.getId());
+
+        assertThat(cartItemRepository.findByCartId(cart.getId())).hasSize(1);
+    }
+
+    @Test
+    void inactiveProductCannotBeAddedToCart() {
+        Cart cart = cartService.getOrCreateCart(testUser.getId());
+        Product product = createAndSaveProduct("Inactive", new BigDecimal("100"));
+        product.setActive(false);
+        productService.saveEntity(product);
+
+        assertThatThrownBy(() -> cartService.addProduct(cart.getId(), product.getId()))
+                .isInstanceOf(ProductUnavailableException.class)
+                .hasMessageContaining("недоступен для заказа");
+
+        assertThat(cartItemRepository.findByCartId(cart.getId())).isEmpty();
+    }
+
+    @Test
+    void cartDoesNotDiscountProductThatBecameOutOfStock() {
+        userDiscountRepository.save(UserDiscount.builder()
+                .userType(UserType.REGULAR)
+                .productType(ProductType.TOOL)
+                .discountPercentage(new BigDecimal("20"))
+                .active(true)
+                .createdAt(Instant.now())
+                .build());
+
+        Product product = createAndSaveProduct("No-Discount-Out", new BigDecimal("1000.00"));
+        Cart cart = cartService.getOrCreateCart(testUser.getId());
+        cartService.addProduct(cart.getId(), product.getId());
+        product.setAvailability(ProductAvailability.OUT_OF_STOCK);
+        productService.saveEntity(product);
+
+        List<CartItemDto> items = cartService.getCartItems(cart.getId());
+
+        assertThat(items).hasSize(1);
+        assertThat(items.getFirst().getDiscountPercentage()).isEqualByComparingTo(BigDecimal.ZERO);
+        assertThat(items.getFirst().getTotalPriceWithDiscount()).isEqualByComparingTo("1000.00");
     }
 }

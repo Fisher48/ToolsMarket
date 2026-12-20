@@ -33,6 +33,7 @@ import ru.fisher.ToolsMarket.util.SortParser;
 import java.io.InputStream;
 import java.math.BigDecimal;
 import java.net.HttpURLConnection;
+import java.net.URI;
 import java.net.URL;
 import java.time.Instant;
 import java.util.*;
@@ -63,6 +64,7 @@ public class ProductAdminController {
             @RequestParam(required = false) String sku,
             @RequestParam(required = false) Long categoryId,
             @RequestParam(required = false) Boolean active,
+            @RequestParam(required = false) ProductAvailability availability,
             @RequestParam(required = false) BigDecimal minPrice,
             @RequestParam(required = false) BigDecimal maxPrice,
             HttpServletRequest request, HttpSession session,
@@ -73,12 +75,13 @@ public class ProductAdminController {
         Pageable pageable = PageRequest.of(page, size, sorting);
 
         Page<ProductAdminDto> productPage = productService.search(
-                name, sku, categoryId, active, minPrice, maxPrice, pageable);
+                name, sku, categoryId, active, availability, minPrice, maxPrice, pageable);
 
         // Добавляем категории для выпадающего списка
         model.addAttribute("categories", categoryService.findAllCategories());
         model.addAttribute("productPage", productPage);
         model.addAttribute("currentSort", sort);
+        model.addAttribute("availabilities", ProductAvailability.values());
 
         // Сохраняем текущее состояние (URL + параметры) в сессию
         String queryString = request.getQueryString();
@@ -102,6 +105,7 @@ public class ProductAdminController {
         // Загружаем значения атрибутов
         Map<Attribute, String> productAttributes = attributeService.getProductAttributes(product);
         model.addAttribute("product", product);
+        model.addAttribute("availabilities", ProductAvailability.values());
         model.addAttribute("productAttributes", productAttributes);
         model.addAttribute("foreignAttributeCount", attributeRemapService.countForeignValues(id));
         model.addAttribute("returnUrl", getReturnUrl(session));
@@ -119,6 +123,7 @@ public class ProductAdminController {
                          @RequestParam BigDecimal price,
                          @RequestParam String currency,
                          @RequestParam(defaultValue = "true") boolean active,
+                         @RequestParam(defaultValue = "IN_STOCK") ProductAvailability availability,
                          @RequestParam(required = false) List<Long> categoryIds,
                          @RequestParam(required = false) List<MultipartFile> images,
                          @RequestParam(required = false) List<String> imageAlts,
@@ -154,6 +159,7 @@ public class ProductAdminController {
                 .price(price)
                 .currency(currency)
                 .active(active)
+                .availability(availability != null ? availability : ProductAvailability.IN_STOCK)
                 .createdByUserId(currentUserId)
                 .createdAt(Instant.now())
                 .updatedAt(Instant.now())
@@ -284,6 +290,7 @@ public class ProductAdminController {
        // model.addAttribute("parsedCategorySuggestion", parsedCategorySuggestion);
         model.addAttribute("categories", categoryService.findAllCategories());
         model.addAttribute("allProductTypes", ProductType.values());
+        model.addAttribute("availabilities", ProductAvailability.values());
         model.addAttribute("returnUrl", getReturnUrl(session));
         return "admin/products/new";
     }
@@ -323,6 +330,7 @@ public class ProductAdminController {
         model.addAttribute("productCategoryIds", productCategoryIds);
         model.addAttribute("currentValues", currentValues);
         model.addAttribute("allProductTypes", ProductType.values());
+        model.addAttribute("availabilities", ProductAvailability.values());
         model.addAttribute("returnUrl", getReturnUrl(session));
         return "admin/products/edit";
     }
@@ -339,6 +347,7 @@ public class ProductAdminController {
             @RequestParam BigDecimal price,
             @RequestParam String currency,
             @RequestParam(defaultValue = "false") boolean active,
+            @RequestParam(required = false) ProductAvailability availability,
             @RequestParam(required = false) List<Long> categoryIds,
             @RequestParam(required = false) ProductType productType,
             @AuthenticationPrincipal UserDetails userDetails,
@@ -364,6 +373,9 @@ public class ProductAdminController {
             product.setUpdatedByUserId(currentUserId);
             product.setCurrency(currency);
             product.setActive(active);
+            if (availability != null) {
+                product.setAvailability(availability);
+            }
             product.setProductType(productType);
             product.setUpdatedAt(Instant.now());
 
@@ -389,6 +401,39 @@ public class ProductAdminController {
         }
 
         return "redirect:/admin/products/" + id + "#main-info";
+    }
+
+    @PostMapping("/{id}/availability")
+    public String updateAvailability(
+            @PathVariable Long id,
+            @RequestParam ProductAvailability availability,
+            @AuthenticationPrincipal UserDetails userDetails,
+            @RequestHeader(value = "Referer", required = false) String referer,
+            RedirectAttributes redirectAttributes) {
+        Long currentUserId = requireCurrentUserId(userDetails);
+        try {
+            productService.updateAvailability(id, availability, currentUserId);
+            redirectAttributes.addFlashAttribute("message", "Статус наличия обновлён");
+        } catch (ValidationException e) {
+            redirectAttributes.addFlashAttribute("error", e.getMessage());
+        }
+        return "redirect:" + resolveLocalReturnUrl(referer, "/admin/products/" + id);
+    }
+
+    private String resolveLocalReturnUrl(String referer, String fallback) {
+        if (referer == null || referer.isBlank()) {
+            return fallback;
+        }
+        try {
+            URI uri = URI.create(referer);
+            String path = uri.getRawPath();
+            if (path == null || !path.startsWith("/") || path.startsWith("//")) {
+                return fallback;
+            }
+            return uri.getRawQuery() == null ? path : path + "?" + uri.getRawQuery();
+        } catch (IllegalArgumentException e) {
+            return fallback;
+        }
     }
 
     @GetMapping("/{id}/categories")

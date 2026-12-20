@@ -227,7 +227,7 @@ class ProductServiceTest {
                 .thenReturn(new PageImpl<>(List.of(product)));
 
         Page<ProductAdminDto> result = productService.search(
-                null, null, null, null, null, null, PageRequest.of(0, 10));
+                null, null, null, null, null, null, null, PageRequest.of(0, 10));
 
         assertEquals(1, result.getContent().size());
         assertEquals(List.of(1L), result.getContent().get(0).getCategoryIds());

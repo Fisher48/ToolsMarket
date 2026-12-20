@@ -17,6 +17,7 @@ import ru.fisher.ToolsMarket.exceptions.InvalidStatusTransitionException;
 import ru.fisher.ToolsMarket.exceptions.OrderFinalizedException;
 import ru.fisher.ToolsMarket.exceptions.OrderNotFoundException;
 import ru.fisher.ToolsMarket.exceptions.OrderValidationException;
+import ru.fisher.ToolsMarket.exceptions.ProductUnavailableException;
 import ru.fisher.ToolsMarket.models.*;
 
 import java.math.BigDecimal;
@@ -548,4 +549,33 @@ class OrderServiceTest {
     }
 
 
+
+    @Test
+    void createOrderRejectsProductThatBecameOutOfStock() {
+        Cart cart = cartService.getOrCreateCart(testUser.getId());
+        Product p = createAndSaveProduct("Out after cart", BigDecimal.valueOf(1000));
+        cartService.addProduct(cart.getId(), p.getId());
+        p.setAvailability(ProductAvailability.OUT_OF_STOCK);
+        productService.saveEntity(p);
+
+        assertThatThrownBy(() -> orderService.createOrder(cart.getId(), ""))
+                .isInstanceOf(ProductUnavailableException.class)
+                .hasMessageContaining("недоступен");
+
+        assertThat(cartService.getCartItems(cart.getId()).size()).isEqualTo(1);
+    }
+
+    @Test
+    void createOrderAllowsProductOnOrder() {
+        Cart cart = cartService.getOrCreateCart(testUser.getId());
+        Product p = createAndSaveProduct("On order", BigDecimal.valueOf(1000));
+        p.setAvailability(ProductAvailability.ON_ORDER);
+        productService.saveEntity(p);
+        cartService.addProduct(cart.getId(), p.getId());
+
+        Order order = orderService.createOrder(cart.getId(), "");
+
+        assertThat(order.getId()).isNotNull();
+        assertThat(order.getOrderItems().size()).isEqualTo(1);
+    }
 }

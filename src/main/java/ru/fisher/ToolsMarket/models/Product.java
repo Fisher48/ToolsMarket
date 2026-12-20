@@ -47,6 +47,11 @@ public class Product {
     private boolean active = true; // Доступность
 
     @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 32)
+    @Builder.Default
+    private ProductAvailability availability = ProductAvailability.IN_STOCK;
+
+    @Enumerated(EnumType.STRING)
     @Column(name = "product_type", length = 50)
     @Builder.Default
     private ProductType productType = ProductType.OTHER;
