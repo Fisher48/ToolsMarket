@@ -31,7 +31,14 @@
 
         <!-- Блок сортировки -->
         <div class="col-md-4 d-flex justify-content-md-end align-items-center mt-3 mt-md-0">
-            <div class="d-flex align-items-center gap-2">
+            <div class="d-flex align-items-center gap-2 flex-wrap justify-content-md-end">
+                <label for="pageSizeSelect" class="text-muted small fw-bold">Показывать:</label>
+                <select id="pageSizeSelect" class="form-select" style="width: auto;" onchange="changePageSize(this.value)">
+                    <option th:each="s : ${sizes}"
+                            th:value="${s}"
+                            th:selected="${s == currentSize}"
+                            th:text="${s}">20</option>
+                </select>
                 <label for="sortSelect" class="text-muted small fw-bold">Сортировать:</label>
                 <select id="sortSelect" class="form-select" style="width: auto;" onchange="changeSort(this.value)">
                     <option value="name_asc" th:selected="${currentSort == 'name_asc'}">По имени (А-Я)</option>
@@ -129,30 +136,30 @@
                     <ul class="pagination justify-content-center">
                         <!-- First page -->
                         <li class="page-item" th:classappend="${results.first} ? 'disabled' : ''">
-                            <a class="page-link" th:href="@{/search(q=${query}, page=0, sort=${currentSort})}"><i class="bi bi-chevron-double-left"></i></a>
+                            <a class="page-link" th:href="@{/search(q=${query}, page=0, sort=${currentSort}, size=${currentSize})}"><i class="bi bi-chevron-double-left"></i></a>
                         </li>
 
                         <!-- Previous page -->
                         <li class="page-item" th:classappend="${results.first} ? 'disabled' : ''">
-                            <a class="page-link" th:href="@{/search(q=${query}, page=${results.number - 1}, sort=${currentSort})}"><i class="bi bi-chevron-left"></i></a>
+                            <a class="page-link" th:href="@{/search(q=${query}, page=${results.number - 1}, sort=${currentSort}, size=${currentSize})}"><i class="bi bi-chevron-left"></i></a>
                         </li>
 
                         <!-- Page numbers with limit 5 -->
                         <th:block th:with="start=${results.number - 2}, end=${results.number + 2}">
                             <li th:each="page : ${#numbers.sequence(start < 0 ? 0 : start, end >= results.totalPages ? results.totalPages - 1 : end)}"
                                 class="page-item" th:classappend="${page == results.number} ? 'active' : ''">
-                                <a class="page-link" th:href="@{/search(q=${query}, page=${page}, sort=${currentSort})}" th:text="${page + 1}">1</a>
+                                <a class="page-link" th:href="@{/search(q=${query}, page=${page}, sort=${currentSort}, size=${currentSize})}" th:text="${page + 1}">1</a>
                             </li>
                         </th:block>
 
                         <!-- Next page -->
                         <li class="page-item" th:classappend="${results.last} ? 'disabled' : ''">
-                            <a class="page-link" th:href="@{/search(q=${query}, page=${results.number + 1}, sort=${currentSort})}"><i class="bi bi-chevron-right"></i></a>
+                            <a class="page-link" th:href="@{/search(q=${query}, page=${results.number + 1}, sort=${currentSort}, size=${currentSize})}"><i class="bi bi-chevron-right"></i></a>
                         </li>
 
                         <!-- Last page -->
                         <li class="page-item" th:classappend="${results.last} ? 'disabled' : ''">
-                            <a class="page-link" th:href="@{/search(q=${query}, page=${results.totalPages - 1}, sort=${currentSort})}"><i class="bi bi-chevron-double-right"></i></a>
+                            <a class="page-link" th:href="@{/search(q=${query}, page=${results.totalPages - 1}, sort=${currentSort}, size=${currentSize})}"><i class="bi bi-chevron-double-right"></i></a>
                         </li>
                     </ul>
                 </nav>
@@ -262,6 +269,13 @@
     function changeSort(sortValue) {
         const urlParams = new URLSearchParams(window.location.search);
         urlParams.set('sort', sortValue);
+        urlParams.set('page', '0');
+        window.location.search = urlParams.toString();
+    }
+
+    function changePageSize(sizeValue) {
+        const urlParams = new URLSearchParams(window.location.search);
+        urlParams.set('size', sizeValue);
         urlParams.set('page', '0');
         window.location.search = urlParams.toString();
     }
