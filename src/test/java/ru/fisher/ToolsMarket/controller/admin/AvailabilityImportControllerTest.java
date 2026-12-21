@@ -51,7 +51,7 @@ class AvailabilityImportControllerTest {
     private AvailabilityImportResult result(boolean dryRun) {
         return new AvailabilityImportResult(
                 "stock.xlsx", dryRun, LocalDateTime.of(2026, 12, 20, 12, 0),
-                1, 1, 1, 0, 0, 0, 1, 0, 0, 0, 0,
+                1, 1, 1, 0, 0, 0, 1, 0, 0, 0, 0, 0,
                 List.of(), List.of(), List.of());
     }
 
@@ -60,9 +60,7 @@ class AvailabilityImportControllerTest {
     void pageOpensForm() throws Exception {
         mockMvc.perform(get("/admin/availability").with(csrf()))
                 .andExpect(status().isOk())
-                .andExpect(view().name("admin/availability/import"))
-                .andExpect(model().attributeExists("dryRun"))
-                .andExpect(model().attribute("dryRun", true));
+                .andExpect(view().name("admin/availability/import"));
     }
 
     @Test
@@ -77,7 +75,6 @@ class AvailabilityImportControllerTest {
                         .with(csrf()))
                 .andExpect(status().isOk())
                 .andExpect(view().name("admin/availability/import"))
-                .andExpect(model().attribute("dryRun", true))
                 .andExpect(model().attributeExists("result"));
 
         verify(availabilityImportService).dryRunImport(any(InputStream.class), anyString());
@@ -94,7 +91,6 @@ class AvailabilityImportControllerTest {
                         .file(excelFile("stock.xlsx"))
                         .with(csrf()))
                 .andExpect(status().isOk())
-                .andExpect(model().attribute("dryRun", false))
                 .andExpect(model().attributeExists("result"));
 
         verify(availabilityImportService).importAvailability(any(InputStream.class), anyString());

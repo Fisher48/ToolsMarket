@@ -29,7 +29,6 @@ public class AvailabilityImportController {
     @GetMapping
     public String importPage(Model model) {
         model.addAttribute("result", null);
-        model.addAttribute("dryRun", true);
         return "admin/availability/import";
     }
 
@@ -38,7 +37,6 @@ public class AvailabilityImportController {
             @RequestParam("file") MultipartFile file,
             @RequestParam(value = "dryRun", defaultValue = "false") boolean dryRun,
             Model model) {
-        model.addAttribute("dryRun", dryRun);
 
         if (file == null || file.isEmpty()) {
             model.addAttribute("error", "Файл не выбран или пуст");

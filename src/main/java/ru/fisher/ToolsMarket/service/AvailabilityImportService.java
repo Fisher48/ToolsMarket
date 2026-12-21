@@ -32,8 +32,9 @@ public class AvailabilityImportService {
     private final ProductRepository productRepository;
 
     /**
-     * Применяет статусы наличия по таблице остатков. Сопоставленные товары получают
-     * IN_STOCK, отсутствующие в таблице — ON_ORDER. Цены не меняет.
+     * Применяет статусы наличия по таблице остатков: сопоставленные товары получают
+     * IN_STOCK, остальные отсутствующие в таблице — ON_ORDER, кроме уже ON_ORDER
+     * и OUT_OF_STOCK. Цены не меняет.
      */
     @Transactional
     public AvailabilityImportResult importAvailability(InputStream is, String filename)
@@ -108,6 +109,7 @@ public class AvailabilityImportService {
         List<Product> toOnOrder = new ArrayList<>();
         int alreadyInStock = 0;
         int alreadyOnOrder = 0;
+        int alreadyOutOfStock = 0;
         int unmatchedProducts = 0;
 
         for (Product product : products) {
@@ -121,10 +123,14 @@ public class AvailabilityImportService {
                 } else {
                     toInStock.add(product);
                 }
-            } else if (!ambiguousProtected) {
+            } else if (ambiguousProtected) {
+                // Неоднозначные строки защищены — товары не меняются.
+            } else {
                 unmatchedProducts++;
                 if (product.getAvailability() == ProductAvailability.ON_ORDER) {
                     alreadyOnOrder++;
+                } else if (product.getAvailability() == ProductAvailability.OUT_OF_STOCK) {
+                    alreadyOutOfStock++;
                 } else {
                     toOnOrder.add(product);
                 }
@@ -151,9 +157,11 @@ public class AvailabilityImportService {
 
         long elapsed = System.currentTimeMillis() - startTime;
         log.info("{} импорта наличия за {} мс: строк {}, сопоставлено {}, в наличии обновлено {}, "
-                        + "под заказ обновлено {}, уже под заказ {}, неоднозначных строк {}",
+                        + "под заказ обновлено {}, уже под заказ {}, уже нет в наличии (не изменено) {}, "
+                        + "неоднозначных строк {}",
                 dryRun ? "Dry-run" : "Импорт", elapsed, rows.size(), matchedMethods.size(),
-                toInStock.size(), toOnOrder.size(), alreadyOnOrder, ambiguousRows.size());
+                toInStock.size(), toOnOrder.size(), alreadyOnOrder, alreadyOutOfStock,
+                ambiguousRows.size());
 
         return new AvailabilityImportResult(
                 filename,
@@ -169,6 +177,7 @@ public class AvailabilityImportService {
                 toOnOrder.size(),
                 alreadyInStock,
                 alreadyOnOrder,
+                alreadyOutOfStock,
                 protectedAmbiguousIds.size(),
                 List.copyOf(ambiguousRows),
                 List.copyOf(duplicateRows),

@@ -87,9 +87,10 @@ class AvailabilityImportServiceTest {
         assertThat(result.matchedByNameWithDetails()).isEqualTo(1);
         assertThat(result.unmatchedProducts()).isEqualTo(3);
         assertThat(result.inStockUpdated()).isEqualTo(3);
-        assertThat(result.onOrderUpdated()).isEqualTo(2);
+        assertThat(result.onOrderUpdated()).isEqualTo(1);
         assertThat(result.alreadyInStock()).isEqualTo(2);
         assertThat(result.alreadyOnOrder()).isEqualTo(1);
+        assertThat(result.alreadyOutOfStock()).isEqualTo(1);
         assertThat(result.protectedAmbiguousProducts()).isEqualTo(2);
         assertThat(result.ambiguousRows()).containsExactly(
                 new AvailabilityImportResult.AmbiguousRow(5, "Триммер", List.of(7L, 8L)));
@@ -98,30 +99,29 @@ class AvailabilityImportServiceTest {
         assertThat(result.unmatchedRows()).containsExactly(
                 new AvailabilityImportResult.UnmatchedRow(8, "Несуществующий товар"));
         assertThat(skuMatch.getAvailability()).isEqualTo(ProductAvailability.OUT_OF_STOCK);
-        assertThat(onOrderMatched.getAvailability()).isEqualTo(ProductAvailability.ON_ORDER);
         assertThat(unmatched.getAvailability()).isEqualTo(ProductAvailability.IN_STOCK);
         assertThat(byNameWithDetails.getAvailability()).isEqualTo(ProductAvailability.OUT_OF_STOCK);
+        assertThat(alreadyOut.getAvailability()).isEqualTo(ProductAvailability.OUT_OF_STOCK);
         assertThat(skuMatch.getUpdatedAt()).isNull();
         assertThat(unmatched.getUpdatedAt()).isNull();
+        assertThat(alreadyOut.getUpdatedAt()).isNull();
         verify(productRepository, never()).saveAll(any());
     }
 
     @Test
-    void realImportUpdatesMatchedAndUnmatchedNonProtectedProducts() throws Exception {
+    void realImportUpdatesOnlyMatchedAndUnmatchedNonProtectedProducts() throws Exception {
         Product toInStock = product(1L, "ABC-1", "Дрель", ProductAvailability.OUT_OF_STOCK);
         Product toOnOrder = product(2L, "ABC-2", "Пила", ProductAvailability.IN_STOCK);
         Product onOrderMatched = product(3L, "ABC-3", "Шуруповерт", ProductAvailability.ON_ORDER);
-        Product alreadyOnOrder = product(4L, "ABC-4", "Уровень", ProductAvailability.ON_ORDER);
-        Product ambiguousFirst = product(5L, "ABC-5", "Триммер", ProductAvailability.IN_STOCK);
-        Product ambiguousSecond = product(6L, "ABC-6", "Триммер", ProductAvailability.OUT_OF_STOCK);
+        Product ambiguousFirst = product(4L, "ABC-4", "Триммер", ProductAvailability.IN_STOCK);
+        Product ambiguousSecond = product(5L, "ABC-5", "Триммер", ProductAvailability.OUT_OF_STOCK);
         when(parser.parse(any())).thenReturn(List.of(
                 new AvailabilityRow(1, "ABC-1"),
                 new AvailabilityRow(2, "ABC-3"),
                 new AvailabilityRow(3, "Триммер")
         ));
         when(productRepository.findAll()).thenReturn(List.of(
-                toInStock, toOnOrder, onOrderMatched, alreadyOnOrder,
-                ambiguousFirst, ambiguousSecond));
+                toInStock, toOnOrder, onOrderMatched, ambiguousFirst, ambiguousSecond));
 
         AvailabilityImportResult result = service.importAvailability(
                 new ByteArrayInputStream(new byte[]{1}), "stock.xlsx");
@@ -129,28 +129,56 @@ class AvailabilityImportServiceTest {
         assertThat(result.dryRun()).isFalse();
         assertThat(result.inStockUpdated()).isEqualTo(2);
         assertThat(result.onOrderUpdated()).isEqualTo(1);
-        assertThat(result.alreadyOnOrder()).isEqualTo(1);
         assertThat(toInStock.getAvailability()).isEqualTo(ProductAvailability.IN_STOCK);
         assertThat(toInStock.getUpdatedAt()).isNotNull();
         assertThat(onOrderMatched.getAvailability()).isEqualTo(ProductAvailability.IN_STOCK);
         assertThat(onOrderMatched.getUpdatedAt()).isNotNull();
         assertThat(toOnOrder.getAvailability()).isEqualTo(ProductAvailability.ON_ORDER);
         assertThat(toOnOrder.getUpdatedAt()).isNotNull();
-        assertThat(alreadyOnOrder.getAvailability()).isEqualTo(ProductAvailability.ON_ORDER);
-        assertThat(alreadyOnOrder.getUpdatedAt()).isNull();
         assertThat(ambiguousFirst.getAvailability()).isEqualTo(ProductAvailability.IN_STOCK);
         assertThat(ambiguousSecond.getAvailability()).isEqualTo(ProductAvailability.OUT_OF_STOCK);
         verify(productRepository).saveAll(List.of(toInStock, onOrderMatched, toOnOrder));
     }
 
     @Test
+    void absentOutOfStockStaysUnchangedAndMatchedOnOrderBecomesInStock() throws Exception {
+        Product absentOutOfStock = product(1L, "ABC-1", "Дрель", ProductAvailability.OUT_OF_STOCK);
+        Product matchedOnOrder = product(2L, "ABC-2", "Пила", ProductAvailability.ON_ORDER);
+        Product absentOnOrder = product(3L, "ABC-3", "Шуруповерт", ProductAvailability.ON_ORDER);
+        when(parser.parse(any())).thenReturn(List.of(new AvailabilityRow(1, "ABC-2")));
+        when(productRepository.findAll()).thenReturn(List.of(
+                absentOutOfStock, matchedOnOrder, absentOnOrder));
+
+        AvailabilityImportResult result = service.importAvailability(
+                new ByteArrayInputStream(new byte[]{1}), "stock.xlsx");
+
+        assertThat(result.inStockUpdated()).isEqualTo(1);
+        assertThat(result.onOrderUpdated()).isZero();
+        assertThat(result.alreadyOnOrder()).isEqualTo(1);
+        assertThat(result.alreadyOutOfStock()).isEqualTo(1);
+        assertThat(absentOutOfStock.getAvailability()).isEqualTo(ProductAvailability.OUT_OF_STOCK);
+        assertThat(absentOutOfStock.getUpdatedAt()).isNull();
+        assertThat(matchedOnOrder.getAvailability()).isEqualTo(ProductAvailability.IN_STOCK);
+        assertThat(matchedOnOrder.getUpdatedAt()).isNotNull();
+        assertThat(absentOnOrder.getAvailability()).isEqualTo(ProductAvailability.ON_ORDER);
+        assertThat(absentOnOrder.getUpdatedAt()).isNull();
+        verify(productRepository).saveAll(List.of(matchedOnOrder));
+    }
+
+    @Test
     void realImportDoesNotSaveWhenNothingChanges() throws Exception {
         Product inStock = product(1L, "ABC-1", "Дрель", ProductAvailability.IN_STOCK);
+        Product absentOnOrder = product(2L, "ABC-2", "Пила", ProductAvailability.ON_ORDER);
+        Product absentOutOfStock = product(3L, "ABC-3", "Шуруповерт", ProductAvailability.OUT_OF_STOCK);
         when(parser.parse(any())).thenReturn(List.of(new AvailabilityRow(1, "ABC-1")));
-        when(productRepository.findAll()).thenReturn(List.of(inStock));
+        when(productRepository.findAll()).thenReturn(List.of(
+                inStock, absentOnOrder, absentOutOfStock));
 
-        service.importAvailability(new ByteArrayInputStream(new byte[]{1}), "stock.xlsx");
+        AvailabilityImportResult result = service.importAvailability(
+                new ByteArrayInputStream(new byte[]{1}), "stock.xlsx");
 
+        assertThat(result.alreadyOutOfStock()).isEqualTo(1);
+        assertThat(absentOutOfStock.getAvailability()).isEqualTo(ProductAvailability.OUT_OF_STOCK);
         verify(productRepository, never()).saveAll(any());
     }
 
