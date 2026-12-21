@@ -65,18 +65,27 @@ public class ProductService {
     }
 
     /**
-     * Преобразует строку сортировки в объект Sort
+     * Преобразует строку сортировки в объект Sort.
+     * Наличие всегда первично: «В наличии» → «Под заказ» → «Нет в наличии»
+     * (строковые значения enum лексикографически совпадают с этим порядком),
+     * а выбранная сортировка применяется внутри каждой группы наличия.
      */
     public Sort getSort(String sortParam) {
-        if (sortParam == null) return Sort.by("name").ascending();
+        Sort availabilitySort = Sort.by("availability").ascending();
 
-        return switch (sortParam) {
+        if (sortParam == null) {
+            return availabilitySort.and(Sort.by("name").ascending());
+        }
+
+        Sort selectedSort = switch (sortParam) {
             case "price_asc" -> Sort.by("price").ascending();
             case "price_desc" -> Sort.by("price").descending();
             case "popularity" -> Sort.by("views").descending(); // Популярные — те, у кого больше просмотров
             case "name_desc" -> Sort.by("name").descending();
             default -> Sort.by("name").ascending();
         };
+
+        return availabilitySort.and(selectedSort);
     }
 
     @Transactional

@@ -12,6 +12,7 @@ import org.springframework.test.context.ContextConfiguration;
 import ru.fisher.ToolsMarket.PostgresTestConfig;
 import ru.fisher.ToolsMarket.dto.ProductDTO.ProductListDto;
 import ru.fisher.ToolsMarket.models.Product;
+import ru.fisher.ToolsMarket.models.ProductAvailability;
 import ru.fisher.ToolsMarket.models.ProductType;
 
 import java.math.BigDecimal;
@@ -50,6 +51,11 @@ class ProductSearchFtsTest {
     }
 
     private void save(String name, String sku, String description, boolean active) {
+        save(name, sku, description, active, ProductAvailability.IN_STOCK);
+    }
+
+    private void save(String name, String sku, String description, boolean active,
+                      ProductAvailability availability) {
         String suffix = UUID.randomUUID().toString().substring(0, 8);
         productService.saveEntity(Product.builder()
                 .name(name)
@@ -61,6 +67,7 @@ class ProductSearchFtsTest {
                 .description(description)
                 .productType(ProductType.TOOL)
                 .active(active)
+                .availability(availability)
                 .views(0L)
                 .createdAt(Instant.now())
                 .updatedAt(Instant.now())
@@ -139,6 +146,29 @@ class ProductSearchFtsTest {
         assertThat(search("%%%")).isEmpty();
         assertThat(search("   ")).isEmpty();
         assertThat(search(null)).isEmpty();
+    }
+
+    @Test
+    void resultsAreOrderedByAvailabilityThenSelectedSort() {
+        save("А-сортест-нет-в-наличии", "SORT-OUT", "сортест", true,
+                ProductAvailability.OUT_OF_STOCK);
+        save("Б-сортест-под-заказ", "SORT-ON", "сортест", true,
+                ProductAvailability.ON_ORDER);
+        save("Г-сортест-в-наличии", "SORT-IN-2", "сортест", true,
+                ProductAvailability.IN_STOCK);
+        save("В-сортест-в-наличии", "SORT-IN-1", "сортест", true,
+                ProductAvailability.IN_STOCK);
+
+        List<ProductListDto> results = productService.searchWithDiscounts(
+                "сортест", null,
+                PageRequest.of(0, 12, productService.getSort("name_asc"))
+        ).getContent();
+
+        assertThat(results).extracting(ProductListDto::getName).containsExactly(
+                "В-сортест-в-наличии",
+                "Г-сортест-в-наличии",
+                "Б-сортест-под-заказ",
+                "А-сортест-нет-в-наличии");
     }
 
     @Test
