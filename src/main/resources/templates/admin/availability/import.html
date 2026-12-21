@@ -42,7 +42,8 @@
                     <i class="bi bi-info-circle me-2"></i>
                     Читается столбец A листа с заголовком «Номенклатура» до строки «Итого».
                     Сопоставленные товары получают статус «В наличии», остальные —
-                    «Нет в наличии». Статус «Под заказ» и цены не изменяются.
+                    «Под заказ». Статус «Под заказ» управляется импортом: если товар снова
+                    появился в таблице, он станет «В наличии». Цены не изменяются.
                     Неоднозначные строки и дубли показываются в отчёте и не меняют товары.
                 </div>
 
@@ -133,13 +134,13 @@
                                     </div>
                                 </div>
                                 <div class="col-6 col-lg-3">
-                                    <div class="card text-white bg-danger stats-card h-100">
+                                    <div class="card text-white bg-info stats-card h-100">
                                         <div class="card-body text-center">
-                                            <h2 class="mb-1" th:text="${result.outOfStockUpdated()}">0</h2>
+                                            <h2 class="mb-1" th:text="${result.onOrderUpdated()}">0</h2>
                                             <small>
                                                 <span th:if="${result.dryRun()}">Будет переведено</span>
                                                 <span th:unless="${result.dryRun()}">Переведено</span>
-                                                в «Нет в наличии»
+                                                в «Под заказ»
                                             </small>
                                         </div>
                                     </div>
@@ -167,16 +168,8 @@
                                 <div class="col-6 col-lg-3">
                                     <div class="card text-dark bg-light stats-card h-100 border">
                                         <div class="card-body text-center">
-                                            <h2 class="mb-1" th:text="${result.alreadyOutOfStock()}">0</h2>
-                                            <small>Уже «Нет в наличии»</small>
-                                        </div>
-                                    </div>
-                                </div>
-                                <div class="col-6 col-lg-3">
-                                    <div class="card text-dark bg-light stats-card h-100 border">
-                                        <div class="card-body text-center">
-                                            <h2 class="mb-1" th:text="${result.onOrderSkipped()}">0</h2>
-                                            <small>«Под заказ» не тронуто</small>
+                                            <h2 class="mb-1" th:text="${result.alreadyOnOrder()}">0</h2>
+                                            <small>Уже «Под заказ»</small>
                                         </div>
                                     </div>
                                 </div>
