@@ -1,12 +1,15 @@
 package ru.fisher.ToolsMarket.controller;
 
+import jakarta.servlet.http.Cookie;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.data.domain.Page;
 import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.ContextConfiguration;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.transaction.annotation.Transactional;
 import ru.fisher.ToolsMarket.PostgresTestConfig;
 import ru.fisher.ToolsMarket.models.Category;
@@ -19,6 +22,7 @@ import ru.fisher.ToolsMarket.service.ProductService;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 
@@ -28,6 +32,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.cookie;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.model;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -114,7 +119,134 @@ class CatalogControllerTest {
         mockMvc.perform(get("/category/" + category.getTitle()).param("page", "344043320"))
                 .andExpect(status().is3xxRedirection())
                 .andExpect(header().string("Location",
-                        "/category/" + category.getTitle() + "?page=0&sort=name_asc"));
+                        "/category/" + category.getTitle() + "?page=0&sort=name_asc&size=20"));
+    }
+
+    @Test
+    void categoryUsesDefaultPageSizeTwentyAndExposesSelector() throws Exception {
+        Category category = createCategory();
+
+        MvcResult result = mockMvc.perform(get("/category/" + category.getTitle()).with(csrf()))
+                .andExpect(status().isOk())
+                .andExpect(model().attribute("currentSize", 20))
+                .andExpect(model().attribute("sizes", List.of(20, 40, 60, 100)))
+                .andExpect(content().string(containsString("id=\"pageSizeSelect\"")))
+                .andReturn();
+
+        Page<?> products = (Page<?>) result.getModelAndView().getModel().get("products");
+        assertEquals(20, products.getSize());
+    }
+
+    @Test
+    void categorySizeParameterUpdatesModelAndCookie() throws Exception {
+        Category category = createCategory();
+
+        MvcResult result = mockMvc.perform(get("/category/" + category.getTitle())
+                        .param("size", "60").with(csrf()))
+                .andExpect(status().isOk())
+                .andExpect(model().attribute("currentSize", 60))
+                .andExpect(cookie().value("catalog_page_size", "60"))
+                .andReturn();
+
+        Page<?> products = (Page<?>) result.getModelAndView().getModel().get("products");
+        assertEquals(60, products.getSize());
+    }
+
+    @Test
+    void categoryCookieRestoresPageSize() throws Exception {
+        Category category = createCategory();
+
+        MvcResult result = mockMvc.perform(get("/category/" + category.getTitle())
+                        .cookie(new Cookie("catalog_page_size", "40"))
+                        .with(csrf()))
+                .andExpect(status().isOk())
+                .andExpect(model().attribute("currentSize", 40))
+                .andReturn();
+
+        Page<?> products = (Page<?>) result.getModelAndView().getModel().get("products");
+        assertEquals(40, products.getSize());
+    }
+
+    @Test
+    void categoryInvalidSizeFallsBackToCookie() throws Exception {
+        Category category = createCategory();
+
+        MvcResult result = mockMvc.perform(get("/category/" + category.getTitle())
+                        .param("size", "999")
+                        .cookie(new Cookie("catalog_page_size", "40"))
+                        .with(csrf()))
+                .andExpect(status().isOk())
+                .andExpect(model().attribute("currentSize", 40))
+                .andReturn();
+
+        Page<?> products = (Page<?>) result.getModelAndView().getModel().get("products");
+        assertEquals(40, products.getSize());
+    }
+
+    @Test
+    void categoryLargePageRedirectPreservesExplicitSize() throws Exception {
+        Category category = createCategory();
+        Product product = product("test_cat_size_" + UUID.randomUUID().toString().substring(0, 8));
+        product.setCategories(new HashSet<>(Set.of(category)));
+        productService.saveEntity(product);
+
+        mockMvc.perform(get("/category/" + category.getTitle())
+                        .param("page", "344043320")
+                        .param("size", "60"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(header().string("Location",
+                        "/category/" + category.getTitle() + "?page=0&sort=name_asc&size=60"));
+    }
+
+    @Test
+    void searchUsesDefaultPageSizeAndSizeParameter() throws Exception {
+        MvcResult defaultResult = mockMvc.perform(get("/search")
+                        .param("q", "несуществующийзапрос12345")
+                        .with(csrf()))
+                .andExpect(status().isOk())
+                .andExpect(model().attribute("currentSize", 20))
+                .andExpect(model().attribute("sizes", List.of(20, 40, 60, 100)))
+                .andReturn();
+
+        Page<?> defaultResults = (Page<?>) defaultResult.getModelAndView().getModel().get("results");
+        assertEquals(20, defaultResults.getSize());
+
+        MvcResult sizedResult = mockMvc.perform(get("/search")
+                        .param("q", "несуществующийзапрос12345")
+                        .param("size", "40")
+                        .with(csrf()))
+                .andExpect(status().isOk())
+                .andExpect(model().attribute("currentSize", 40))
+                .andExpect(cookie().value("catalog_page_size", "40"))
+                .andReturn();
+
+        Page<?> sizedResults = (Page<?>) sizedResult.getModelAndView().getModel().get("results");
+        assertEquals(40, sizedResults.getSize());
+    }
+
+    @Test
+    void searchCookieRestoresPageSize() throws Exception {
+        MvcResult result = mockMvc.perform(get("/search")
+                        .param("q", "несуществующийзапрос12345")
+                        .cookie(new Cookie("catalog_page_size", "100"))
+                        .with(csrf()))
+                .andExpect(status().isOk())
+                .andExpect(model().attribute("currentSize", 100))
+                .andReturn();
+
+        Page<?> results = (Page<?>) result.getModelAndView().getModel().get("results");
+        assertEquals(100, results.getSize());
+    }
+
+    private Category createCategory() {
+        String suffix = UUID.randomUUID().toString().substring(0, 8);
+        return categoryService.saveEntity(Category.builder()
+                .title("cat-" + suffix)
+                .name("Категория " + suffix)
+                .description("Описание")
+                .sortOrder(0)
+                .createdAt(Instant.now())
+                .build());
     }
 
     @Test

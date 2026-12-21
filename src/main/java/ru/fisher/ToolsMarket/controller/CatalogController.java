@@ -1,6 +1,7 @@
 package ru.fisher.ToolsMarket.controller;
 
 import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.constraints.Min;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.BeanUtils;
@@ -9,6 +10,7 @@ import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseCookie;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.core.userdetails.UserDetails;
@@ -28,6 +30,7 @@ import ru.fisher.ToolsMarket.service.CartService;
 import ru.fisher.ToolsMarket.service.CategoryService;
 import ru.fisher.ToolsMarket.service.CurrentUserService;
 import ru.fisher.ToolsMarket.service.ProductService;
+import ru.fisher.ToolsMarket.util.CatalogPaging;
 import ru.fisher.ToolsMarket.util.PathSegmentEncoder;
 import ru.fisher.ToolsMarket.util.UserAgentUtils;
 
@@ -164,8 +167,16 @@ public class CatalogController {
     public String search(@RequestParam(required = false) String q,
                          @RequestParam(defaultValue = "0") int page,
                          @RequestParam(defaultValue = "name_asc") String sort,
+                         @RequestParam(required = false) Integer size,
+                         @CookieValue(value = CatalogPaging.PAGE_SIZE_COOKIE, required = false) String pageSizeCookie,
                          @AuthenticationPrincipal UserDetails userDetails,
+                         HttpServletResponse response,
                          Model model) {
+
+        int pageSize = CatalogPaging.resolve(size, pageSizeCookie);
+        if (CatalogPaging.isAllowed(size)) {
+            writePageSizeCookie(response, pageSize);
+        }
 
         User user = null;
         if (userDetails != null) {
@@ -178,7 +189,7 @@ public class CatalogController {
             searchResults = Page.empty();
         } else {
             // Создаем PageRequest с сортировкой
-            PageRequest pageRequest = PageRequest.of(Math.max(page, 0), 12, productService.getSort(sort));
+            PageRequest pageRequest = PageRequest.of(Math.max(page, 0), pageSize, productService.getSort(sort));
             searchResults = productService.searchWithDiscounts(q.trim(), user, pageRequest);
         }
 
@@ -232,7 +243,8 @@ public class CatalogController {
         if (totalPages > 0 && page >= totalPages) {
             return "redirect:/search?q=" + encode(q)
                     + "&page=" + (totalPages - 1)
-                    + "&sort=" + sort;
+                    + "&sort=" + sort
+                    + "&size=" + pageSize;
         }
 
         model.addAttribute("currentUser", user);
@@ -241,8 +253,20 @@ public class CatalogController {
         model.addAttribute("resultsCount", searchResults.getTotalElements());
         model.addAttribute("cartProductQuantities", cartProductQuantities);
         model.addAttribute("currentSort", sort); // Передаем текущую сортировку в модель для UI
+        model.addAttribute("currentSize", pageSize);
+        model.addAttribute("sizes", CatalogPaging.ALLOWED_SIZES);
 
         return "catalog/search";
+    }
+
+    private void writePageSizeCookie(HttpServletResponse response, int pageSize) {
+        ResponseCookie cookie = ResponseCookie.from(
+                        CatalogPaging.PAGE_SIZE_COOKIE, String.valueOf(pageSize))
+                .path("/")
+                .maxAge(CatalogPaging.PAGE_SIZE_COOKIE_MAX_AGE_SECONDS)
+                .sameSite("Lax")
+                .build();
+        response.addHeader(HttpHeaders.SET_COOKIE, cookie.toString());
     }
 
     private String encode(String value) {
@@ -263,24 +287,34 @@ public class CatalogController {
     public String category(@PathVariable String title,
                            @RequestParam(defaultValue = "0") int page,
                            @RequestParam(defaultValue = "name_asc") String sort,
+                           @RequestParam(required = false) Integer size,
+                           @CookieValue(value = CatalogPaging.PAGE_SIZE_COOKIE, required = false) String pageSizeCookie,
                            @AuthenticationPrincipal UserDetails userDetails,
+                           HttpServletResponse response,
                            Model model) {
 
         long start = System.currentTimeMillis();
+
+        int pageSize = CatalogPaging.resolve(size, pageSizeCookie);
+        if (CatalogPaging.isAllowed(size)) {
+            writePageSizeCookie(response, pageSize);
+        }
 
         Long userId = null;
         if (userDetails != null) {
             userId = currentUserService.currentUserId(userDetails);
         }
 
-        CategoryPageData pageData = categoryService.getCategoryPage(title, userId, sort, Math.max(page, 0), 12);
+        CategoryPageData pageData = categoryService.getCategoryPage(
+                title, userId, sort, Math.max(page, 0), pageSize);
 
         // Защита: если page больше максимума — редирект на последнюю
         int totalPages = pageData.getProducts().getTotalPages();
         if (totalPages > 0 && page >= totalPages) {
             return "redirect:/category/" + encode(title)
                     + "?page=" + (totalPages - 1)
-                    + "&sort=" + sort;
+                    + "&sort=" + sort
+                    + "&size=" + pageSize;
         }
 
         model.addAttribute("category", pageData.getCategory());
@@ -288,6 +322,8 @@ public class CatalogController {
         model.addAttribute("cartProductQuantities", pageData.getCartProductQuantities());
         model.addAttribute("totalElements", pageData.getTotalElements());
         model.addAttribute("currentSort", sort);
+        model.addAttribute("currentSize", pageSize);
+        model.addAttribute("sizes", CatalogPaging.ALLOWED_SIZES);
 
         log.debug("Страница Товаров в категории #{} загружена: {} мс",
                 title, System.currentTimeMillis() - start);
