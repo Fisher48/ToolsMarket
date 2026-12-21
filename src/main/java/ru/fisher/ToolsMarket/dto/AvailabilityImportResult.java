@@ -17,6 +17,7 @@ public record AvailabilityImportResult(
         int onOrderUpdated,
         int alreadyInStock,
         int alreadyOnOrder,
+        int alreadyOutOfStock,
         int protectedAmbiguousProducts,
         List<AmbiguousRow> ambiguousRows,
         List<DuplicateRow> duplicateRows,

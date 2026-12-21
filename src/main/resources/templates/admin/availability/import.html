@@ -41,9 +41,10 @@
                 <div class="alert alert-light border mb-4">
                     <i class="bi bi-info-circle me-2"></i>
                     Читается столбец A листа с заголовком «Номенклатура» до строки «Итого».
-                    Сопоставленные товары получают статус «В наличии», остальные —
-                    «Под заказ». Статус «Под заказ» управляется импортом: если товар снова
-                    появился в таблице, он станет «В наличии». Цены не изменяются.
+                    Сопоставленные товары получают статус «В наличии», включая текущие
+                    «Под заказ» и «Нет в наличии». Остальные товары, отсутствующие в таблице,
+                    получают статус «Под заказ»; уже «Под заказ» и «Нет в наличии» не меняются.
+                    Цены не изменяются.
                     Неоднозначные строки и дубли показываются в отчёте и не меняют товары.
                 </div>
 
@@ -61,22 +62,17 @@
                                     <div class="form-text">Поддерживаются .xlsx и .xls</div>
                                 </div>
 
-                                <div class="col-md-3">
-                                    <div class="form-check form-switch">
-                                        <input class="form-check-input" type="checkbox"
-                                               id="dryRun" name="dryRun" value="true"
-                                               th:checked="${dryRun}">
-                                        <label class="form-check-label" for="dryRun">
-                                            <strong>Только предпросмотр</strong>
-                                        </label>
-                                        <div class="form-text">Проверить без записи в БД</div>
+                                <div class="col-md-6">
+                                    <div class="d-flex gap-2">
+                                        <button type="submit" name="dryRun" value="true"
+                                                class="btn btn-outline-secondary w-100">
+                                            <i class="bi bi-search me-1"></i> Предпросмотр
+                                        </button>
+                                        <button type="submit" class="btn btn-primary w-100">
+                                            <i class="bi bi-upload me-1"></i> Применить импорт
+                                        </button>
                                     </div>
-                                </div>
-
-                                <div class="col-md-3">
-                                    <button type="submit" class="btn btn-primary w-100">
-                                        <i class="bi bi-upload me-1"></i> Обработать файл
-                                    </button>
+                                    <div class="form-text">Предпросмотр не записывает изменения в БД</div>
                                 </div>
                             </div>
                         </form>
@@ -134,7 +130,7 @@
                                     </div>
                                 </div>
                                 <div class="col-6 col-lg-3">
-                                    <div class="card text-white bg-info stats-card h-100">
+                                    <div class="card text-dark bg-warning stats-card h-100">
                                         <div class="card-body text-center">
                                             <h2 class="mb-1" th:text="${result.onOrderUpdated()}">0</h2>
                                             <small>
@@ -146,7 +142,7 @@
                                     </div>
                                 </div>
                                 <div class="col-6 col-lg-3">
-                                    <div class="card text-dark bg-light stats-card h-100 border">
+                                    <div class="card text-white bg-success stats-card h-100">
                                         <div class="card-body text-center">
                                             <h2 class="mb-1" th:text="${result.inStockUpdated()}">0</h2>
                                             <small>
@@ -169,7 +165,23 @@
                                     <div class="card text-dark bg-light stats-card h-100 border">
                                         <div class="card-body text-center">
                                             <h2 class="mb-1" th:text="${result.alreadyOnOrder()}">0</h2>
-                                            <small>Уже «Под заказ»</small>
+                                            <small>Уже «Под заказ» (нет в таблице)</small>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="col-6 col-lg-3">
+                                    <div class="card text-dark bg-light stats-card h-100 border">
+                                        <div class="card-body text-center">
+                                            <h2 class="mb-1" th:text="${result.alreadyOutOfStock()}">0</h2>
+                                            <small>Уже «Нет в наличии» (нет в таблице) — не изменено</small>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="col-6 col-lg-3">
+                                    <div class="card text-dark bg-light stats-card h-100 border">
+                                        <div class="card-body text-center">
+                                            <h2 class="mb-1" th:text="${result.protectedAmbiguousProducts()}">0</h2>
+                                            <small>Неоднозначные — не изменены</small>
                                         </div>
                                     </div>
                                 </div>
@@ -177,7 +189,7 @@
 
                             <div th:if="${result.dryRun()}" class="alert alert-warning">
                                 Это предварительный просмотр: данные в БД не изменялись.
-                                Для применения снимите галочку «Только предпросмотр» и загрузите файл снова.
+                                Для применения выберите файл снова и нажмите «Применить импорт».
                             </div>
 
                             <div th:if="${not #lists.isEmpty(result.ambiguousRows())}" class="mb-4">
