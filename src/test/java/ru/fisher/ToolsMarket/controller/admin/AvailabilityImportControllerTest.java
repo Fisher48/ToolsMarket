@@ -51,7 +51,7 @@ class AvailabilityImportControllerTest {
     private AvailabilityImportResult result(boolean dryRun) {
         return new AvailabilityImportResult(
                 "stock.xlsx", dryRun, LocalDateTime.of(2026, 12, 20, 12, 0),
-                1, 1, 1, 0, 0, 0, 1, 0, 0, 0, 0, 0,
+                1, 1, 1, 0, 0, 0, 1, 0, 0, 0, 0,
                 List.of(), List.of(), List.of());
     }
 

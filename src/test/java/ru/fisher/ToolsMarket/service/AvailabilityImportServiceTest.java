@@ -86,11 +86,10 @@ class AvailabilityImportServiceTest {
         assertThat(result.matchedByName()).isEqualTo(1);
         assertThat(result.matchedByNameWithDetails()).isEqualTo(1);
         assertThat(result.unmatchedProducts()).isEqualTo(3);
-        assertThat(result.inStockUpdated()).isEqualTo(2);
-        assertThat(result.outOfStockUpdated()).isEqualTo(1);
+        assertThat(result.inStockUpdated()).isEqualTo(3);
+        assertThat(result.onOrderUpdated()).isEqualTo(2);
         assertThat(result.alreadyInStock()).isEqualTo(2);
-        assertThat(result.alreadyOutOfStock()).isEqualTo(1);
-        assertThat(result.onOrderSkipped()).isEqualTo(2);
+        assertThat(result.alreadyOnOrder()).isEqualTo(1);
         assertThat(result.protectedAmbiguousProducts()).isEqualTo(2);
         assertThat(result.ambiguousRows()).containsExactly(
                 new AvailabilityImportResult.AmbiguousRow(5, "Триммер", List.of(7L, 8L)));
@@ -99,6 +98,7 @@ class AvailabilityImportServiceTest {
         assertThat(result.unmatchedRows()).containsExactly(
                 new AvailabilityImportResult.UnmatchedRow(8, "Несуществующий товар"));
         assertThat(skuMatch.getAvailability()).isEqualTo(ProductAvailability.OUT_OF_STOCK);
+        assertThat(onOrderMatched.getAvailability()).isEqualTo(ProductAvailability.ON_ORDER);
         assertThat(unmatched.getAvailability()).isEqualTo(ProductAvailability.IN_STOCK);
         assertThat(byNameWithDetails.getAvailability()).isEqualTo(ProductAvailability.OUT_OF_STOCK);
         assertThat(skuMatch.getUpdatedAt()).isNull();
@@ -107,35 +107,40 @@ class AvailabilityImportServiceTest {
     }
 
     @Test
-    void realImportUpdatesOnlyMatchedAndUnmatchedNonProtectedProducts() throws Exception {
+    void realImportUpdatesMatchedAndUnmatchedNonProtectedProducts() throws Exception {
         Product toInStock = product(1L, "ABC-1", "Дрель", ProductAvailability.OUT_OF_STOCK);
-        Product toOutOfStock = product(2L, "ABC-2", "Пила", ProductAvailability.IN_STOCK);
-        Product onOrder = product(3L, "ABC-3", "Шуруповерт", ProductAvailability.ON_ORDER);
-        Product ambiguousFirst = product(4L, "ABC-4", "Триммер", ProductAvailability.IN_STOCK);
-        Product ambiguousSecond = product(5L, "ABC-5", "Триммер", ProductAvailability.OUT_OF_STOCK);
+        Product toOnOrder = product(2L, "ABC-2", "Пила", ProductAvailability.IN_STOCK);
+        Product onOrderMatched = product(3L, "ABC-3", "Шуруповерт", ProductAvailability.ON_ORDER);
+        Product alreadyOnOrder = product(4L, "ABC-4", "Уровень", ProductAvailability.ON_ORDER);
+        Product ambiguousFirst = product(5L, "ABC-5", "Триммер", ProductAvailability.IN_STOCK);
+        Product ambiguousSecond = product(6L, "ABC-6", "Триммер", ProductAvailability.OUT_OF_STOCK);
         when(parser.parse(any())).thenReturn(List.of(
                 new AvailabilityRow(1, "ABC-1"),
                 new AvailabilityRow(2, "ABC-3"),
                 new AvailabilityRow(3, "Триммер")
         ));
         when(productRepository.findAll()).thenReturn(List.of(
-                toInStock, toOutOfStock, onOrder, ambiguousFirst, ambiguousSecond));
+                toInStock, toOnOrder, onOrderMatched, alreadyOnOrder,
+                ambiguousFirst, ambiguousSecond));
 
         AvailabilityImportResult result = service.importAvailability(
                 new ByteArrayInputStream(new byte[]{1}), "stock.xlsx");
 
         assertThat(result.dryRun()).isFalse();
-        assertThat(result.inStockUpdated()).isEqualTo(1);
-        assertThat(result.outOfStockUpdated()).isEqualTo(1);
+        assertThat(result.inStockUpdated()).isEqualTo(2);
+        assertThat(result.onOrderUpdated()).isEqualTo(1);
+        assertThat(result.alreadyOnOrder()).isEqualTo(1);
         assertThat(toInStock.getAvailability()).isEqualTo(ProductAvailability.IN_STOCK);
         assertThat(toInStock.getUpdatedAt()).isNotNull();
-        assertThat(toOutOfStock.getAvailability()).isEqualTo(ProductAvailability.OUT_OF_STOCK);
-        assertThat(toOutOfStock.getUpdatedAt()).isNotNull();
-        assertThat(onOrder.getAvailability()).isEqualTo(ProductAvailability.ON_ORDER);
-        assertThat(onOrder.getUpdatedAt()).isNull();
+        assertThat(onOrderMatched.getAvailability()).isEqualTo(ProductAvailability.IN_STOCK);
+        assertThat(onOrderMatched.getUpdatedAt()).isNotNull();
+        assertThat(toOnOrder.getAvailability()).isEqualTo(ProductAvailability.ON_ORDER);
+        assertThat(toOnOrder.getUpdatedAt()).isNotNull();
+        assertThat(alreadyOnOrder.getAvailability()).isEqualTo(ProductAvailability.ON_ORDER);
+        assertThat(alreadyOnOrder.getUpdatedAt()).isNull();
         assertThat(ambiguousFirst.getAvailability()).isEqualTo(ProductAvailability.IN_STOCK);
         assertThat(ambiguousSecond.getAvailability()).isEqualTo(ProductAvailability.OUT_OF_STOCK);
-        verify(productRepository).saveAll(List.of(toInStock, toOutOfStock));
+        verify(productRepository).saveAll(List.of(toInStock, onOrderMatched, toOnOrder));
     }
 
     @Test

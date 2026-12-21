@@ -32,7 +32,8 @@ public class AvailabilityImportService {
     private final ProductRepository productRepository;
 
     /**
-     * Применяет статусы наличия по таблице остатков. Цены и статус ON_ORDER не меняет.
+     * Применяет статусы наличия по таблице остатков. Сопоставленные товары получают
+     * IN_STOCK, отсутствующие в таблице — ON_ORDER. Цены не меняет.
      */
     @Transactional
     public AvailabilityImportResult importAvailability(InputStream is, String filename)
@@ -104,10 +105,9 @@ public class AvailabilityImportService {
         }
 
         List<Product> toInStock = new ArrayList<>();
-        List<Product> toOutOfStock = new ArrayList<>();
+        List<Product> toOnOrder = new ArrayList<>();
         int alreadyInStock = 0;
-        int alreadyOutOfStock = 0;
-        int onOrderSkipped = 0;
+        int alreadyOnOrder = 0;
         int unmatchedProducts = 0;
 
         for (Product product : products) {
@@ -116,39 +116,31 @@ public class AvailabilityImportService {
             boolean ambiguousProtected = !matched && protectedAmbiguousIds.contains(id);
 
             if (matched) {
-                if (product.getAvailability() == ProductAvailability.ON_ORDER) {
-                    onOrderSkipped++;
-                } else if (product.getAvailability() == ProductAvailability.IN_STOCK) {
+                if (product.getAvailability() == ProductAvailability.IN_STOCK) {
                     alreadyInStock++;
                 } else {
                     toInStock.add(product);
                 }
-            } else if (ambiguousProtected) {
-                if (product.getAvailability() == ProductAvailability.ON_ORDER) {
-                    onOrderSkipped++;
-                }
-            } else {
+            } else if (!ambiguousProtected) {
                 unmatchedProducts++;
                 if (product.getAvailability() == ProductAvailability.ON_ORDER) {
-                    onOrderSkipped++;
-                } else if (product.getAvailability() == ProductAvailability.OUT_OF_STOCK) {
-                    alreadyOutOfStock++;
+                    alreadyOnOrder++;
                 } else {
-                    toOutOfStock.add(product);
+                    toOnOrder.add(product);
                 }
             }
         }
 
         if (!dryRun) {
             Instant now = Instant.now();
-            List<Product> changed = new ArrayList<>(toInStock.size() + toOutOfStock.size());
+            List<Product> changed = new ArrayList<>(toInStock.size() + toOnOrder.size());
             for (Product product : toInStock) {
                 product.setAvailability(ProductAvailability.IN_STOCK);
                 product.setUpdatedAt(now);
                 changed.add(product);
             }
-            for (Product product : toOutOfStock) {
-                product.setAvailability(ProductAvailability.OUT_OF_STOCK);
+            for (Product product : toOnOrder) {
+                product.setAvailability(ProductAvailability.ON_ORDER);
                 product.setUpdatedAt(now);
                 changed.add(product);
             }
@@ -159,9 +151,9 @@ public class AvailabilityImportService {
 
         long elapsed = System.currentTimeMillis() - startTime;
         log.info("{} импорта наличия за {} мс: строк {}, сопоставлено {}, в наличии обновлено {}, "
-                        + "нет в наличии обновлено {}, под заказ пропущено {}, неоднозначных строк {}",
+                        + "под заказ обновлено {}, уже под заказ {}, неоднозначных строк {}",
                 dryRun ? "Dry-run" : "Импорт", elapsed, rows.size(), matchedMethods.size(),
-                toInStock.size(), toOutOfStock.size(), onOrderSkipped, ambiguousRows.size());
+                toInStock.size(), toOnOrder.size(), alreadyOnOrder, ambiguousRows.size());
 
         return new AvailabilityImportResult(
                 filename,
@@ -174,10 +166,9 @@ public class AvailabilityImportService {
                 matchedByNameWithDetails,
                 unmatchedProducts,
                 toInStock.size(),
-                toOutOfStock.size(),
+                toOnOrder.size(),
                 alreadyInStock,
-                alreadyOutOfStock,
-                onOrderSkipped,
+                alreadyOnOrder,
                 protectedAmbiguousIds.size(),
                 List.copyOf(ambiguousRows),
                 List.copyOf(duplicateRows),
