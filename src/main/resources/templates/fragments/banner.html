@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="ru" xmlns:th="http://www.thymeleaf.org">
+<body>
+
+<!-- Карусель баннеров на главной -->
+<th:block th:fragment="carousel(banners, settings)">
+    <section class="hero hero-carousel" aria-roledescription="carousel" aria-label="Баннеры магазина">
+        <div id="heroCarousel" class="carousel slide"
+             th:classappend="${settings.transition != null and settings.transition.name() == 'FADE'} ? 'carousel-fade'"
+             th:attr="data-autoplay=${settings.autoplayEnabled},data-interval=${settings.intervalSeconds * 1000},data-pause=${settings.pauseOnHover}">
+            <div class="carousel-inner">
+                <div class="carousel-item"
+                     th:each="banner, iter : ${banners}"
+                     th:classappend="${iter.index == 0} ? 'active'"
+                     role="group"
+                     aria-roledescription="slide"
+                     th:attr="aria-label=${'Баннер ' + (iter.index + 1) + ' из ' + #lists.size(banners)}">
+                    <div class="hero-bg" aria-hidden="true">
+                        <img th:if="${banner.imageUrl != null and !banner.imageUrl.isEmpty()}"
+                             th:src="@{${banner.imageUrl}}"
+                             th:alt="${banner.altText}">
+                    </div>
+                    <div class="hero-inner">
+                        <div class="hero-main">
+                            <span class="hero-eyebrow"
+                                  th:if="${banner.eyebrow != null and !banner.eyebrow.isEmpty()}"
+                                  th:text="${banner.eyebrow}">Магазин профессионального инструмента · Липецк</span>
+                            <h1 th:if="${iter.index == 0}"><th:block th:text="${banner.titlePrefix}"></th:block><em th:if="${banner.titleAccent != null}" th:text="${banner.titleAccent}"></em><th:block th:text="${banner.titleSuffix}"></th:block></h1>
+                            <h2 th:unless="${iter.index == 0}"><th:block th:text="${banner.titlePrefix}"></th:block><em th:if="${banner.titleAccent != null}" th:text="${banner.titleAccent}"></em><th:block th:text="${banner.titleSuffix}"></th:block></h2>
+                            <p class="hero-lead"
+                               th:if="${banner.subtitle != null and !banner.subtitle.isEmpty()}"
+                               th:text="${banner.subtitle}">Удобство и надёжность, испытанное в самых тяжёлых условиях.</p>
+                            <a th:if="${banner.ctaText != null and banner.ctaUrl != null}"
+                               th:href="${banner.ctaUrl}"
+                               class="btn hero-cta"
+                               th:text="${banner.ctaText}">Подробнее</a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <th:block th:if="${#lists.size(banners) > 1}">
+                <button class="carousel-control-prev" type="button"
+                        data-bs-target="#heroCarousel" data-bs-slide="prev">
+                    <span class="carousel-control-prev-icon" aria-hidden="true"></span>
+                    <span class="visually-hidden">Предыдущий баннер</span>
+                </button>
+                <button class="carousel-control-next" type="button"
+                        data-bs-target="#heroCarousel" data-bs-slide="next">
+                    <span class="carousel-control-next-icon" aria-hidden="true"></span>
+                    <span class="visually-hidden">Следующий баннер</span>
+                </button>
+                <div class="carousel-indicators">
+                    <button th:each="banner, iter : ${banners}"
+                            type="button"
+                            data-bs-target="#heroCarousel"
+                            th:classappend="${iter.index == 0} ? 'active'"
+                            th:attr="data-bs-slide-to=${iter.index},aria-current=${iter.index == 0} ? 'true' : null,aria-label=${'Баннер ' + (iter.index + 1)}"></button>
+                </div>
+            </th:block>
+        </div>
+    </section>
+</th:block>
+
+<!-- Баннер-шапка информационной страницы -->
+<th:block th:fragment="pageBanner(slide)">
+    <section class="hero page-hero">
+        <div class="hero-bg" aria-hidden="true">
+            <img th:if="${slide.imageUrl != null and !slide.imageUrl.isEmpty()}"
+                 th:src="@{${slide.imageUrl}}"
+                 th:alt="${slide.altText}">
+        </div>
+        <div class="hero-inner">
+            <div class="hero-main">
+                <span class="hero-eyebrow"
+                      th:if="${slide.eyebrow != null and !slide.eyebrow.isEmpty()}"
+                      th:text="${slide.eyebrow}">Магазин профессионального инструмента · Липецк</span>
+                <h2><th:block th:text="${slide.titlePrefix}"></th:block><em th:if="${slide.titleAccent != null}" th:text="${slide.titleAccent}"></em><th:block th:text="${slide.titleSuffix}"></th:block></h2>
+                <p class="hero-lead"
+                   th:if="${slide.subtitle != null and !slide.subtitle.isEmpty()}"
+                   th:text="${slide.subtitle}">Удобство и надёжность, испытанное в самых тяжёлых условиях.</p>
+                <a th:if="${slide.ctaText != null and slide.ctaUrl != null}"
+                   th:href="${slide.ctaUrl}"
+                   class="btn hero-cta"
+                   th:text="${slide.ctaText}">Подробнее</a>
+            </div>
+        </div>
+    </section>
+</th:block>
+
+</body>
+</html>

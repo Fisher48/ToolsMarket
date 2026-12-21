@@ -100,8 +100,78 @@ class ImageStorageServiceTest {
         imageStorageService.deleteImage(result2.getUrl());
     }
 
+    @Test
+    void saveBannerImage_WithWebp_ShouldStoreAndDeleteInBannersFolder() throws IOException {
+        MockMultipartFile file = new MockMultipartFile(
+                "image", "banner.webp", "image/webp", "webp content".getBytes());
+
+        String url = imageStorageService.saveBannerImage(file);
+
+        assertTrue(url.contains("/images/banners/banner_"));
+        assertTrue(url.endsWith(".webp"));
+        String fileName = url.substring(url.lastIndexOf('/') + 1);
+        Path saved = Paths.get("./test-uploads", "banners", fileName);
+        try {
+            assertTrue(Files.exists(saved));
+            imageStorageService.deleteBannerImage(url);
+            assertFalse(Files.exists(saved));
+        } finally {
+            Files.deleteIfExists(saved);
+        }
+    }
+
+    @Test
+    void saveBannerImage_WithGif_ShouldBeRejected() {
+        MockMultipartFile file = new MockMultipartFile(
+                "image", "banner.gif", "image/gif", "gif content".getBytes());
+
+        IllegalArgumentException exception = assertThrows(
+                IllegalArgumentException.class,
+                () -> imageStorageService.saveBannerImage(file));
+
+        assertTrue(exception.getMessage().contains("JPG, PNG и WebP"));
+    }
+
+    @Test
+    void saveBannerImage_WithPng_ShouldConvertToWebp() throws IOException {
+        MockMultipartFile file = new MockMultipartFile(
+                "image", "banner.png", "image/png", createPng(320, 180));
+
+        String url = imageStorageService.saveBannerImage(file);
+
+        assertTrue(url.contains("/images/banners/banner_"));
+        assertTrue(url.endsWith(".webp"));
+        String fileName = url.substring(url.lastIndexOf('/') + 1);
+        Path saved = Paths.get("./test-uploads", "banners", fileName);
+        try {
+            assertTrue(Files.exists(saved));
+            imageStorageService.deleteBannerImage(url);
+            assertFalse(Files.exists(saved));
+        } finally {
+            Files.deleteIfExists(saved);
+        }
+    }
+
+    @Test
+    void deleteBannerImage_ShouldNotDeleteStaticSeedPath() throws IOException {
+        Path staticFile = Paths.get("./test-uploads", "banners", "hero-static.webp");
+        Files.createDirectories(staticFile.getParent());
+        Files.writeString(staticFile, "static");
+        try {
+            imageStorageService.deleteBannerImage("/img/banners/hero-static.webp");
+
+            assertTrue(Files.exists(staticFile));
+        } finally {
+            Files.deleteIfExists(staticFile);
+        }
+    }
+
     private static byte[] createJpeg(int width, int height) throws IOException {
         return createImage("jpg", width, height, BufferedImage.TYPE_INT_RGB);
+    }
+
+    private static byte[] createPng(int width, int height) throws IOException {
+        return createImage("png", width, height, BufferedImage.TYPE_INT_ARGB);
     }
 
     private static byte[] createImage(String format, int width, int height, int imageType) throws IOException {

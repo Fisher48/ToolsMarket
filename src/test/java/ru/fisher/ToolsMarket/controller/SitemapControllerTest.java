@@ -72,4 +72,17 @@ class SitemapControllerTest {
                 .andExpect(content().string(containsString("/legal/personal-data-consent")))
                 .andExpect(content().string(containsString("/legal/cookie-policy")));
     }
+
+    @Test
+    void sitemapContainsInfoPages() throws Exception {
+        when(categoryService.findAllForSitemap()).thenReturn(List.of());
+        when(productService.findAllForSitemap()).thenReturn(List.of());
+
+        mockMvc.perform(get("/sitemap.xml"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("/delivery")))
+                .andExpect(content().string(containsString("/warranty")))
+                .andExpect(content().string(containsString("/help")))
+                .andExpect(content().string(containsString("/business")));
+    }
 }

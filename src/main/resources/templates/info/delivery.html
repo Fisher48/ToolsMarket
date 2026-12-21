@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="ru" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <th:block th:replace="~{fragments/head :: head(title='Доставка и оплата — 18 Вольт')}"></th:block>
+    <meta name="description" content="Доставка инструмента поставщиком, бронирование для физических лиц и оплата по счёту с НДС для организаций в магазине 18 Вольт, Липецк.">
+</head>
+<body>
+
+<div th:replace="~{fragments/header :: header}"></div>
+
+<main class="premium-container document-page my-5">
+    <nav aria-label="breadcrumb" class="document-breadcrumb">
+        <ol class="breadcrumb">
+            <li class="breadcrumb-item"><a th:href="@{/}">Главная</a></li>
+            <li class="breadcrumb-item active" aria-current="page">Доставка и оплата</li>
+        </ol>
+    </nav>
+
+    <th:block th:if="${pageBanner != null}">
+        <div th:replace="~{fragments/banner :: pageBanner(${pageBanner})}"></div>
+    </th:block>
+
+    <section th:if="${pageBanner == null}" class="hero page-hero page-hero-fallback">
+        <div class="hero-inner">
+            <div class="hero-main">
+                <span class="hero-eyebrow">18 Вольт · Липецк</span>
+                <h1>Доставка и оплата</h1>
+                <p class="hero-lead">Доставка поставщиком, бронирование для физических лиц и оплата по счёту для организаций.</p>
+            </div>
+        </div>
+    </section>
+
+    <article class="legal-page">
+        <header class="legal-page-header">
+            <h1 th:if="${pageBanner != null}">Доставка и оплата</h1>
+            <p class="legal-meta">Условия получения и оплаты заказа в магазине «18 Вольт».</p>
+        </header>
+
+        <section>
+            <h2>Как оформить заказ</h2>
+            <p>
+                Оформление заказа доступно зарегистрированным пользователям. Добавьте нужные товары в корзину,
+                перейдите к оформлению и укажите контактные данные. После оформления на указанный email
+                направляется счёт с актуальными ценами и подтверждением наличия товара на складе.
+            </p>
+            <p>
+                Сведения о товарах на сайте носят ознакомительный характер и не являются публичной офертой.
+                Итоговый состав заказа, цена и наличие подтверждаются в счёте.
+            </p>
+        </section>
+
+        <section>
+            <h2>Доставка</h2>
+            <p>
+                Доставка осуществляется поставщиком со своего склада. Сроки и стоимость доставки определяются
+                в договоре поставки либо согласовываются индивидуально после 100% предоплаты заказа.
+                Возможность и условия доставки в ваш населённый пункт уточняйте у менеджера.
+            </p>
+        </section>
+
+        <section id="physical">
+            <h2>Для физических лиц</h2>
+            <p>
+                Для физических лиц доступно бронирование заказа с оплатой наличными или банковской картой
+                непосредственно в магазине по адресу: г. Липецк, ул. Космонавтов, 37Б, магазин «⚡18 Вольт», этаж 1.
+            </p>
+            <p>
+                Забрать забронированный заказ можно в часы работы магазина:
+                Пн–Пт — с 9:00 до 19:00, Сб–Вс — с 10:00 до 17:00.
+                Перед визитом рекомендуем позвонить и уточнить готовность заказа.
+            </p>
+        </section>
+
+        <section>
+            <h2>Для юридических лиц</h2>
+            <p>
+                Юридическим лицам доступна оплата по счёту и только безналичным способом.
+                Указанная в счёте цена включает НДС. После оплаты поставщик организует доставку
+                и предоставляет закрывающие документы.
+            </p>
+            <p>
+                Подробнее об условиях для организаций — на странице
+                <a th:href="@{/business}">«Для бизнеса»</a>.
+            </p>
+        </section>
+
+<!--        <section>-->
+<!--            <h2>Контакты</h2>-->
+<!--            <ul class="legal-requisites">-->
+<!--                <li><span>Телефон:</span> <a href="tel:+79290121818">+7 (929) 012-18-18</a></li>-->
+<!--                <li><span>Email:</span> <a href="mailto:toolsmarket48@yandex.ru">toolsmarket48@yandex.ru</a></li>-->
+<!--                <li><span>Адрес магазина:</span> г. Липецк, ул. Космонавтов, 37Б, этаж 1</li>-->
+<!--                <li><span>Часы работы:</span> Пн–Пт 9:00–19:00, Сб–Вс 10:00–17:00</li>-->
+<!--            </ul>-->
+<!--        </section>-->
+    </article>
+</main>
+
+<div th:replace="~{fragments/footer :: #site-footer}"></div>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>

@@ -180,6 +180,14 @@ class TemplateRenderTest {
     }
 
     @Test
+    void infoPagesRenderWithSiteCss() throws Exception {
+        assertPublicRenders("/delivery");
+        assertPublicRenders("/warranty");
+        assertPublicRenders("/help");
+        assertPublicRenders("/business");
+    }
+
+    @Test
     void adminPagesRenderWithSidebarCss() throws Exception {
         assertAdminRenders("/admin/users");
         assertAdminRenders("/admin/users/" + userId);

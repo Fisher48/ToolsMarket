@@ -63,10 +63,11 @@
       <div class="col-lg-3 col-md-6">
         <h5 class="footer-title">Покупателям</h5>
         <ul class="list-unstyled mb-0">
-          <li class="mb-2"><a href="#legal-info" class="footer-link" onclick="document.getElementById('legal-info').open = true">Порядок оформления заказа</a></li>
-          <li class="mb-2"><a href="#legal-info" class="footer-link" onclick="document.getElementById('legal-info').open = true">Оплата и доставка</a></li>
-          <li class="mb-2"><a href="#legal-info" class="footer-link" onclick="document.getElementById('legal-info').open = true">Для физических лиц</a></li>
-          <li class="mb-2"><a href="#legal-info" class="footer-link" onclick="document.getElementById('legal-info').open = true">Гарантия</a></li>
+          <li class="mb-2"><a th:href="@{/delivery}" class="footer-link">Доставка и оплата</a></li>
+          <li class="mb-2"><a th:href="@{/warranty}" class="footer-link">Гарантия</a></li>
+          <li class="mb-2"><a th:href="@{/help}" class="footer-link">Помощь в подборе</a></li>
+          <li class="mb-2"><a th:href="@{/business}" class="footer-link">Для бизнеса</a></li>
+          <li class="mb-2"><a th:href="@{/delivery#physical}" class="footer-link">Для физических лиц</a></li>
         </ul>
       </div>
     </div>

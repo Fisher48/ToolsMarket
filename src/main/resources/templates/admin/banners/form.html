@@ -1,0 +1,340 @@
+<!DOCTYPE html>
+<html lang="ru" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title th:text="${isNew} ? 'Новый баннер - Admin Panel' : 'Редактирование баннера - Admin Panel'">Баннер - Admin Panel</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.0/font/bootstrap-icons.css">
+    <link rel="stylesheet" th:href="@{/css/admin-sidebar.css}">
+</head>
+<body>
+<div class="container-fluid">
+    <div class="row">
+        <!-- Sidebar -->
+        <div class="col-md-3 col-lg-2 px-0">
+            <div th:replace="~{fragments/admin-panel :: admin-panel}"></div>
+        </div>
+
+        <!-- Main content -->
+        <main class="col-md-9 ms-sm-auto col-lg-10 px-md-4">
+            <div class="content pt-3">
+                <nav aria-label="breadcrumb" class="mb-3">
+                    <ol class="breadcrumb">
+                        <li class="breadcrumb-item"><a th:href="@{/admin/banners}">Баннеры</a></li>
+                        <li class="breadcrumb-item active" th:text="${isNew} ? 'Создание' : 'Редактирование'">Создание</li>
+                    </ol>
+                </nav>
+
+                <div class="d-flex justify-content-between flex-wrap flex-md-nowrap align-items-center pt-3 pb-2 mb-3 border-bottom">
+                    <h1 class="h2" th:text="${isNew} ? 'Новый баннер' : 'Редактирование баннера'">Новый баннер</h1>
+                    <div class="btn-toolbar mb-2 mb-md-0">
+                        <a th:href="@{/admin/banners}" class="btn btn-outline-secondary">
+                            <i class="bi bi-arrow-left me-1"></i> К списку
+                        </a>
+                    </div>
+                </div>
+
+                <!-- Messages -->
+                <div th:if="${error}" class="alert alert-danger alert-dismissible fade show" role="alert">
+                    <span th:text="${error}"></span>
+                    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                </div>
+
+                <div class="banner-admin-layout">
+                    <!-- Форма -->
+                    <div>
+                        <div class="card">
+                            <div class="card-header">
+                                <h5 class="card-title mb-0">Параметры баннера</h5>
+                            </div>
+                            <div class="card-body">
+                                <form th:action="@{${formAction}}" method="post" enctype="multipart/form-data">
+                                    <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
+
+                                    <div class="row g-3">
+                                        <div class="col-md-6">
+                                            <label for="eyebrow" class="form-label">Надпись над заголовком</label>
+                                            <input type="text" class="form-control" id="eyebrow" name="eyebrow"
+                                                   maxlength="255" th:value="${banner.eyebrow}"
+                                                   placeholder="Магазин профессионального инструмента · Липецк">
+                                        </div>
+
+                                        <div class="col-md-6">
+                                            <label for="title" class="form-label">Заголовок *</label>
+                                            <textarea class="form-control" id="title" name="title" rows="2"
+                                                      maxlength="255" required th:text="${banner.title}"
+                                                      placeholder="Инструмент, который не подведёт"></textarea>
+                                            <div class="form-text">Enter — перенос строки.</div>
+                                        </div>
+
+                                        <div class="col-md-6">
+                                            <label for="accentWord" class="form-label">Слово-акцент</label>
+                                            <input type="text" class="form-control" id="accentWord" name="accentWord"
+                                                   maxlength="255" th:value="${banner.accentWord}"
+                                                   placeholder="не подведёт">
+                                            <div class="form-text">
+                                                Должно встречаться в заголовке. Будет выделено жёлтым без HTML.
+                                            </div>
+                                        </div>
+
+                                        <div class="col-12">
+                                            <label for="subtitle" class="form-label">Подзаголовок</label>
+                                            <textarea class="form-control" id="subtitle" name="subtitle" rows="2"
+                                                      maxlength="2000" placeholder="Короткий подзаголовок баннера"
+                                                      th:text="${banner.subtitle}"></textarea>
+                                        </div>
+
+                                        <div class="col-md-6">
+                                            <label for="ctaText" class="form-label">Текст кнопки</label>
+                                            <input type="text" class="form-control" id="ctaText" name="ctaText"
+                                                   maxlength="100" th:value="${banner.ctaText}"
+                                                   placeholder="Перейти в каталог">
+                                        </div>
+
+                                        <div class="col-md-6">
+                                            <label for="ctaUrl" class="form-label">Ссылка кнопки</label>
+                                            <input type="text" class="form-control" id="ctaUrl" name="ctaUrl"
+                                                   maxlength="1024" th:value="${banner.ctaUrl}"
+                                                   placeholder="/catalog или https://...">
+                                            <div class="form-text">
+                                                Разрешены относительные пути с «/» и ссылки http:// или https://.
+                                                Заполняйте вместе с текстом кнопки.
+                                            </div>
+                                        </div>
+
+                                        <div class="col-12">
+                                            <label for="image" class="form-label">Изображение</label>
+                                            <input type="file" class="form-control" id="image" name="image"
+                                                   accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp">
+                                            <div class="form-text">
+                                                JPG, PNG или WebP до 5 МБ. Рекомендуемая пропорция — 21:9.
+                                            </div>
+                                            <div class="form-check mt-2" th:if="${hasImage}">
+                                                <input class="form-check-input" type="checkbox" id="deleteImage"
+                                                       name="deleteImage" value="true" th:checked="${deleteImage}">
+                                                <label class="form-check-label" for="deleteImage">
+                                                    Удалить текущее изображение
+                                                </label>
+                                            </div>
+                                        </div>
+
+                                        <div class="col-md-4">
+                                            <label for="pageKey" class="form-label">Страница сайта</label>
+                                            <select class="form-select" id="pageKey" name="pageKey">
+                                                <option value="">Не показывать на страницах</option>
+                                                <option th:each="page : ${pages}"
+                                                        th:value="${page.name()}"
+                                                        th:selected="${banner.pageKey == page}"
+                                                        th:text="${page.displayName}"></option>
+                                            </select>
+                                        </div>
+
+                                        <div class="col-md-4">
+                                            <label for="sortOrder" class="form-label">Порядок сортировки</label>
+                                            <input type="number" class="form-control" id="sortOrder" name="sortOrder"
+                                                   min="0" step="1" th:value="${banner.sortOrder}">
+                                        </div>
+
+                                        <div class="col-md-4">
+                                            <label class="form-label d-block">Показ и статус</label>
+                                            <div class="form-check">
+                                                <input class="form-check-input" type="checkbox" id="showInHome"
+                                                       name="showInHome" value="true" th:checked="${banner.showInHome}">
+                                                <label class="form-check-label" for="showInHome">Показывать на главной</label>
+                                            </div>
+                                            <div class="form-check">
+                                                <input class="form-check-input" type="checkbox" id="active"
+                                                       name="active" value="true" th:checked="${banner.active}">
+                                                <label class="form-check-label" for="active">Активен</label>
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    <div class="d-flex gap-2 mt-4">
+                                        <button type="submit" class="btn btn-primary">
+                                            <i class="fas fa-save me-1"></i>
+                                            <span th:text="${isNew} ? 'Создать баннер' : 'Сохранить изменения'">Сохранить</span>
+                                        </button>
+                                        <a th:href="@{/admin/banners}" class="btn btn-outline-secondary">Отмена</a>
+                                    </div>
+                                </form>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Live-предпросмотр -->
+                    <aside class="banner-preview-column">
+                        <div class="banner-preview-card">
+                            <div class="banner-preview-card-header">
+                                <h5 class="mb-0">Предпросмотр</h5>
+                                <span class="badge bg-secondary"
+                                      th:text="${isNew} ? 'Новый' : 'Редактирование'">Новый</span>
+                            </div>
+
+                            <div class="banner-preview-frame" id="bannerPreview"
+                                 th:data-image-url="${hasImage ? banner.imageUrl : ''}">
+                                <div class="banner-preview-media">
+                                    <img id="bannerPreviewImage" class="banner-preview-image"
+                                         alt="Предпросмотр баннера"
+                                         th:style="${hasImage} ? '' : 'display: none;'">
+                                    <div id="bannerPreviewPlaceholder" class="banner-preview-placeholder"
+                                         th:style="${hasImage} ? 'display: none;' : ''">
+                                        <i class="bi bi-image banner-preview-placeholder-icon"></i>
+                                        <span>Изображение не выбрано</span>
+                                    </div>
+                                </div>
+                                <div class="banner-preview-shade"></div>
+                                <div class="banner-preview-content">
+                                    <span id="bannerPreviewEyebrow" class="banner-preview-eyebrow"
+                                          th:text="${banner.eyebrow}"
+                                          th:style="${#strings.isEmpty(banner.eyebrow)} ? 'display: none;' : ''"></span>
+                                    <div class="banner-preview-title">
+                                        <span id="bannerPreviewTitlePrefix" th:text="${banner.title}"></span><em
+                                            id="bannerPreviewAccent" class="banner-preview-accent"></em><span
+                                            id="bannerPreviewTitleSuffix"></span>
+                                    </div>
+                                    <p id="bannerPreviewLead" class="banner-preview-lead"
+                                       th:text="${banner.subtitle}"
+                                       th:style="${#strings.isEmpty(banner.subtitle)} ? 'display: none;' : ''"></p>
+                                    <span id="bannerPreviewCta" class="banner-preview-cta"
+                                          th:text="${banner.ctaText}"
+                                          th:style="${#strings.isEmpty(banner.ctaText) or #strings.isEmpty(banner.ctaUrl)} ? 'display: none;' : ''"></span>
+                                </div>
+                            </div>
+
+                            <p class="banner-preview-hint">
+                                Предпросмотр повторяет hero-блок сайта. Пустые поля скрываются,
+                                выбранный файл показывается до сохранения.
+                            </p>
+                        </div>
+                    </aside>
+                </div>
+            </div>
+        </main>
+    </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+    (function () {
+        const frame = document.getElementById('bannerPreview');
+        if (!frame) {
+            return;
+        }
+
+        const imageInput = document.getElementById('image');
+        const deleteImageCheckbox = document.getElementById('deleteImage');
+        const eyebrowInput = document.getElementById('eyebrow');
+        const titleInput = document.getElementById('title');
+        const accentInput = document.getElementById('accentWord');
+        const subtitleInput = document.getElementById('subtitle');
+        const ctaTextInput = document.getElementById('ctaText');
+        const ctaUrlInput = document.getElementById('ctaUrl');
+
+        const previewImage = document.getElementById('bannerPreviewImage');
+        const placeholder = document.getElementById('bannerPreviewPlaceholder');
+        const eyebrowEl = document.getElementById('bannerPreviewEyebrow');
+        const titlePrefixEl = document.getElementById('bannerPreviewTitlePrefix');
+        const accentEl = document.getElementById('bannerPreviewAccent');
+        const titleSuffixEl = document.getElementById('bannerPreviewTitleSuffix');
+        const leadEl = document.getElementById('bannerPreviewLead');
+        const ctaEl = document.getElementById('bannerPreviewCta');
+
+        const currentImageUrl = frame.dataset.imageUrl || '';
+        let objectUrl = null;
+
+        function toggle(element, visible) {
+            if (element) {
+                element.style.display = visible ? '' : 'none';
+            }
+        }
+
+        function updateTitle() {
+            const title = titleInput ? titleInput.value.trim() : '';
+            const accent = accentInput ? accentInput.value.trim() : '';
+            let prefix = title;
+            let accentText = '';
+            let suffix = '';
+
+            if (accent) {
+                const position = title.toLowerCase().indexOf(accent.toLowerCase());
+                if (position >= 0) {
+                    prefix = title.slice(0, position);
+                    accentText = title.slice(position, position + accent.length);
+                    suffix = title.slice(position + accent.length);
+                }
+            }
+
+            titlePrefixEl.textContent = prefix;
+            accentEl.textContent = accentText;
+            titleSuffixEl.textContent = suffix;
+            toggle(accentEl, accentText.length > 0);
+        }
+
+        function updateTextPreview() {
+            updateTitle();
+
+            const eyebrow = eyebrowInput ? eyebrowInput.value.trim() : '';
+            eyebrowEl.textContent = eyebrow;
+            toggle(eyebrowEl, eyebrow.length > 0);
+
+            const subtitle = subtitleInput ? subtitleInput.value.trim() : '';
+            leadEl.textContent = subtitle;
+            toggle(leadEl, subtitle.length > 0);
+
+            const ctaText = ctaTextInput ? ctaTextInput.value.trim() : '';
+            const ctaUrl = ctaUrlInput ? ctaUrlInput.value.trim() : '';
+            ctaEl.textContent = ctaText;
+            toggle(ctaEl, ctaText.length > 0 && ctaUrl.length > 0);
+        }
+
+        function updateImagePreview() {
+            const file = imageInput && imageInput.files && imageInput.files[0];
+            const deleteChecked = deleteImageCheckbox && deleteImageCheckbox.checked;
+
+            if (objectUrl) {
+                URL.revokeObjectURL(objectUrl);
+                objectUrl = null;
+            }
+
+            let source = '';
+            if (file) {
+                objectUrl = URL.createObjectURL(file);
+                source = objectUrl;
+            } else if (!deleteChecked) {
+                source = currentImageUrl;
+            }
+
+            if (source) {
+                previewImage.src = source;
+                toggle(previewImage, true);
+                toggle(placeholder, false);
+            } else {
+                previewImage.removeAttribute('src');
+                toggle(previewImage, false);
+                toggle(placeholder, true);
+            }
+        }
+
+        [eyebrowInput, titleInput, accentInput, subtitleInput, ctaTextInput, ctaUrlInput]
+            .forEach(function (input) {
+                if (input) {
+                    input.addEventListener('input', updateTextPreview);
+                }
+            });
+
+        if (imageInput) {
+            imageInput.addEventListener('change', updateImagePreview);
+        }
+        if (deleteImageCheckbox) {
+            deleteImageCheckbox.addEventListener('change', updateImagePreview);
+        }
+
+        updateTextPreview();
+        updateImagePreview();
+    })();
+</script>
+</body>
+</html>

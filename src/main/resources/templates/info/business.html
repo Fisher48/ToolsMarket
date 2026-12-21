@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="ru" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <th:block th:replace="~{fragments/head :: head(title='Для бизнеса — 18 Вольт')}"></th:block>
+    <meta name="description" content="Инструмент для организаций в 18 Вольт: счёт с НДС, безналичная оплата, доставка поставщиком и закрывающие документы.">
+</head>
+<body>
+
+<div th:replace="~{fragments/header :: header}"></div>
+
+<main class="premium-container document-page my-5">
+    <nav aria-label="breadcrumb" class="document-breadcrumb">
+        <ol class="breadcrumb">
+            <li class="breadcrumb-item"><a th:href="@{/}">Главная</a></li>
+            <li class="breadcrumb-item active" aria-current="page">Для бизнеса</li>
+        </ol>
+    </nav>
+
+    <th:block th:if="${pageBanner != null}">
+        <div th:replace="~{fragments/banner :: pageBanner(${pageBanner})}"></div>
+    </th:block>
+
+    <section th:if="${pageBanner == null}" class="hero page-hero page-hero-fallback">
+        <div class="hero-inner">
+            <div class="hero-main">
+                <span class="hero-eyebrow">18 Вольт · Липецк</span>
+                <h1>Инструмент для организаций</h1>
+                <p class="hero-lead">Счёт с НДС, безналичная оплата и доставка поставщиком для юридических лиц.</p>
+            </div>
+        </div>
+    </section>
+
+    <article class="legal-page">
+        <header class="legal-page-header">
+            <h1 th:if="${pageBanner != null}">Для бизнеса</h1>
+            <p class="legal-meta">Условия работы с юридическими лицами и организациями.</p>
+        </header>
+
+        <section>
+            <h2>Что доступно организациям</h2>
+            <ul>
+                <li>оформление заказа через личный кабинет зарегистрированного пользователя;</li>
+                <li>выставление счёта с НДС с актуальными ценами и подтверждением наличия;</li>
+                <li>оплата только безналичным способом по счёту;</li>
+                <li>доставка поставщиком со своего склада по согласованным срокам;</li>
+                <li>закрывающие документы после оплаты и отгрузки.</li>
+            </ul>
+        </section>
+
+        <section>
+            <h2>Порядок работы</h2>
+            <ol>
+                <li>Зарегистрируйтесь на сайте или войдите в существующий аккаунт.</li>
+                <li>Добавьте нужный инструмент и оснастку в корзину и оформите заказ.</li>
+                <li>Мы проверим наличие и направим счёт на указанный email.</li>
+                <li>Оплатите счёт по безналичному расчёту.</li>
+                <li>Согласуем доставку с поставщиком и передадим документы.</li>
+            </ol>
+            <p>
+                Сроки и стоимость доставки определяются в договоре поставки либо согласовываются после
+                100% предоплаты. Условия получения заказов подробно описаны на странице
+                <a th:href="@{/delivery}">«Доставка и оплата»</a>.
+            </p>
+        </section>
+
+        <section>
+            <h2>Гарантия и поддержка</h2>
+            <p>
+                На инструмент действует гарантия производителя. Порядок обращения и перечень гарантийных
+                случаев — на странице <a th:href="@{/warranty}">«Гарантия»</a>.
+                Поможем подобрать инструмент под задачи вашего предприятия — см.
+                <a th:href="@{/help}">«Помощь в подборе»</a>.
+            </p>
+        </section>
+
+<!--        <section>-->
+<!--            <h2>Контакты</h2>-->
+<!--            <ul class="legal-requisites">-->
+<!--                <li><span>Телефон:</span> <a href="tel:+79290121818">+7 (929) 012-18-18</a></li>-->
+<!--                <li><span>Email:</span> <a href="mailto:toolsmarket48@yandex.ru">toolsmarket48@yandex.ru</a></li>-->
+<!--                <li><span>Адрес магазина:</span> г. Липецк, ул. Космонавтов, 37Б, этаж 1</li>-->
+<!--                <li><span>Часы работы:</span> Пн–Пт 9:00–19:00, Сб–Вс 10:00–17:00</li>-->
+<!--            </ul>-->
+<!--        </section>-->
+    </article>
+</main>
+
+<div th:replace="~{fragments/footer :: #site-footer}"></div>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>
