@@ -87,6 +87,7 @@ public class SecurityConfig {
                                 "/", "/index", "/error",
                                 "/search/**", "/catalog/**", "/product/**",
                                 "/category/**", "/api/public/**",
+                                "/delivery", "/warranty", "/help", "/business",
                                 "/legal", "/legal/**"
                         ).permitAll()
 

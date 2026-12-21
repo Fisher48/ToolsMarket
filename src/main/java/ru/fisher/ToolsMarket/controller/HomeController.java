@@ -9,6 +9,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import ru.fisher.ToolsMarket.dto.CategoryDTO.CategoryDto;
 import ru.fisher.ToolsMarket.dto.ProductDTO.ProductListDto;
 import ru.fisher.ToolsMarket.models.User;
+import ru.fisher.ToolsMarket.service.BannerService;
 import ru.fisher.ToolsMarket.service.CategoryService;
 import ru.fisher.ToolsMarket.service.CurrentUserService;
 import ru.fisher.ToolsMarket.service.ProductService;
@@ -29,6 +30,7 @@ public class HomeController {
     private final CategoryService categoryService;
     private final CurrentUserService currentUserService;
     private final ProductService productService;
+    private final BannerService bannerService;
 
     @GetMapping("/")
     public String home(Model model, Principal principal) {
@@ -37,6 +39,8 @@ public class HomeController {
 
         model.addAttribute("allCategories", parentCategories);
         model.addAttribute("categories", parentCategories);
+        model.addAttribute("homeBanners", bannerService.getHomeBanners());
+        model.addAttribute("bannerSettings", bannerService.getSettings());
 
         Authentication auth = SecurityContextHolder.getContext().getAuthentication();
         Optional<User> user = currentUserService.findCurrentUser(auth);

@@ -79,16 +79,20 @@ public class SitemapController {
         xml.append(homeUrl());
         urlCount++;
 
-        // 2. Правовые документы
+        // 2. Информационные страницы
+        xml.append(infoUrls());
+        urlCount += 4;
+
+        // 3. Правовые документы
         xml.append(legalUrls());
         urlCount += 3;
 
-        // 3. Категории
+        // 4. Категории
         List<Object[]> categories = categoryService.findAllForSitemap();
         xml.append(categoryUrls(categories));
         urlCount += categories.size();
 
-        // 4. Товары
+        // 5. Товары
         List<Object[]> products = productService.findAllForSitemap();
         xml.append(productUrls(products));
         urlCount += products.size();
@@ -105,6 +109,16 @@ public class SitemapController {
 
     private String homeUrl() {
         return url(baseUrl, "/", "1.0", "daily", Instant.now());
+    }
+
+    /** Информационные страницы магазина. */
+    private CharSequence infoUrls() {
+        Instant lastmod = Instant.now();
+        return new StringBuilder()
+                .append(url(baseUrl, "/delivery", "0.5", "monthly", lastmod))
+                .append(url(baseUrl, "/warranty", "0.5", "monthly", lastmod))
+                .append(url(baseUrl, "/help", "0.5", "monthly", lastmod))
+                .append(url(baseUrl, "/business", "0.5", "monthly", lastmod));
     }
 
     /** Правовые документы меняются редко, но должны попадать в индекс. */

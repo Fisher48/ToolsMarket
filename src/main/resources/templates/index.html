@@ -14,7 +14,11 @@
 <main class="premium-container">
 
   <!-- HERO -->
-  <section class="hero">
+  <th:block th:if="${not #lists.isEmpty(homeBanners)}">
+    <div th:replace="~{fragments/banner :: carousel(${homeBanners}, ${bannerSettings})}"></div>
+  </th:block>
+
+  <section th:if="${#lists.isEmpty(homeBanners)}" class="hero">
     <div class="hero-bg" aria-hidden="true">
       <img th:src="@{/img/banners/Header_banner_1.jpg}" alt="">
     </div>
@@ -24,14 +28,6 @@
         <span class="hero-eyebrow">Магазин профессионального инструмента · Липецк</span>
         <h1>Инструмент, который <em>не подведёт</em></h1>
         <p class="hero-lead">Удобство и надёжность, испытанное в самых тяжёлых условиях.</p>
-
-<!--        <div class="hero-tags">-->
-<!--          <span>Часто ищут:</span>-->
-<!--          <a th:href="@{/search(q='шуруповерт')}">Шуруповерт</a>-->
-<!--          <a th:href="@{/search(q='дрель')}">Дрель</a>-->
-<!--          <a th:href="@{/search(q='болгарка')}">Болгарка</a>-->
-<!--          <a th:href="@{/search(q='перфоратор')}">Перфоратор</a>-->
-<!--        </div>-->
       </div>
     </div>
   </section>
@@ -89,8 +85,8 @@
   <section th:if="${not #lists.isEmpty(discountedProducts)}" class="mt-5" aria-label="Товары со скидкой">
     <div class="section-head">
       <span class="section-bar"></span>
-      <h2 class="section-title">Товары со скидкой</h2>
-      <p class="section-sub">Персональные скидки на ваш тип товаров</p>
+      <h2 class="section-title">Популярные товары</h2>
+      <p class="section-sub">Товары, которые в тренде</p>
     </div>
 
     <!-- Используем ту же структуру product-card, что и в каталоге и поиске. -->
@@ -215,6 +211,21 @@
 
 <script th:inline="javascript">
   /*<![CDATA[*/
+  const heroCarouselEl = document.getElementById('heroCarousel');
+  if (heroCarouselEl && window.bootstrap) {
+    const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const autoplay = heroCarouselEl.dataset.autoplay === 'true' && !prefersReducedMotion;
+    const interval = Number(heroCarouselEl.dataset.interval) || 6000;
+    const pauseOnHover = heroCarouselEl.dataset.pause === 'true';
+    new bootstrap.Carousel(heroCarouselEl, {
+      ride: autoplay ? 'carousel' : false,
+      interval: autoplay ? interval : false,
+      pause: pauseOnHover ? 'hover' : false,
+      touch: true,
+      wrap: true
+    });
+  }
+
   // Карточки товаров со скидкой используют те же действия корзины, что каталог и поиск.
   const csrfToken = document.querySelector('meta[name="_csrf"]')?.content;
   const csrfHeader = document.querySelector('meta[name="_csrf_header"]')?.content;

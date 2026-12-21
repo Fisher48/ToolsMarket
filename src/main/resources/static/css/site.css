@@ -20,6 +20,7 @@
     --font-display: 'Oswald', 'Arial Narrow', sans-serif;
 
     --container: 1280px;
+    --document-measure: 70ch;
 
     /* Графитовая брендовая палитра: баннеры, шапки карточек и авторизация */
     --brand: #171B23;
@@ -894,18 +895,27 @@ a.product-link:hover { color: var(--accent-text); }
     color: #C9CED5;
 }
 .hero-eyebrow::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); }
-.hero h1 {
+.hero h1,
+.hero h2 {
     margin: 24px 0 0;
     color: #F2F3F5;
     font-family: var(--font-display);
     font-weight: 700;
     font-size: clamp(2.2rem, 5.2vw, 4.75rem);
-    line-height: 1.04;
+    line-height: 1.16;
     letter-spacing: 0.5px;
     text-transform: uppercase;
+    white-space: pre-line;
 }
-.hero h1 em { font-style: normal; color: var(--accent); }
-.hero-lead { margin: 20px 0 0; max-width: 520px; font-size: 1.15rem; color: #B9C3D0; }
+.hero h1 em,
+.hero h2 em { font-style: normal; color: var(--accent); }
+.hero-lead {
+    margin: 20px 0 0;
+    max-width: 520px;
+    font-size: 1.15rem;
+    color: #B9C3D0;
+    white-space: pre-line;
+}
 
 .hero-search {
     margin-top: 32px;
@@ -1003,7 +1013,7 @@ a.product-link:hover { color: var(--accent-text); }
     display: block;
     width: 100%;
     height: 100%;
-    object-fit: scale-down;
+    object-fit: cover;
     object-position: right 50%;   /* какую часть фото показывать при обрезке: 0% верх, 100% низ */
 }
 .hero-bg::after {
@@ -1018,11 +1028,122 @@ a.product-link:hover { color: var(--accent-text); }
 .hero-inner { position: relative; z-index: 1; min-height: 440px; }
 .hero-main { position: relative; z-index: 2; flex: 1 1 auto; max-width: 720px; }
 .hero h1,
+.hero h2,
 .hero .hero-lead { text-shadow: 0 2px 14px rgba(0, 0, 0, 0.55); }
 
 @media (max-width: 768px) {
     .hero-inner { min-height: 0; }
     .hero-bg::after { background: linear-gradient(180deg, rgba(11, 13, 16, 0.72) 0%, rgba(11, 13, 16, 0.62) 100%); }
+}
+
+/* Карусель баннеров в hero */
+.carousel.slide { transition-timing-function: ease; }
+.hero-carousel .hero-main { max-width: 920px; }
+.hero-carousel .carousel-item {
+    aspect-ratio: 1680 / 720;
+    min-height: 440px;
+}
+.hero-carousel .hero-inner { min-height: 440px; }
+.hero-carousel .carousel-control-prev,
+.hero-carousel .carousel-control-next {
+    width: 52px;
+    z-index: 3;
+    opacity: 0.85;
+    filter: none;
+}
+.hero-carousel .carousel-control-prev:hover,
+.hero-carousel .carousel-control-next:hover { opacity: 1; }
+.hero-carousel .carousel-control-prev-icon,
+.hero-carousel .carousel-control-next-icon {
+    width: 2rem;
+    height: 2rem;
+    filter: drop-shadow(0 2px 8px rgba(0, 0, 0, 0.55));
+}
+.hero-carousel .carousel-control-prev-icon {
+    background-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='%23fff'%3e%3cpath d='M11.354 1.646a.5.5 0 0 1 0 .708L5.707 8l5.647 5.646a.5.5 0 0 1-.708.708l-6-6a.5.5 0 0 1 0-.708l6-6a.5.5 0 0 1 .708 0'/%3e%3c/svg%3e");
+}
+.hero-carousel .carousel-control-next-icon {
+    background-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='%23fff'%3e%3cpath d='M4.646 1.646a.5.5 0 0 1 .708 0l6 6a.5.5 0 0 1 0 .708l-6 6a.5.5 0 0 1-.708-.708L10.293 8 4.646 2.354a.5.5 0 0 1 0-.708'/%3e%3c/svg%3e");
+}
+:root:not([data-theme="light"]) .hero-carousel .carousel-control-prev-icon {
+    background-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='%23FFD600'%3e%3cpath d='M11.354 1.646a.5.5 0 0 1 0 .708L5.707 8l5.647 5.646a.5.5 0 0 1-.708.708l-6-6a.5.5 0 0 1 0-.708l6-6a.5.5 0 0 1 .708 0'/%3e%3c/svg%3e");
+}
+:root:not([data-theme="light"]) .hero-carousel .carousel-control-next-icon {
+    background-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='%23FFD600'%3e%3cpath d='M4.646 1.646a.5.5 0 0 1 .708 0l6 6a.5.5 0 0 1 0 .708l-6 6a.5.5 0 0 1-.708-.708L10.293 8 4.646 2.354a.5.5 0 0 1 0-.708'/%3e%3c/svg%3e");
+}
+.hero-carousel .carousel-indicators {
+    bottom: 18px;
+    margin-bottom: 0;
+    z-index: 3;
+}
+.hero-carousel .carousel-indicators [data-bs-target] {
+    width: 28px;
+    height: 4px;
+    border: 0;
+    border-radius: 999px;
+    background-color: rgba(255, 255, 255, 0.55);
+    opacity: 1;
+    transition: var(--transition);
+}
+.hero-carousel .carousel-indicators .active {
+    width: 40px;
+    background-color: var(--accent);
+}
+.hero-cta {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    margin-top: 24px;
+    padding: 13px 26px;
+    border-radius: var(--radius-sm);
+    background: var(--accent);
+    color: var(--on-accent);
+    font-weight: 700;
+    text-decoration: none;
+    transition: var(--transition);
+}
+.hero-cta:hover {
+    background: var(--accent-dark);
+    color: var(--on-accent);
+    transform: translateY(-1px);
+}
+
+/* Hero-шапка информационной страницы */
+.document-breadcrumb { margin: 0 0 20px; }
+.document-page .page-hero {
+    margin-top: 0;
+    box-shadow: var(--shadow-sm);
+}
+.page-hero { margin-bottom: 28px; }
+.page-hero-fallback { background: var(--hero-bg); }
+.page-hero .hero-inner {
+    min-height: 380px;
+    padding: 48px 56px;
+}
+.page-hero h1,
+.page-hero h2 {
+    margin-top: 16px;
+    font-size: clamp(1.9rem, 4vw, 3.4rem);
+}
+.page-hero .hero-lead { max-width: 640px; }
+
+@media (max-width: 768px) {
+    .hero-carousel .carousel-item {
+        aspect-ratio: auto;
+        min-height: 380px;
+    }
+    .hero-carousel .hero-inner {
+        min-height: 380px;
+        padding: 40px 24px;
+    }
+    .hero-carousel .carousel-control-prev,
+    .hero-carousel .carousel-control-next { width: 38px; }
+    .hero-carousel .carousel-indicators { bottom: 10px; }
+    .page-hero .hero-inner {
+        min-height: 240px;
+        padding: 36px 24px;
+    }
 }
 
 /* Полоса преимуществ */
@@ -2174,13 +2295,8 @@ a.product-link:hover { color: var(--accent-text); }
    ============================================================ */
 
 .legal-page {
-    max-width: 980px;
+    max-width: var(--document-measure);
     margin: 0 auto;
-    padding: clamp(20px, 4vw, 48px);
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: var(--radius);
-    box-shadow: var(--shadow-sm);
 }
 
 .legal-page-header {
