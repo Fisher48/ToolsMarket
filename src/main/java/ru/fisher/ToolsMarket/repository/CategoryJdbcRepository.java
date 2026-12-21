@@ -49,12 +49,20 @@ public class CategoryJdbcRepository {
             int page,
             int size) {
 
-        String orderBy = switch (sort) {
+        // Наличие всегда первично: сначала «В наличии», затем «Под заказ»,
+        // затем «Нет в наличии». Выбранная пользователем сортировка применяется
+        // внутри каждой группы наличия.
+        String availabilityOrder = "CASE p.availability " +
+                "WHEN 'IN_STOCK' THEN 0 WHEN 'ON_ORDER' THEN 1 ELSE 2 END ASC";
+
+        String secondaryOrder = switch (sort) {
             case "price_asc" -> "p.price ASC";
             case "price_desc" -> "p.price DESC";
             case "popularity" -> "p.views DESC";
             default -> "p.name ASC";
         };
+
+        String orderBy = availabilityOrder + ", " + secondaryOrder;
 
         String productsSql = String.format("""
     SELECT 

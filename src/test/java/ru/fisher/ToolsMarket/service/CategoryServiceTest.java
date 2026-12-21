@@ -13,6 +13,7 @@ import ru.fisher.ToolsMarket.dto.CategoryDTO.CategoryPageData;
 import ru.fisher.ToolsMarket.dto.ProductDTO.ProductCardDto;
 import ru.fisher.ToolsMarket.models.Category;
 import ru.fisher.ToolsMarket.models.Product;
+import ru.fisher.ToolsMarket.models.ProductAvailability;
 import ru.fisher.ToolsMarket.models.User;
 
 import java.math.BigDecimal;
@@ -67,6 +68,10 @@ class CategoryServiceTest {
     }
 
     private Product saveProduct(String name, String price) {
+        return saveProduct(name, price, ProductAvailability.IN_STOCK);
+    }
+
+    private Product saveProduct(String name, String price, ProductAvailability availability) {
         return productService.saveEntity(Product.builder()
                 .name(name)
                 .title("title-" + UUID.randomUUID().toString().substring(0, 8))
@@ -76,6 +81,7 @@ class CategoryServiceTest {
                 .shortDescription("Короткое описание")
                 .description("Полное описание")
                 .active(true)
+                .availability(availability)
                 .views(0L)
                 .createdAt(Instant.now())
                 .updatedAt(Instant.now())
@@ -149,6 +155,31 @@ class CategoryServiceTest {
             assertThat(pageData.getTotalElements()).isEqualTo(2);
             assertThat(pageData.getProducts().getContent()).isNotEmpty();
         }
+    }
+
+    @Test
+    void productsAreOrderedByAvailabilityThenSelectedSort() {
+        saveProduct("А-нет-в-наличии", "100.00", ProductAvailability.OUT_OF_STOCK);
+        saveProduct("Б-под-заказ", "200.00", ProductAvailability.ON_ORDER);
+        saveProduct("В-в-наличии", "300.00", ProductAvailability.IN_STOCK);
+
+        List<ProductCardDto> cards = categoryService.getCategoryPage(
+                category.getTitle(), null, "name_asc", 0, 50).getProducts().getContent();
+
+        Map<ProductAvailability, Integer> rank = Map.of(
+                ProductAvailability.IN_STOCK, 0,
+                ProductAvailability.ON_ORDER, 1,
+                ProductAvailability.OUT_OF_STOCK, 2);
+
+        assertThat(cards.stream().map(c -> rank.get(c.getAvailability())).toList())
+                .isSorted();
+
+        // внутри группы «в наличии» сохраняется выбранная сортировка по имени
+        assertThat(cards.stream()
+                .filter(c -> c.getAvailability() == ProductAvailability.IN_STOCK)
+                .map(ProductCardDto::getName)
+                .toList())
+                .isSorted();
     }
 
     private long countCarts() {
