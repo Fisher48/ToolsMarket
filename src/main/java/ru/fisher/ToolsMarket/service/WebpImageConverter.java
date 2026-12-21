@@ -7,6 +7,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
 import java.util.Locale;
+import java.util.ServiceConfigurationError;
 import java.util.Set;
 
 /**
@@ -63,7 +64,7 @@ public class WebpImageConverter {
                 return new Result(original, extension, false);
             }
             return new Result(webp, ".webp", true);
-        } catch (Exception | LinkageError e) {
+        } catch (Exception | LinkageError | ServiceConfigurationError e) {
             log.warn("Не удалось конвертировать изображение в WebP, сохраняю оригинал: {}",
                     e.getMessage());
             return new Result(original, extension.isEmpty() ? ".jpg" : extension, false);
