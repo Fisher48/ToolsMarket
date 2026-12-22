@@ -45,7 +45,9 @@
                     «Под заказ» и «Нет в наличии». Остальные товары, отсутствующие в таблице,
                     получают статус «Под заказ»; уже «Под заказ» и «Нет в наличии» не меняются.
                     Цены не изменяются.
-                    Неоднозначные строки и дубли показываются в отчёте и не меняют товары.
+                    Для неоднозначных строк и строк с похожими товарами администратор может
+                    выбрать подходящий товар перед применением; без выбора неоднозначные
+                    кандидаты защищены, а похожие строки остаются несопоставленными.
                 </div>
 
                 <div class="card mb-4">
@@ -65,14 +67,15 @@
                                 <div class="col-md-6">
                                     <div class="d-flex gap-2">
                                         <button type="submit" name="dryRun" value="true"
-                                                class="btn btn-outline-secondary w-100">
-                                            <i class="bi bi-search me-1"></i> Предпросмотр
+                                                class="btn btn-primary w-100">
+                                            <i class="bi bi-search me-1"></i> Проверить и выбрать
                                         </button>
-                                        <button type="submit" class="btn btn-primary w-100">
-                                            <i class="bi bi-upload me-1"></i> Применить импорт
+                                        <button type="submit" class="btn btn-outline-secondary w-100">
+                                            <i class="bi bi-upload me-1"></i> Применить без проверки
                                         </button>
                                     </div>
-                                    <div class="form-text">Предпросмотр не записывает изменения в БД</div>
+                                    <div class="form-text">Проверка не записывает изменения в БД;
+                                        без проверки импорт применяется сразу</div>
                                 </div>
                             </div>
                         </form>
@@ -115,8 +118,9 @@
                                             <div class="small mt-1">
                                                 SKU <span th:text="${result.matchedBySku()}">0</span>,
                                                 название <span th:text="${result.matchedByName()}">0</span>,
-                                                с уточнением
-                                                <span th:text="${result.matchedByNameWithDetails()}">0</span>
+                                                база <span th:text="${result.matchedByNameBase()}">0</span>,
+                                                модель <span th:text="${result.matchedByModel()}">0</span>,
+                                                вручную <span th:text="${result.manualMatches()}">0</span>
                                             </div>
                                         </div>
                                     </div>
@@ -189,38 +193,122 @@
 
                             <div th:if="${result.dryRun()}" class="alert alert-warning">
                                 Это предварительный просмотр: данные в БД не изменялись.
-                                Для применения выберите файл снова и нажмите «Применить импорт».
+                                Выберите нужные товары для неоднозначных и похожих строк
+                                и нажмите «Применить импорт».
                             </div>
 
-                            <div th:if="${not #lists.isEmpty(result.ambiguousRows())}" class="mb-4">
-                                <h6 class="text-warning-emphasis">
-                                    <i class="bi bi-question-circle me-1"></i>
-                                    Неоднозначные строки (не изменяют товары):
-                                    <span th:text="${result.ambiguousRows().size()}">0</span>
-                                </h6>
-                                <div class="scroll-table border rounded">
-                                    <table class="table table-sm table-hover mb-0">
-                                        <thead>
-                                        <tr>
-                                            <th style="width: 70px;">Строка</th>
-                                            <th>Текст</th>
-                                            <th style="width: 220px;">Кандидаты</th>
-                                        </tr>
-                                        </thead>
-                                        <tbody>
-                                        <tr th:each="row : ${result.ambiguousRows()}">
-                                            <td th:text="${row.rowNumber()}"></td>
-                                            <td th:text="${row.text()}"></td>
-                                            <td>
-                                                <span th:each="pid : ${row.productIds()}"
-                                                      class="badge bg-secondary me-1"
-                                                      th:text="${'#' + pid}"></span>
-                                            </td>
-                                        </tr>
-                                        </tbody>
-                                    </table>
+                            <form method="post" th:action="@{/admin/availability/import/apply}">
+                                <input th:if="${draftPresent}" type="hidden"
+                                       th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
+
+                                <div th:if="${not #lists.isEmpty(result.ambiguousRows())}" class="mb-4">
+                                    <h6 class="text-warning-emphasis">
+                                        <i class="bi bi-question-circle me-1"></i>
+                                        Неоднозначные строки:
+                                        <span th:text="${result.ambiguousRows().size()}">0</span>
+                                    </h6>
+                                    <div class="text-muted small mb-2">
+                                        Выберите товар или оставьте «Не менять» — без выбора
+                                        кандидаты защищены и их статусы не изменяются.
+                                    </div>
+                                    <div class="scroll-table border rounded">
+                                        <table class="table table-sm table-hover mb-0">
+                                            <thead>
+                                            <tr>
+                                                <th style="width: 70px;">Строка</th>
+                                                <th>Текст</th>
+                                                <th style="width: 45%;">Кандидаты</th>
+                                            </tr>
+                                            </thead>
+                                            <tbody>
+                                            <tr th:each="row : ${result.ambiguousRows()}">
+                                                <td th:text="${row.rowNumber()}"></td>
+                                                <td th:text="${row.text()}"></td>
+                                                <td>
+                                                    <th:block th:if="${draftPresent}">
+                                                        <div th:each="c : ${row.candidates()}" class="form-check">
+                                                            <input class="form-check-input" type="radio"
+                                                                   th:name="${'decision_' + row.rowNumber()}"
+                                                                   th:value="${c.productId()}"
+                                                                   th:id="|amb_${row.rowNumber()}_${c.productId()}|">
+                                                            <label class="form-check-label"
+                                                                   th:for="|amb_${row.rowNumber()}_${c.productId()}|"
+                                                                   th:text="${c.label()}"></label>
+                                                        </div>
+                                                        <div class="form-check">
+                                                            <input class="form-check-input" type="radio"
+                                                                   th:name="${'decision_' + row.rowNumber()}"
+                                                                   value="" checked
+                                                                   th:id="|amb_${row.rowNumber()}_none|">
+                                                            <label class="form-check-label"
+                                                                   th:for="|amb_${row.rowNumber()}_none|">Не менять</label>
+                                                        </div>
+                                                    </th:block>
+                                                    <th:block th:unless="${draftPresent}">
+                                                        <span th:each="c : ${row.candidates()}"
+                                                              class="badge bg-secondary me-1"
+                                                              th:text="${c.label()}"></span>
+                                                    </th:block>
+                                                </td>
+                                            </tr>
+                                            </tbody>
+                                        </table>
+                                    </div>
                                 </div>
-                            </div>
+
+                                <div th:if="${not #lists.isEmpty(result.similarRows())}" class="mb-4">
+                                    <h6 class="text-info-emphasis">
+                                        <i class="bi bi-lightbulb me-1"></i>
+                                        Похожие товары:
+                                        <span th:text="${result.similarRows().size()}">0</span>
+                                    </h6>
+                                    <div class="text-muted small mb-2">
+                                        Подсказки по названию/модели для несопоставленных строк.
+                                        Выберите товар, чтобы засчитать строку, или оставьте «Не менять».
+                                    </div>
+                                    <div class="scroll-table border rounded">
+                                        <table class="table table-sm table-hover mb-0">
+                                            <thead>
+                                            <tr>
+                                                <th style="width: 70px;">Строка</th>
+                                                <th>Текст</th>
+                                                <th style="width: 45%;">Похожие товары</th>
+                                            </tr>
+                                            </thead>
+                                            <tbody>
+                                            <tr th:each="row : ${result.similarRows()}">
+                                                <td th:text="${row.rowNumber()}"></td>
+                                                <td th:text="${row.text()}"></td>
+                                                <td>
+                                                    <select th:if="${draftPresent}"
+                                                            class="form-select form-select-sm"
+                                                            th:name="${'decision_' + row.rowNumber()}">
+                                                        <option value="">Не менять</option>
+                                                        <option th:each="c : ${row.candidates()}"
+                                                                th:value="${c.productId()}"
+                                                                th:text="${c.label()}"></option>
+                                                    </select>
+                                                    <th:block th:unless="${draftPresent}">
+                                                        <span th:each="c : ${row.candidates()}"
+                                                              class="badge bg-secondary me-1"
+                                                              th:text="${c.label()}"></span>
+                                                    </th:block>
+                                                </td>
+                                            </tr>
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                </div>
+
+                                <div th:if="${draftPresent}" class="mb-4">
+                                    <button type="submit" class="btn btn-success">
+                                        <i class="bi bi-check2-circle me-1"></i> Применить импорт
+                                    </button>
+                                    <span class="text-muted small ms-2">
+                                        Выбранные товары получат «В наличии».
+                                    </span>
+                                </div>
+                            </form>
 
                             <div th:if="${not #lists.isEmpty(result.duplicateRows())}" class="mb-4">
                                 <h6>
@@ -251,7 +339,7 @@
                             <div th:if="${not #lists.isEmpty(result.unmatchedRows())}">
                                 <details>
                                     <summary>
-                                        Несопоставленные строки:
+                                        Несопоставленные строки без кандидатов:
                                         <strong th:text="${result.unmatchedRows().size()}">0</strong>
                                     </summary>
                                     <div class="scroll-table border rounded mt-2">

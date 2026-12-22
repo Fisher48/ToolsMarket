@@ -14,6 +14,7 @@ import ru.fisher.ToolsMarket.repository.ProductRepository;
 
 import java.io.ByteArrayInputStream;
 import java.util.List;
+import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -35,7 +36,8 @@ class AvailabilityImportServiceTest {
 
     @BeforeEach
     void setUp() {
-        service = new AvailabilityImportService(parser, new AvailabilityRowMatcher(), productRepository);
+        service = new AvailabilityImportService(
+                parser, new AvailabilityRowMatcher(), new AvailabilityCandidateFinder(), productRepository);
     }
 
     private Product product(long id, String sku, String name, ProductAvailability availability) {
@@ -84,7 +86,7 @@ class AvailabilityImportServiceTest {
         assertThat(result.matchedProducts()).isEqualTo(5);
         assertThat(result.matchedBySku()).isEqualTo(3);
         assertThat(result.matchedByName()).isEqualTo(1);
-        assertThat(result.matchedByNameWithDetails()).isEqualTo(1);
+        assertThat(result.matchedByNameBase()).isEqualTo(1);
         assertThat(result.unmatchedProducts()).isEqualTo(3);
         assertThat(result.inStockUpdated()).isEqualTo(3);
         assertThat(result.onOrderUpdated()).isEqualTo(1);
@@ -92,8 +94,12 @@ class AvailabilityImportServiceTest {
         assertThat(result.alreadyOnOrder()).isEqualTo(1);
         assertThat(result.alreadyOutOfStock()).isEqualTo(1);
         assertThat(result.protectedAmbiguousProducts()).isEqualTo(2);
-        assertThat(result.ambiguousRows()).containsExactly(
-                new AvailabilityImportResult.AmbiguousRow(5, "Триммер", List.of(7L, 8L)));
+        assertThat(result.ambiguousRows()).hasSize(1);
+        assertThat(result.ambiguousRows().get(0).rowNumber()).isEqualTo(5);
+        assertThat(result.ambiguousRows().get(0).text()).isEqualTo("Триммер");
+        assertThat(result.ambiguousRows().get(0).candidates())
+                .extracting(AvailabilityImportResult.Candidate::productId)
+                .containsExactly(7L, 8L);
         assertThat(result.duplicateRows()).containsExactly(
                 new AvailabilityImportResult.DuplicateRow(6, "ABC-1", 1L));
         assertThat(result.unmatchedRows()).containsExactly(
@@ -227,5 +233,144 @@ class AvailabilityImportServiceTest {
                 .isInstanceOf(AvailabilityImportException.class)
                 .hasMessageContaining("битый файл")
                 .hasCauseInstanceOf(IllegalStateException.class);
+    }
+
+    @Test
+    void manualDecisionResolvesAmbiguousRowAndReleasesOtherCandidate() throws Exception {
+        Product selected = product(1L, "A-1", "Триммер садовый 500 Вт (A)", ProductAvailability.OUT_OF_STOCK);
+        Product other = product(2L, "A-2", "Триммер садовый 500 Вт (B)", ProductAvailability.IN_STOCK);
+        when(parser.parse(any())).thenReturn(List.of(
+                new AvailabilityRow(1, "Триммер садовый 500 Вт")
+        ));
+        when(productRepository.findAll()).thenReturn(List.of(selected, other));
+
+        AvailabilityImportResult result = service.importAvailability(
+                new ByteArrayInputStream(new byte[]{1}), "stock.xlsx", Map.of(1, 1L));
+
+        assertThat(result.manualMatches()).isEqualTo(1);
+        assertThat(result.matchedProducts()).isEqualTo(1);
+        assertThat(result.inStockUpdated()).isEqualTo(1);
+        assertThat(result.onOrderUpdated()).isEqualTo(1);
+        assertThat(result.protectedAmbiguousProducts()).isZero();
+        assertThat(result.ambiguousRows()).isEmpty();
+        assertThat(selected.getAvailability()).isEqualTo(ProductAvailability.IN_STOCK);
+        assertThat(other.getAvailability()).isEqualTo(ProductAvailability.ON_ORDER);
+        verify(productRepository).saveAll(List.of(selected, other));
+    }
+
+    @Test
+    void manualDecisionSelectsSimilarProductForUnmatchedRow() throws Exception {
+        Product similar = product(2L, "42231100",
+                "Отвёртка Bohrer Комфорт PH 1х75 мм магнитная (сталь CrV) трехкомпонентная рукоятка (240/12/1)",
+                ProductAvailability.OUT_OF_STOCK);
+        when(parser.parse(any())).thenReturn(List.of(
+                new AvailabilityRow(1,
+                        "Отвёртка Bohrer Комфорт PH 1х100 мм магнитная (сталь CrV) трехкомпонентная рукоятка (240/12/1)")
+        ));
+        when(productRepository.findAll()).thenReturn(List.of(similar));
+
+        AvailabilityImportResult result = service.importAvailability(
+                new ByteArrayInputStream(new byte[]{1}), "stock.xlsx", Map.of(1, 2L));
+
+        assertThat(result.manualMatches()).isEqualTo(1);
+        assertThat(result.matchedProducts()).isEqualTo(1);
+        assertThat(result.inStockUpdated()).isEqualTo(1);
+        assertThat(result.similarRows()).isEmpty();
+        assertThat(result.unmatchedRows()).isEmpty();
+        assertThat(similar.getAvailability()).isEqualTo(ProductAvailability.IN_STOCK);
+    }
+
+    @Test
+    void previewShowsSimilarRowsSeparatelyFromUnmatchedRows() throws Exception {
+        Product auto = product(1L, "ABC-1", "Дрель ударная 750 Вт", ProductAvailability.IN_STOCK);
+        Product similar = product(2L, "42231100",
+                "Отвёртка Bohrer Комфорт PH 1х75 мм магнитная (сталь CrV) трехкомпонентная рукоятка (240/12/1)",
+                ProductAvailability.IN_STOCK);
+        when(parser.parse(any())).thenReturn(List.of(
+                new AvailabilityRow(1, "ABC-1"),
+                new AvailabilityRow(2,
+                        "Отвёртка Bohrer Комфорт PH 1х100 мм магнитная (сталь CrV) трехкомпонентная рукоятка (240/12/1)")
+        ));
+        when(productRepository.findAll()).thenReturn(List.of(auto, similar));
+
+        AvailabilityImportResult result = service.dryRunImport(
+                new ByteArrayInputStream(new byte[]{1}), "stock.xlsx");
+
+        assertThat(result.matchedProducts()).isEqualTo(1);
+        assertThat(result.similarRows()).hasSize(1);
+        assertThat(result.similarRows().get(0).rowNumber()).isEqualTo(2);
+        assertThat(result.similarRows().get(0).candidates())
+                .extracting(AvailabilityImportResult.Candidate::productId)
+                .contains(2L);
+        assertThat(result.unmatchedRows()).isEmpty();
+        assertThat(result.unmatchedProducts()).isEqualTo(1);
+        assertThat(result.onOrderUpdated()).isEqualTo(1);
+        assertThat(similar.getAvailability()).isEqualTo(ProductAvailability.IN_STOCK);
+    }
+
+    @Test
+    void manualDecisionOutsideCandidatesIsRejectedWithoutSaving() throws Exception {
+        Product first = product(1L, "A-1", "Триммер садовый 500 Вт (A)", ProductAvailability.IN_STOCK);
+        Product second = product(2L, "A-2", "Триммер садовый 500 Вт (B)", ProductAvailability.IN_STOCK);
+        when(parser.parse(any())).thenReturn(List.of(
+                new AvailabilityRow(1, "Триммер садовый 500 Вт")
+        ));
+        when(productRepository.findAll()).thenReturn(List.of(first, second));
+
+        assertThatThrownBy(() -> service.importAvailability(
+                new ByteArrayInputStream(new byte[]{1}), "stock.xlsx", Map.of(1, 999L)))
+                .isInstanceOf(AvailabilityImportException.class)
+                .hasMessageContaining("не среди кандидатов");
+
+        assertThat(first.getAvailability()).isEqualTo(ProductAvailability.IN_STOCK);
+        assertThat(second.getAvailability()).isEqualTo(ProductAvailability.IN_STOCK);
+        verify(productRepository, never()).saveAll(any());
+    }
+
+    @Test
+    void manualDecisionForSimilarRowMustBeAmongCandidates() throws Exception {
+        Product similar = product(2L, "42231100",
+                "Отвёртка Bohrer Комфорт PH 1х75 мм магнитная (сталь CrV) трехкомпонентная рукоятка (240/12/1)",
+                ProductAvailability.IN_STOCK);
+        when(parser.parse(any())).thenReturn(List.of(
+                new AvailabilityRow(1,
+                        "Отвёртка Bohrer Комфорт PH 1х100 мм магнитная (сталь CrV) трехкомпонентная рукоятка (240/12/1)")
+        ));
+        when(productRepository.findAll()).thenReturn(List.of(similar));
+
+        assertThatThrownBy(() -> service.importAvailability(
+                new ByteArrayInputStream(new byte[]{1}), "stock.xlsx", Map.of(1, 999L)))
+                .isInstanceOf(AvailabilityImportException.class)
+                .hasMessageContaining("не среди похожих кандидатов");
+        verify(productRepository, never()).saveAll(any());
+    }
+
+    @Test
+    void manualDecisionDuplicateWithAutoMatchIsReported() throws Exception {
+        Product product = product(1L, "ABC-1", "Дрель ударная 750 Вт", ProductAvailability.IN_STOCK);
+        when(parser.parse(any())).thenReturn(List.of(
+                new AvailabilityRow(1, "ABC-1"),
+                new AvailabilityRow(2, "Дрель ударная 700 Вт")
+        ));
+        when(productRepository.findAll()).thenReturn(List.of(product));
+
+        AvailabilityImportResult result = service.importAvailability(
+                new ByteArrayInputStream(new byte[]{1}), "stock.xlsx", Map.of(2, 1L));
+
+        assertThat(result.manualMatches()).isZero();
+        assertThat(result.duplicateRows()).hasSize(1);
+        assertThat(result.duplicateRows().get(0).rowNumber()).isEqualTo(2);
+        assertThat(result.matchedProducts()).isEqualTo(1);
+    }
+
+    @Test
+    void decisionForUnknownRowIsRejected() throws Exception {
+        when(parser.parse(any())).thenReturn(List.of(new AvailabilityRow(1, "ABC-1")));
+
+        assertThatThrownBy(() -> service.importAvailability(
+                new ByteArrayInputStream(new byte[]{1}), "stock.xlsx", Map.of(99, 1L)))
+                .isInstanceOf(AvailabilityImportException.class)
+                .hasMessageContaining("строки 99");
+        verify(productRepository, never()).findAll();
     }
 }
