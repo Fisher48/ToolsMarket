@@ -86,8 +86,112 @@ class AvailabilityRowMatcherTest {
                 "Дрель-миксер BHM-1300S (1300 Вт, SDS+, кейс) (доп. комплект)", index);
 
         assertThat(result.isMatched()).isTrue();
-        assertThat(result.method()).isEqualTo(AvailabilityRowMatcher.MatchMethod.NAME_WITH_DETAILS);
+        assertThat(result.method()).isEqualTo(AvailabilityRowMatcher.MatchMethod.BASE);
         assertThat(result.product()).isSameAs(product);
+    }
+
+    @Test
+    void baseNameMatchesWhenBothSidesHaveDetailsAndExtraPackCode() {
+        Product product = product(1L, "42231100",
+                "Отвёртка Bohrer Комфорт PH 1х100 мм магнитная (сталь CrV)");
+        AvailabilityRowMatcher.Index index = matcher.buildIndex(List.of(product));
+
+        AvailabilityRowMatcher.Resolution result = matcher.resolve(
+                "Отвёртка Bohrer Комфорт PH 1х100 мм магнитная (сталь CrV) (240/12/1)", index);
+
+        assertThat(result.isMatched()).isTrue();
+        assertThat(result.method()).isEqualTo(AvailabilityRowMatcher.MatchMethod.BASE);
+        assertThat(result.product()).isSameAs(product);
+    }
+
+    @Test
+    void baseWithoutDigitIsNotUsedToAvoidChainFalseMatches() {
+        Product chain = product(1L, "N1SC1,3-50-3/8-14",
+                "Цепь для пил PRO+ в коробке (победит.зуб) N1SC1,3-50-3/8-14 №1");
+        AvailabilityRowMatcher.Index index = matcher.buildIndex(List.of(chain));
+
+        AvailabilityRowMatcher.Resolution result = matcher.resolve(
+                "N1SC1,3-56-3/8-16 Цепь для пил PRO+ в коробке (победит.зуб) N1SC1,3-50-3/8-14 №1",
+                index);
+
+        assertThat(result.isMatched()).isFalse();
+        assertThat(result.isAmbiguous()).isFalse();
+    }
+
+    @Test
+    void baseWithSeveralCandidatesIsAmbiguous() {
+        Product first = product(1L, "B-1", "Коронка 22 мм (HSS)");
+        Product second = product(2L, "B-2", "Коронка 22 мм (биметалл)");
+        AvailabilityRowMatcher.Index index = matcher.buildIndex(List.of(first, second));
+
+        AvailabilityRowMatcher.Resolution result =
+                matcher.resolve("Коронка 22 мм (сталь)", index);
+
+        assertThat(result.isAmbiguous()).isTrue();
+        assertThat(result.ambiguousMethod()).isEqualTo(AvailabilityRowMatcher.MatchMethod.BASE);
+        assertThat(result.ambiguousCandidates()).containsExactly(first, second);
+    }
+
+    @Test
+    void stavrModelMatchesExactCodeOnlyOnStavrSite() {
+        Product stavr = Product.builder()
+                .id(1L)
+                .sku("123")
+                .name("Дрель ударная 13 мм, БЗП, 750 Вт, STAVR SID 750-13Q")
+                .sourceSite("stavr-tools.ru")
+                .build();
+        Product otherSite = Product.builder()
+                .id(2L)
+                .sku("456")
+                .name("Дрель ударная STAVR SID 750-13Q")
+                .sourceSite("other.ru")
+                .build();
+        AvailabilityRowMatcher.Index index = matcher.buildIndex(List.of(stavr, otherSite));
+
+        AvailabilityRowMatcher.Resolution result = matcher.resolve(
+                "Дрель ударная 750Вт, 13мм, Stavr SID 750-13Q, 2 режима", index);
+
+        assertThat(result.isMatched()).isTrue();
+        assertThat(result.method()).isEqualTo(AvailabilityRowMatcher.MatchMethod.MODEL);
+        assertThat(result.product()).isSameAs(stavr);
+    }
+
+    @Test
+    void stavrModelDoesNotMatchAccessoryForCode() {
+        Product stavr = Product.builder()
+                .id(1L)
+                .sku("123")
+                .name("Шуруповерт STAVR SID 16BL-160V-2K")
+                .sourceSite("stavr-tools.ru")
+                .build();
+        AvailabilityRowMatcher.Index index = matcher.buildIndex(List.of(stavr));
+
+        assertThat(matcher.resolve("Адаптер для SID 16BL-160V-2K, Stavr", index).isMatched()).isFalse();
+        assertThat(matcher.resolve("Насадки для SID 16BL-160V-2K, Stavr", index).isMatched()).isFalse();
+        assertThat(matcher.resolve("Запасной корпус для SID 16BL-160V-2K, Stavr", index).isMatched()).isFalse();
+    }
+
+    @Test
+    void stavrModelAmbiguityIsProtected() {
+        Product first = Product.builder().id(1L).sku("1").name("Модель STAVR SCW 18BL-165")
+                .sourceSite("stavr-tools.ru").build();
+        Product second = Product.builder().id(2L).sku("2").name("Модель STAVR SCW 18BL-165")
+                .sourceSite("stavr-tools.ru").build();
+        AvailabilityRowMatcher.Index index = matcher.buildIndex(List.of(first, second));
+
+        AvailabilityRowMatcher.Resolution result =
+                matcher.resolve("Пила дисковая аккум. Stavr SCW 18BL-165", index);
+
+        assertThat(result.isAmbiguous()).isTrue();
+        assertThat(result.ambiguousMethod()).isEqualTo(AvailabilityRowMatcher.MatchMethod.MODEL);
+        assertThat(result.ambiguousCandidates()).containsExactly(first, second);
+    }
+
+    @Test
+    void modelCodeExtractionHandlesCyrillicLookalikeAndSeparators() {
+        assertThat(AvailabilityRowMatcher.extractModelCode("Stavr SBN 18Gа50")).isEqualTo("SBN18GA50");
+        assertThat(AvailabilityRowMatcher.extractModelCode("Stavr SPW 200i")).isEqualTo("SPW200I");
+        assertThat(AvailabilityRowMatcher.extractModelCode("Stavr SR 18BL-3SET")).isEqualTo("SR18BL3SET");
     }
 
     @Test

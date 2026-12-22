@@ -1,5 +1,7 @@
 package ru.fisher.ToolsMarket.dto;
 
+import ru.fisher.ToolsMarket.models.ProductAvailability;
+
 import java.time.LocalDateTime;
 import java.util.List;
 
@@ -11,7 +13,9 @@ public record AvailabilityImportResult(
         int matchedProducts,
         int matchedBySku,
         int matchedByName,
-        int matchedByNameWithDetails,
+        int matchedByNameBase,
+        int matchedByModel,
+        int manualMatches,
         int unmatchedProducts,
         int inStockUpdated,
         int onOrderUpdated,
@@ -20,10 +24,40 @@ public record AvailabilityImportResult(
         int alreadyOutOfStock,
         int protectedAmbiguousProducts,
         List<AmbiguousRow> ambiguousRows,
+        List<SimilarRow> similarRows,
         List<DuplicateRow> duplicateRows,
         List<UnmatchedRow> unmatchedRows
 ) {
-    public record AmbiguousRow(int rowNumber, String text, List<Long> productIds) {
+    public record Candidate(
+            Long productId,
+            String name,
+            String sku,
+            ProductAvailability availability,
+            String sourceSite,
+            int scorePercent
+    ) {
+        public String label() {
+            StringBuilder label = new StringBuilder(name == null ? "" : name);
+            if (sku != null && !sku.isBlank()) {
+                label.append(" [").append(sku).append(']');
+            }
+            if (availability != null) {
+                label.append(" — ").append(availability.getDisplayName());
+            }
+            if (scorePercent > 0) {
+                label.append(" (").append(scorePercent).append("%)");
+            }
+            if (sourceSite != null && !sourceSite.isBlank()) {
+                label.append(" · ").append(sourceSite);
+            }
+            return label.toString();
+        }
+    }
+
+    public record AmbiguousRow(int rowNumber, String text, List<Candidate> candidates) {
+    }
+
+    public record SimilarRow(int rowNumber, String text, List<Candidate> candidates) {
     }
 
     public record DuplicateRow(int rowNumber, String text, Long productId) {

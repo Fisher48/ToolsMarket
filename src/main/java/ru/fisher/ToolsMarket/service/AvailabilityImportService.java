@@ -16,6 +16,7 @@ import java.io.InputStream;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -29,6 +30,7 @@ public class AvailabilityImportService {
 
     private final AvailabilityExcelParser excelParser;
     private final AvailabilityRowMatcher rowMatcher;
+    private final AvailabilityCandidateFinder candidateFinder;
     private final ProductRepository productRepository;
 
     /**
@@ -39,7 +41,14 @@ public class AvailabilityImportService {
     @Transactional
     public AvailabilityImportResult importAvailability(InputStream is, String filename)
             throws IOException {
-        return runImport(is, filename, false);
+        return importAvailability(is, filename, Map.of());
+    }
+
+    @Transactional
+    public AvailabilityImportResult importAvailability(
+            InputStream is, String filename, Map<Integer, Long> decisions)
+            throws IOException {
+        return runImport(is, filename, decisions, false);
     }
 
     /**
@@ -48,60 +57,124 @@ public class AvailabilityImportService {
     @Transactional(readOnly = true)
     public AvailabilityImportResult dryRunImport(InputStream is, String filename)
             throws IOException {
-        return runImport(is, filename, true);
+        return dryRunImport(is, filename, Map.of());
     }
 
-    private AvailabilityImportResult runImport(InputStream is, String filename, boolean dryRun)
+    @Transactional(readOnly = true)
+    public AvailabilityImportResult dryRunImport(
+            InputStream is, String filename, Map<Integer, Long> decisions)
+            throws IOException {
+        return runImport(is, filename, decisions, true);
+    }
+
+    private AvailabilityImportResult runImport(
+            InputStream is, String filename, Map<Integer, Long> decisions, boolean dryRun)
             throws IOException {
         long startTime = System.currentTimeMillis();
         List<AvailabilityRow> rows = parseRows(is);
+        Map<Integer, Long> safeDecisions = decisions == null ? Map.of() : decisions;
+
+        Set<Integer> rowNumbers = new HashSet<>();
+        for (AvailabilityRow row : rows) {
+            rowNumbers.add(row.rowNumber());
+        }
+        for (Integer rowNumber : safeDecisions.keySet()) {
+            if (!rowNumbers.contains(rowNumber)) {
+                throw new AvailabilityImportException(
+                        "Решение для строки " + rowNumber + " не найдено в файле");
+            }
+        }
+
         List<Product> products = productRepository.findAll();
         AvailabilityRowMatcher.Index index = rowMatcher.buildIndex(products);
+        AvailabilityCandidateFinder.Index candidateIndex = candidateFinder.buildIndex(products);
 
         Map<Long, AvailabilityRowMatcher.MatchMethod> matchedMethods = new LinkedHashMap<>();
+        Set<Long> manualMatchedIds = new LinkedHashSet<>();
         Set<Long> protectedAmbiguousIds = new LinkedHashSet<>();
         List<AvailabilityImportResult.AmbiguousRow> ambiguousRows = new ArrayList<>();
+        List<AvailabilityImportResult.SimilarRow> similarRows = new ArrayList<>();
         List<AvailabilityImportResult.DuplicateRow> duplicateRows = new ArrayList<>();
         List<AvailabilityImportResult.UnmatchedRow> unmatchedRows = new ArrayList<>();
 
         for (AvailabilityRow row : rows) {
             AvailabilityRowMatcher.Resolution resolution = rowMatcher.resolve(row.text(), index);
+            Long decision = safeDecisions.get(row.rowNumber());
+
             if (resolution.isAmbiguous()) {
-                List<Long> ids = resolution.ambiguousCandidates().stream()
-                        .map(Product::getId)
-                        .toList();
-                protectedAmbiguousIds.addAll(ids);
-                ambiguousRows.add(new AvailabilityImportResult.AmbiguousRow(
-                        row.rowNumber(), row.text(), ids));
+                List<AvailabilityImportResult.Candidate> candidates =
+                        toCandidates(resolution.ambiguousCandidates(), 0);
+                if (decision != null) {
+                    if (candidates.stream().noneMatch(c -> c.productId().equals(decision))) {
+                        throw new AvailabilityImportException(
+                                "Товар #" + decision + " не среди кандидатов строки " + row.rowNumber());
+                    }
+                    addManualMatch(row, decision, matchedMethods, manualMatchedIds, duplicateRows);
+                } else {
+                    protectedAmbiguousIds.addAll(resolution.ambiguousCandidates().stream()
+                            .map(Product::getId)
+                            .toList());
+                    ambiguousRows.add(new AvailabilityImportResult.AmbiguousRow(
+                            row.rowNumber(), row.text(), candidates));
+                }
                 continue;
             }
+
             if (resolution.isMatched()) {
                 Product matched = resolution.product();
-                if (matchedMethods.containsKey(matched.getId())) {
+                if (decision != null && !decision.equals(matched.getId())) {
+                    throw new AvailabilityImportException(
+                            "Решение для строки " + row.rowNumber()
+                                    + " противоречит автоматическому сопоставлению");
+                }
+                if (matchedMethods.containsKey(matched.getId())
+                        || manualMatchedIds.contains(matched.getId())) {
                     duplicateRows.add(new AvailabilityImportResult.DuplicateRow(
                             row.rowNumber(), row.text(), matched.getId()));
                 } else {
                     matchedMethods.put(matched.getId(), resolution.method());
                 }
+                continue;
+            }
+
+            List<AvailabilityCandidateFinder.ScoredCandidate> scored =
+                    candidateFinder.findSimilar(row.text(), candidateIndex);
+            List<AvailabilityImportResult.Candidate> candidates = toCandidates(scored);
+            if (decision != null) {
+                if (candidates.stream().noneMatch(c -> c.productId().equals(decision))) {
+                    throw new AvailabilityImportException(
+                            "Товар #" + decision + " не среди похожих кандидатов строки "
+                                    + row.rowNumber());
+                }
+                addManualMatch(row, decision, matchedMethods, manualMatchedIds, duplicateRows);
+            } else if (!candidates.isEmpty()) {
+                similarRows.add(new AvailabilityImportResult.SimilarRow(
+                        row.rowNumber(), row.text(), candidates));
             } else {
                 unmatchedRows.add(new AvailabilityImportResult.UnmatchedRow(
                         row.rowNumber(), row.text()));
             }
         }
 
-        if (matchedMethods.isEmpty()) {
+        Set<Long> matchedIds = new LinkedHashSet<>(matchedMethods.keySet());
+        matchedIds.addAll(manualMatchedIds);
+        protectedAmbiguousIds.removeAll(matchedIds);
+
+        if (matchedIds.isEmpty()) {
             throw new AvailabilityImportException(
                     "Ни одна строка таблицы не сопоставлена с товарами каталога — импорт отменён");
         }
 
         int matchedBySku = 0;
         int matchedByName = 0;
-        int matchedByNameWithDetails = 0;
+        int matchedByNameBase = 0;
+        int matchedByModel = 0;
         for (AvailabilityRowMatcher.MatchMethod method : matchedMethods.values()) {
             switch (method) {
                 case SKU -> matchedBySku++;
                 case NAME -> matchedByName++;
-                case NAME_WITH_DETAILS -> matchedByNameWithDetails++;
+                case BASE -> matchedByNameBase++;
+                case MODEL -> matchedByModel++;
             }
         }
 
@@ -114,7 +187,7 @@ public class AvailabilityImportService {
 
         for (Product product : products) {
             Long id = product.getId();
-            boolean matched = matchedMethods.containsKey(id);
+            boolean matched = matchedIds.contains(id);
             boolean ambiguousProtected = !matched && protectedAmbiguousIds.contains(id);
 
             if (matched) {
@@ -124,7 +197,7 @@ public class AvailabilityImportService {
                     toInStock.add(product);
                 }
             } else if (ambiguousProtected) {
-                // Неоднозначные строки защищены — товары не меняются.
+                // Неоднозначные строки без решения администратора — товары не меняются.
             } else {
                 unmatchedProducts++;
                 if (product.getAvailability() == ProductAvailability.ON_ORDER) {
@@ -156,22 +229,24 @@ public class AvailabilityImportService {
         }
 
         long elapsed = System.currentTimeMillis() - startTime;
-        log.info("{} импорта наличия за {} мс: строк {}, сопоставлено {}, в наличии обновлено {}, "
+        log.info("{} импорта наличия за {} мс: строк {}, сопоставлено {}, вручную {}, в наличии обновлено {}, "
                         + "под заказ обновлено {}, уже под заказ {}, уже нет в наличии (не изменено) {}, "
-                        + "неоднозначных строк {}",
-                dryRun ? "Dry-run" : "Импорт", elapsed, rows.size(), matchedMethods.size(),
-                toInStock.size(), toOnOrder.size(), alreadyOnOrder, alreadyOutOfStock,
-                ambiguousRows.size());
+                        + "неоднозначных строк {}, похожих строк {}",
+                dryRun ? "Dry-run" : "Импорт", elapsed, rows.size(), matchedIds.size(),
+                manualMatchedIds.size(), toInStock.size(), toOnOrder.size(), alreadyOnOrder,
+                alreadyOutOfStock, ambiguousRows.size(), similarRows.size());
 
         return new AvailabilityImportResult(
                 filename,
                 dryRun,
                 LocalDateTime.now(),
                 rows.size(),
-                matchedMethods.size(),
+                matchedIds.size(),
                 matchedBySku,
                 matchedByName,
-                matchedByNameWithDetails,
+                matchedByNameBase,
+                matchedByModel,
+                manualMatchedIds.size(),
                 unmatchedProducts,
                 toInStock.size(),
                 toOnOrder.size(),
@@ -180,8 +255,48 @@ public class AvailabilityImportService {
                 alreadyOutOfStock,
                 protectedAmbiguousIds.size(),
                 List.copyOf(ambiguousRows),
+                List.copyOf(similarRows),
                 List.copyOf(duplicateRows),
                 List.copyOf(unmatchedRows)
+        );
+    }
+
+    private void addManualMatch(
+            AvailabilityRow row,
+            Long productId,
+            Map<Long, AvailabilityRowMatcher.MatchMethod> matchedMethods,
+            Set<Long> manualMatchedIds,
+            List<AvailabilityImportResult.DuplicateRow> duplicateRows) {
+        if (matchedMethods.containsKey(productId) || manualMatchedIds.contains(productId)) {
+            duplicateRows.add(new AvailabilityImportResult.DuplicateRow(
+                    row.rowNumber(), row.text(), productId));
+        } else {
+            manualMatchedIds.add(productId);
+        }
+    }
+
+    private List<AvailabilityImportResult.Candidate> toCandidates(
+            List<Product> products, int scorePercent) {
+        return products.stream()
+                .map(product -> candidate(product, scorePercent))
+                .toList();
+    }
+
+    private List<AvailabilityImportResult.Candidate> toCandidates(
+            List<AvailabilityCandidateFinder.ScoredCandidate> scored) {
+        return scored.stream()
+                .map(candidate -> candidate(candidate.product(), candidate.scorePercent()))
+                .toList();
+    }
+
+    private AvailabilityImportResult.Candidate candidate(Product product, int scorePercent) {
+        return new AvailabilityImportResult.Candidate(
+                product.getId(),
+                product.getName(),
+                product.getSku(),
+                product.getAvailability(),
+                product.getSourceSite(),
+                scorePercent
         );
     }
 
