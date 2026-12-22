@@ -112,25 +112,20 @@
         <div class="col-lg-8">
 
             <!-- Быстрые действия -->
-            <div class="row g-3 mb-4">
-                <div class="col-sm-6">
-                    <a th:href="@{/cart}" class="btn btn-outline-primary w-100 quick-action-btn">
-                        <i class="bi bi-cart3"></i>
-                        <span>Перейти в корзину</span>
-                    </a>
-                </div>
-                <div class="col-sm-6">
-                    <a th:href="@{/profile/orders}" class="btn btn-outline-secondary w-100 quick-action-btn">
-                        <i class="bi bi-card-list"></i>
-                        <span>История всех заказов</span>
-                    </a>
-                </div>
-                <div class="col-sm-6" th:if="${isAdmin or isManager}">
-                    <a th:href="@{/admin}" class="btn btn-outline-secondary w-100 quick-action-btn">
-                        <i class="bi bi-gear"></i>
-                        <span>Админ-панель</span>
-                    </a>
-                </div>
+            <div class="quick-actions-grid">
+                <a th:if="${isAdmin or isManager}" th:href="@{/admin}"
+                   class="btn btn-outline-secondary w-100 quick-action-btn">
+                    <i class="bi bi-gear"></i>
+                    <span>Админ-панель</span>
+                </a>
+                <a th:href="@{/profile/orders}" class="btn btn-outline-secondary w-100 quick-action-btn">
+                    <i class="bi bi-card-list"></i>
+                    <span>История всех заказов</span>
+                </a>
+                <a th:href="@{/cart}" class="btn btn-outline-primary w-100 quick-action-btn">
+                    <i class="bi bi-cart3"></i>
+                    <span>Перейти в корзину</span>
+                </a>
             </div>
 
             <!-- Последние заказы -->
