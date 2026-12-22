@@ -632,8 +632,10 @@ a.product-link:hover { color: var(--accent-text); }
 .product-card .mt-auto .d-flex { flex-wrap: wrap; row-gap: 2px; }
 @media (max-width: 576px) {
     .product-card .card-body { padding: 0.75rem; }
-    .price-discounted { font-size: 1.1rem; }
-    .product-card .price-main { font-size: 1.15rem; }
+    .price-discounted { font-size: clamp(0.95rem, 4.3vw, 1.1rem); }
+    .product-card .price-main { font-size: clamp(1rem, 4.5vw, 1.15rem); }
+    /* цена «Нет в наличии / Под заказ» (h5) — тот же мобильный размер и без переноса «₽» */
+    .product-card .h5.text-muted { white-space: nowrap; font-size: clamp(0.9rem, 4.2vw, 1.15rem); }
     .product-card .mt-auto small.text-muted { display: none; }   /* артикул на узком экране не помещается */
     .cart-control-container { padding: 0 8px 8px; }
     .cart-controls, .add-to-cart-section { left: 8px; right: 8px; }
@@ -1129,17 +1131,41 @@ a.product-link:hover { color: var(--accent-text); }
 .page-hero .hero-lead { max-width: 640px; }
 
 @media (max-width: 768px) {
+    /* Баннер-карусель: фото полосой сверху, текст под ним на тёмном фоне.
+       display у .carousel-item не трогаем — иначе ломается display:none у неактивных слайдов. */
     .hero-carousel .carousel-item {
         aspect-ratio: auto;
-        min-height: 380px;
+        min-height: 0;
+    }
+    .hero-carousel .hero-bg {
+        position: relative;   /* было absolute — теперь в потоке, чтобы текст встал под фото */
+        inset: auto;
+        height: 200px;
+    }
+    .hero-carousel .hero-bg img { object-position: right 50%; }
+    .hero-carousel .hero-bg::after {
+        /* мягкий переход фото в фон текстового блока вместо сплошного затемнения */
+        background: linear-gradient(180deg, rgba(11, 13, 16, 0) 55%, var(--hero-bg) 100%);
     }
     .hero-carousel .hero-inner {
-        min-height: 380px;
-        padding: 40px 24px;
+        min-height: 0;
+        padding: 20px 20px 44px;   /* снизу место под индикаторы */
     }
+    .hero-carousel .hero-main { max-width: none; }
+    .hero-carousel .hero h1,
+    .hero-carousel .hero h2 {
+        margin-top: 12px;
+        font-size: clamp(1.55rem, 6.5vw, 2.1rem);
+    }
+    .hero-carousel .hero-eyebrow { font-size: 0.78rem; padding: 6px 12px; }
+    .hero-carousel .hero-lead { margin-top: 12px; font-size: 1rem; }
+    .hero-carousel .hero-cta { margin-top: 16px; }
+    /* на телефоне стрелки не нужны: есть свайп (touch:true) и кликабельные индикаторы */
     .hero-carousel .carousel-control-prev,
-    .hero-carousel .carousel-control-next { width: 38px; }
-    .hero-carousel .carousel-indicators { bottom: 10px; }
+    .hero-carousel .carousel-control-next { display: none; }
+    .hero-carousel .carousel-indicators { bottom: 12px; }
+
+    /* страницы-инфо (page-hero) не трогаем */
     .page-hero .hero-inner {
         min-height: 240px;
         padding: 36px 24px;
@@ -1428,7 +1454,7 @@ a.product-link:hover { color: var(--accent-text); }
 .badge.bg-success { background: #198754 !important; }
 .badge.bg-secondary { background: #6c757d !important; }
 
-.price-discounted-lg { color: var(--danger-text); font-weight: 700; font-size: 2.8rem; line-height: 1.1; }
+.price-discounted-lg { color: var(--danger-text); font-weight: 700; font-size: 2.8rem; line-height: 1.1; white-space: nowrap; }
 
 .category-chip {
     display: inline-block; padding: 8px 12px; margin: 0 6px 6px 0;
@@ -1446,7 +1472,11 @@ a.product-link:hover { color: var(--accent-text); }
     .thumb-swiper .swiper-slide { width: 60px; height: 60px; }
     .swiper-button-next, .swiper-button-prev { display: none; }
     .close-modal { top: 10px; right: 20px; font-size: 40px; }
-    .price-discounted-lg { font-size: 2.2rem; }
+    .price-discounted-lg { font-size: 1.9rem; }
+}
+@media (max-width: 576px) {
+    /* крупная цена со скидкой на странице товара: не переносит «₽» и влезает в экран */
+    .price-discounted-lg { font-size: 1.7rem; }
 }
 @media (max-width: 480px) {
     .main-swiper .swiper-slide img { height: 250px; }
