@@ -36,7 +36,7 @@ public class ProductCardDto {
     }
 
     public String getFormattedDiscountedPrice() {
-        if (hasDiscount && discountedPrice != null) {
+        if (isHasDiscount() && discountedPrice != null) {
             return PriceFormatter.format(discountedPrice) + " ₽";
         }
         return getFormattedPrice();
@@ -67,7 +67,6 @@ public class ProductCardDto {
     }
 
     public boolean isHasDiscount() {
-        return getAvailability().isInStock()
-                && (hasDiscount || (discountPercentage != null && discountPercentage.compareTo(BigDecimal.ZERO) > 0));
+        return hasDiscount || (discountPercentage != null && discountPercentage.compareTo(BigDecimal.ZERO) > 0);
     }
 }

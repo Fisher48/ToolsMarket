@@ -85,7 +85,7 @@
                             <div class="d-flex justify-content-between align-items-center">
                                 <!-- Цена с форматированием -->
                                 <div>
-                                    <div th:if="${product.inStock and product.hasDiscount}">
+                                    <div th:if="${product.hasDiscount}">
                                         <div class="d-flex align-items-center">
                                             <div class="d-flex align-items-center gap-2">
                                                 <!-- Новая цена со скидкой (КРАСНАЯ) -->
@@ -98,7 +98,7 @@
                                     <div th:if="${product.inStock and (product.hasDiscount == null or !product.hasDiscount)}">
                                         <span class="h4 mb-0 fw-bold price-main" th:if="${product.formattedPrice != null}" th:text="${product.formattedPrice}"></span>
                                     </div>
-                                    <div th:if="${!product.inStock}">
+                                    <div th:if="${!product.inStock and (product.hasDiscount == null or !product.hasDiscount)}">
                                         <small class="text-muted d-block">Последняя цена:</small>
                                         <span class="h5 mb-0 fw-bold text-muted" th:text="${product.formattedPrice}"></span>
                                     </div>

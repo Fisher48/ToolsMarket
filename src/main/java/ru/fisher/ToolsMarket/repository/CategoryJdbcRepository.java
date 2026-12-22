@@ -88,7 +88,6 @@ public class CategoryJdbcRepository {
     LEFT JOIN user_discounts ud ON ud.user_type = ?
         AND ud.product_type = p.product_type
         AND ud.is_active = true
-        AND p.availability = 'IN_STOCK'
     LEFT JOIN cart_item ci ON ci.product_id = p.id
         AND ci.cart_id = (SELECT id FROM cart WHERE user_id = ?)
     WHERE pc.category_id = ? AND p.active = true

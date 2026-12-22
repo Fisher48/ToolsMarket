@@ -27,9 +27,6 @@ public class DiscountService {
         if (user == null || product == null || user.getUserType() == null) {
             return BigDecimal.ZERO;
         }
-        if (!isInStock(product)) {
-            return BigDecimal.ZERO;
-        }
 
         // Получаем скидку для комбинации типа пользователя и типа товара
         Optional<UserDiscount> discountOpt = userDiscountRepository
@@ -68,9 +65,6 @@ public class DiscountService {
         if (discounts == null || product == null || product.getProductType() == null) {
             return BigDecimal.ZERO;
         }
-        if (!isInStock(product)) {
-            return BigDecimal.ZERO;
-        }
         return normalize(discounts.get(product.getProductType()));
     }
 
@@ -102,14 +96,7 @@ public class DiscountService {
         if (product == null || product.getPrice() == null) {
             return BigDecimal.ZERO;
         }
-        BigDecimal effectivePercentage = isInStock(product)
-                ? discountPercentage
-                : BigDecimal.ZERO;
-        return DiscountMath.unitPriceWithDiscount(product.getPrice(), effectivePercentage);
-    }
-
-    private boolean isInStock(Product product) {
-        return product.getAvailability() == null || product.getAvailability().isInStock();
+        return DiscountMath.unitPriceWithDiscount(product.getPrice(), discountPercentage);
     }
 
     /**

@@ -84,8 +84,7 @@ public class ProductDto {
 
     // Проверка наличия скидки
     public boolean hasDiscount() {
-        return getAvailability().isInStock()
-                && (hasDiscount || (discountPercentage != null && discountPercentage.compareTo(BigDecimal.ZERO) > 0));
+        return hasDiscount || (discountPercentage != null && discountPercentage.compareTo(BigDecimal.ZERO) > 0);
     }
 
     // Форматированная цена со скидкой

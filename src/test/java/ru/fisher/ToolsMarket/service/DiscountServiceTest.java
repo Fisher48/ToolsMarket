@@ -144,28 +144,36 @@ class DiscountServiceTest {
     }
 
     @Test
-    void outOfStockProductNeverGetsDiscount() {
+    void outOfStockProductStillGetsDiscount() {
         Product product = product(ProductType.TOOL, "1000.00");
         product.setAvailability(ProductAvailability.OUT_OF_STOCK);
-        when(userDiscountRepository.findByUserType(UserType.VIP)).thenReturn(List.of(
-                discount(UserType.VIP, ProductType.TOOL, "20", true)));
+        UserDiscount discount = discount(UserType.VIP, ProductType.TOOL, "20", true);
+        when(userDiscountRepository.findByUserType(UserType.VIP)).thenReturn(List.of(discount));
+        when(userDiscountRepository.findByUserTypeAndProductType(UserType.VIP, ProductType.TOOL))
+                .thenReturn(Optional.of(discount));
 
         Map<ProductType, BigDecimal> discounts = discountService.getDiscountsForUser(user(UserType.VIP));
 
         assertThat(discountService.calculateDiscount(user(UserType.VIP), product))
-                .isEqualByComparingTo(BigDecimal.ZERO);
+                .isEqualByComparingTo("20");
         assertThat(discountService.getDiscountPercentage(discounts, product))
-                .isEqualByComparingTo(BigDecimal.ZERO);
+                .isEqualByComparingTo("20");
+        assertThat(discountService.getPriceWithDiscount(user(UserType.VIP), product))
+                .isEqualByComparingTo("800.00");
         assertThat(discountService.getPriceWithDiscount(product, new BigDecimal("20")))
-                .isEqualByComparingTo("1000.00");
+                .isEqualByComparingTo("800.00");
     }
 
     @Test
-    void onOrderProductUsesLastPriceWithoutDiscount() {
+    void onOrderProductGetsDiscount() {
         Product product = product(ProductType.TOOL, "1000.00");
         product.setAvailability(ProductAvailability.ON_ORDER);
+        when(userDiscountRepository.findByUserTypeAndProductType(UserType.VIP, ProductType.TOOL))
+                .thenReturn(Optional.of(discount(UserType.VIP, ProductType.TOOL, "20", true)));
 
+        assertThat(discountService.calculateDiscount(user(UserType.VIP), product))
+                .isEqualByComparingTo("20");
         assertThat(discountService.getPriceWithDiscount(product, new BigDecimal("20")))
-                .isEqualByComparingTo("1000.00");
+                .isEqualByComparingTo("800.00");
     }
 }
