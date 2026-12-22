@@ -60,7 +60,7 @@
             <!-- Price -->
             <div class="mb-4">
                 <div th:if="${product.hasDiscount != null and product.hasDiscount}">
-                    <div class="d-flex align-items-center gap-3">
+                    <div class="d-flex flex-wrap align-items-center gap-3">
                         <!-- Новая цена со скидкой (КРАСНАЯ) -->
                         <span class="price-discounted-lg" th:text="${product.formattedDiscountedPrice}">1 990 ₽</span>
                         <!-- Старая цена (зачёркнутая) -->
