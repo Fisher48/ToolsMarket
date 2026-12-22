@@ -59,7 +59,7 @@
 
             <!-- Price -->
             <div class="mb-4">
-                <div th:if="${product.inStock and product.hasDiscount != null and product.hasDiscount}">
+                <div th:if="${product.hasDiscount != null and product.hasDiscount}">
                     <div class="d-flex align-items-center gap-3">
                         <!-- Новая цена со скидкой (КРАСНАЯ) -->
                         <span class="price-discounted-lg" th:text="${product.formattedDiscountedPrice}">1 990 ₽</span>
@@ -76,7 +76,7 @@
                 <div th:if="${product.inStock and (product.hasDiscount == null or !product.hasDiscount)}">
                     <span class="display-5 fw-bold price-main" th:text="${product.formattedPrice}">1 990 ₽</span>
                 </div>
-                <div th:if="${!product.inStock}" class="d-flex flex-wrap align-items-baseline gap-2">
+                <div th:if="${!product.inStock and (product.hasDiscount == null or !product.hasDiscount)}" class="d-flex flex-wrap align-items-baseline gap-2">
                     <span class="text-muted fs-5">Последняя цена:</span>
                     <span class="display-6 fw-bold text-muted price-main" th:text="${product.formattedPrice}">1 990 ₽</span>
                 </div>

@@ -14,6 +14,10 @@ import ru.fisher.ToolsMarket.dto.ProductDTO.ProductListDto;
 import ru.fisher.ToolsMarket.models.Product;
 import ru.fisher.ToolsMarket.models.ProductAvailability;
 import ru.fisher.ToolsMarket.models.ProductType;
+import ru.fisher.ToolsMarket.models.User;
+import ru.fisher.ToolsMarket.models.UserDiscount;
+import ru.fisher.ToolsMarket.models.UserType;
+import ru.fisher.ToolsMarket.repository.UserDiscountRepository;
 
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -33,6 +37,10 @@ class ProductSearchFtsTest {
 
     @Autowired
     private ProductService productService;
+    @Autowired
+    private UserService userService;
+    @Autowired
+    private UserDiscountRepository userDiscountRepository;
     @Autowired
     private JdbcTemplate jdbc;
 
@@ -80,11 +88,25 @@ class ProductSearchFtsTest {
     @AfterEach
     void cleanup() {
         jdbc.update("TRUNCATE product_image, product_category, product_attribute_values, product,"
-                + " category, users RESTART IDENTITY CASCADE");
+                + " category, user_discounts, users RESTART IDENTITY CASCADE");
     }
 
     private List<ProductListDto> search(String query) {
         return productService.searchWithDiscounts(query, null, PageRequest.of(0, 12)).getContent();
+    }
+
+    private User createDiscountedUser() {
+        String suffix = UUID.randomUUID().toString().substring(0, 8);
+        User user = userService.createAdminUser(
+                "discount_" + suffix, "discount_" + suffix + "@example.com", "password");
+        userDiscountRepository.saveAndFlush(UserDiscount.builder()
+                .userType(UserType.REGULAR)
+                .productType(ProductType.TOOL)
+                .discountPercentage(new BigDecimal("20"))
+                .active(true)
+                .createdAt(Instant.now())
+                .build());
+        return user;
     }
 
     @Test
@@ -169,6 +191,29 @@ class ProductSearchFtsTest {
                 "Г-сортест-в-наличии",
                 "Б-сортест-под-заказ",
                 "А-сортест-нет-в-наличии");
+    }
+
+    @Test
+    void discountsApplyToNonStockProductsInSearchAndHomeBlock() {
+        User user = createDiscountedUser();
+        save("Скидочный подзаказ", "DISC-ON", "скидка", true, ProductAvailability.ON_ORDER);
+        save("Скидочный нетналичии", "DISC-OUT", "скидка", true, ProductAvailability.OUT_OF_STOCK);
+
+        List<ProductListDto> searchResults = productService.searchWithDiscounts(
+                "скидочный", user, PageRequest.of(0, 12)).getContent();
+
+        assertThat(searchResults).hasSize(2);
+        assertThat(searchResults).allMatch(ProductListDto::hasDiscount);
+        assertThat(searchResults).extracting(ProductListDto::getName)
+                .containsExactlyInAnyOrder("Скидочный подзаказ", "Скидочный нетналичии");
+        assertThat(searchResults).allSatisfy(dto ->
+                assertThat(dto.getDiscountedPrice()).isEqualByComparingTo("1200.00"));
+
+        List<ProductListDto> homeBlock = productService.getDiscountedProducts(user, 12);
+
+        assertThat(homeBlock).allMatch(ProductListDto::hasDiscount);
+        assertThat(homeBlock).extracting(ProductListDto::getName)
+                .contains("Скидочный подзаказ", "Скидочный нетналичии");
     }
 
     @Test

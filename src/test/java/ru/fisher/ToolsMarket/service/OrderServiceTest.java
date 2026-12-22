@@ -19,6 +19,7 @@ import ru.fisher.ToolsMarket.exceptions.OrderNotFoundException;
 import ru.fisher.ToolsMarket.exceptions.OrderValidationException;
 import ru.fisher.ToolsMarket.exceptions.ProductUnavailableException;
 import ru.fisher.ToolsMarket.models.*;
+import ru.fisher.ToolsMarket.repository.UserDiscountRepository;
 
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -40,6 +41,8 @@ class OrderServiceTest {
     private CartService cartService;
     @Autowired
     private UserService userService;
+    @Autowired
+    private UserDiscountRepository userDiscountRepository;
     private User testUser;
     private Authentication originalAuthentication;
     @Autowired
@@ -55,6 +58,7 @@ class OrderServiceTest {
         jdbc.execute("TRUNCATE TABLE \"order\" RESTART IDENTITY CASCADE");
         jdbc.execute("TRUNCATE TABLE cart_item RESTART IDENTITY CASCADE");
         jdbc.execute("TRUNCATE TABLE cart RESTART IDENTITY CASCADE");
+        jdbc.execute("TRUNCATE TABLE user_discounts RESTART IDENTITY CASCADE");
         jdbc.execute("TRUNCATE TABLE product RESTART IDENTITY CASCADE");
         jdbc.execute("TRUNCATE TABLE users RESTART IDENTITY CASCADE");
     }
@@ -577,5 +581,32 @@ class OrderServiceTest {
 
         assertThat(order.getId()).isNotNull();
         assertThat(order.getOrderItems().size()).isEqualTo(1);
+    }
+
+    @Test
+    void createOrderAppliesDiscountToProductOnOrder() {
+        userDiscountRepository.save(UserDiscount.builder()
+                .userType(UserType.REGULAR)
+                .productType(ProductType.TOOL)
+                .discountPercentage(new BigDecimal("20"))
+                .active(true)
+                .createdAt(Instant.now())
+                .build());
+
+        Cart cart = cartService.getOrCreateCart(testUser.getId());
+        Product p = createAndSaveProduct("On order discount", BigDecimal.valueOf(1000));
+        p.setProductType(ProductType.TOOL);
+        p.setAvailability(ProductAvailability.ON_ORDER);
+        productService.saveEntity(p);
+        cartService.addProduct(cart.getId(), p.getId());
+
+        Order order = orderService.createOrder(cart.getId(), "");
+
+        assertEquals(1, order.getOrderItems().size());
+        OrderItem item = order.getOrderItems().stream().toList().getFirst();
+        assertThat(item.isHasDiscount()).isTrue();
+        assertThat(item.getDiscountPercentage()).isEqualByComparingTo("20");
+        assertThat(item.getUnitPrice()).isEqualByComparingTo("800.00");
+        assertThat(item.getSubtotal()).isEqualByComparingTo("800.00");
     }
 }

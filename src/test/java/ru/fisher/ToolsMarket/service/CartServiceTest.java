@@ -528,7 +528,7 @@ class CartServiceTest {
     }
 
     @Test
-    void cartDoesNotDiscountProductThatBecameOutOfStock() {
+    void cartAppliesDiscountToProductOnOrder() {
         userDiscountRepository.save(UserDiscount.builder()
                 .userType(UserType.REGULAR)
                 .productType(ProductType.TOOL)
@@ -537,7 +537,30 @@ class CartServiceTest {
                 .createdAt(Instant.now())
                 .build());
 
-        Product product = createAndSaveProduct("No-Discount-Out", new BigDecimal("1000.00"));
+        Product product = createAndSaveProduct("Discount-On-Order", new BigDecimal("1000.00"));
+        product.setAvailability(ProductAvailability.ON_ORDER);
+        productService.saveEntity(product);
+        Cart cart = cartService.getOrCreateCart(testUser.getId());
+        cartService.addProduct(cart.getId(), product.getId());
+
+        List<CartItemDto> items = cartService.getCartItems(cart.getId());
+
+        assertThat(items).hasSize(1);
+        assertThat(items.getFirst().getDiscountPercentage()).isEqualByComparingTo("20");
+        assertThat(items.getFirst().getTotalPriceWithDiscount()).isEqualByComparingTo("800.00");
+    }
+
+    @Test
+    void cartKeepsDiscountForProductThatBecameOutOfStock() {
+        userDiscountRepository.save(UserDiscount.builder()
+                .userType(UserType.REGULAR)
+                .productType(ProductType.TOOL)
+                .discountPercentage(new BigDecimal("20"))
+                .active(true)
+                .createdAt(Instant.now())
+                .build());
+
+        Product product = createAndSaveProduct("Discount-Out", new BigDecimal("1000.00"));
         Cart cart = cartService.getOrCreateCart(testUser.getId());
         cartService.addProduct(cart.getId(), product.getId());
         product.setAvailability(ProductAvailability.OUT_OF_STOCK);
@@ -546,7 +569,7 @@ class CartServiceTest {
         List<CartItemDto> items = cartService.getCartItems(cart.getId());
 
         assertThat(items).hasSize(1);
-        assertThat(items.getFirst().getDiscountPercentage()).isEqualByComparingTo(BigDecimal.ZERO);
-        assertThat(items.getFirst().getTotalPriceWithDiscount()).isEqualByComparingTo("1000.00");
+        assertThat(items.getFirst().getDiscountPercentage()).isEqualByComparingTo("20");
+        assertThat(items.getFirst().getTotalPriceWithDiscount()).isEqualByComparingTo("800.00");
     }
 }

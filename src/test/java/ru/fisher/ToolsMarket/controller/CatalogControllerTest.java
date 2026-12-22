@@ -15,9 +15,14 @@ import ru.fisher.ToolsMarket.PostgresTestConfig;
 import ru.fisher.ToolsMarket.models.Category;
 import ru.fisher.ToolsMarket.models.Product;
 import ru.fisher.ToolsMarket.models.ProductAvailability;
+import ru.fisher.ToolsMarket.models.ProductType;
+import ru.fisher.ToolsMarket.models.UserDiscount;
+import ru.fisher.ToolsMarket.models.UserType;
 import ru.fisher.ToolsMarket.repository.ProductRepository;
+import ru.fisher.ToolsMarket.repository.UserDiscountRepository;
 import ru.fisher.ToolsMarket.service.CategoryService;
 import ru.fisher.ToolsMarket.service.ProductService;
+import ru.fisher.ToolsMarket.service.UserService;
 
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -28,6 +33,7 @@ import java.util.UUID;
 
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.matchesPattern;
+import static org.hamcrest.Matchers.not;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -54,6 +60,12 @@ class CatalogControllerTest {
 
     @Autowired
     private ProductService productService;
+
+    @Autowired
+    private UserService userService;
+
+    @Autowired
+    private UserDiscountRepository userDiscountRepository;
 
     @Test
     void truncatedUrlRedirectsToCanonical() throws Exception {
@@ -331,6 +343,44 @@ class CatalogControllerTest {
     }
 
     @Test
+    @WithMockUser(username = "discount_user")
+    void categoryShowsDiscountForOutOfStockProduct() throws Exception {
+        createDiscountUser();
+        Category category = createCategory();
+        Product product = product("test_discount_out_of_stock_category");
+        product.setProductType(ProductType.TOOL);
+        product.setAvailability(ProductAvailability.OUT_OF_STOCK);
+        product.setPrice(new BigDecimal("100.00"));
+        product.setCategories(new HashSet<>(Set.of(category)));
+        productRepository.saveAndFlush(product);
+
+        mockMvc.perform(get("/category/" + category.getTitle()).with(csrf()))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("price-discounted")))
+                .andExpect(content().string(containsString("80 ₽")))
+                .andExpect(content().string(containsString("Нет в наличии")))
+                .andExpect(content().string(not(containsString("Последняя цена"))));
+    }
+
+    @Test
+    @WithMockUser(username = "discount_user")
+    void productPageShowsDiscountForOnOrderProduct() throws Exception {
+        createDiscountUser();
+        Product product = product("test_discount_on_order_product");
+        product.setProductType(ProductType.TOOL);
+        product.setAvailability(ProductAvailability.ON_ORDER);
+        product.setPrice(new BigDecimal("100.00"));
+        Product saved = productRepository.saveAndFlush(product);
+
+        mockMvc.perform(get("/product/" + saved.getTitle()).with(csrf()))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("price-discounted-lg")))
+                .andExpect(content().string(containsString("80 ₽")))
+                .andExpect(content().string(containsString("Под заказ")))
+                .andExpect(content().string(not(containsString("Последняя цена"))));
+    }
+
+    @Test
     @WithMockUser(roles = "ADMIN")
     void productPageShowsProminentLastPriceAndAlignedSku() throws Exception {
         Product product = product("test_out_of_stock_price");
@@ -345,6 +395,17 @@ class CatalogControllerTest {
                 .andExpect(content().string(matchesPattern(
                         "(?s).*<div class=\"text-muted small mt-2\">Артикул: SKU-LAST-123</div>.*")))
                 .andExpect(content().string(containsString("Нет в наличии")));
+    }
+
+    private void createDiscountUser() {
+        userService.createAdminUser("discount_user", "discount_user@example.com", "password");
+        userDiscountRepository.saveAndFlush(UserDiscount.builder()
+                .userType(UserType.REGULAR)
+                .productType(ProductType.TOOL)
+                .discountPercentage(new BigDecimal("20"))
+                .active(true)
+                .createdAt(Instant.now())
+                .build());
     }
 
     private Product product(String title) {
