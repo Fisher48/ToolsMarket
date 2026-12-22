@@ -162,6 +162,16 @@ class TemplateRenderTest {
     }
 
     @Test
+    void profileQuickActionsUseCompactSingleRowGrid() throws Exception {
+        mockMvc.perform(get("/profile").with(csrf()).with(auth("USER")))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("quick-actions-grid")))
+                .andExpect(content().string(containsString("quick-action-btn")))
+                .andExpect(content().string(containsString("Перейти в корзину")))
+                .andExpect(content().string(containsString("История всех заказов")));
+    }
+
+    @Test
     void authAndErrorPagesRenderWithSiteCss() throws Exception {
         assertRenders("/auth/login", "/css/site.css");
         assertRenders("/auth/register", "/css/site.css");
