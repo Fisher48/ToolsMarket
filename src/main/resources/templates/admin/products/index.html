@@ -18,9 +18,91 @@
             border-radius: 0.5rem;
             margin-bottom: 1.5rem;
         }
+        .products-table {
+            font-size: 0.875rem;
+        }
+        .products-table > :not(caption) > * > * {
+            padding: 0.45rem 0.5rem;
+            vertical-align: middle;
+        }
+        .products-table thead th {
+            white-space: nowrap;
+        }
+        .product-name-cell {
+            min-width: 220px;
+            max-width: 320px;
+        }
+        .product-name {
+            display: -webkit-box;
+            -webkit-line-clamp: 2;
+            -webkit-box-orient: vertical;
+            overflow: hidden;
+            font-weight: 600;
+            line-height: 1.25;
+        }
+        .product-slug {
+            display: block;
+            max-width: 280px;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+        .cell-nowrap {
+            white-space: nowrap;
+        }
+        .price-cell {
+            text-align: right;
+            white-space: nowrap;
+            font-variant-numeric: tabular-nums;
+        }
+        .status-cell {
+            min-width: 140px;
+        }
+        .type-cell {
+            max-width: 170px;
+        }
+        .category-badge {
+            display: inline-block;
+            max-width: 180px;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+            vertical-align: middle;
+        }
+        .author-cell {
+            min-width: 140px;
+            max-width: 190px;
+        }
+        .author-line {
+            display: block;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
         .table-actions {
             white-space: nowrap;
-            min-width: 130px;
+            width: 1%;
+            position: sticky;
+            right: 0;
+            background-color: var(--bs-body-bg);
+            box-shadow: -4px 0 6px -4px rgba(0, 0, 0, 0.12);
+            z-index: 1;
+        }
+        .table-actions-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 0.25rem;
+        }
+        .table-actions-grid form {
+            display: flex;
+            margin: 0;
+        }
+        .table-actions-grid .btn {
+            width: 100%;
+            padding: 0.2rem 0.4rem;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
         }
         .product-categories-trigger {
             cursor: pointer;
@@ -165,7 +247,7 @@
                     </form>
                     <div class="card-body">
                         <div class="table-responsive">
-                            <table class="table table-striped table-hover">
+                            <table class="table table-striped table-hover products-table">
                                 <thead>
                                 <tr>
                                     <th>
@@ -204,7 +286,6 @@
                                     </th>
 
                                     <th>Статус</th>
-                                    <th>Наличие</th>
                                     <th>Тип</th>
                                     <th>Категории</th>
 
@@ -212,47 +293,46 @@
                                         <a th:href="@{/admin/products(sort='createdAt,' + (${currentSort == 'createdAt,asc'} ? 'desc' : 'asc'),
                name=${param.name}, sku=${param.sku}, categoryId=${param.categoryId},
                active=${param.active}, availability=${param.availability}, minPrice=${param.minPrice}, maxPrice=${param.maxPrice})}">
-                                            Дата создания
+                                            Дата / автор
                                             <i th:if="${currentSort.startsWith('createdAt')}"
                                                th:class="${currentSort == 'createdAt,asc'} ? 'fas fa-sort-up' : 'fas fa-sort-down'"></i>
                                             <i th:unless="${currentSort.startsWith('createdAt')}" class="fas fa-sort text-muted"></i>
                                         </a>
                                     </th>
 
-                                    <th>Создал</th>
-                                    <th>Изменил</th>
                                     <th>Действия</th>
                                 </tr>
                                 </thead>
                                 <tbody>
                                 <tr th:each="product : ${productPage.content}">
-                                    <td th:text="${product.id}"></td>
+                                    <td class="text-muted small" th:text="${product.id}"></td>
 
-                                    <td>
-                                        <strong th:text="${product.name}"></strong>
-                                        <br>
-                                        <small class="text-muted"
+                                    <td class="product-name-cell">
+                                        <strong class="product-name d-block"
+                                                th:title="${product.name}"
+                                                th:text="${product.name}"></strong>
+                                        <small class="product-slug text-muted"
+                                               th:title="${product.title}"
                                                th:text="${product.title}"></small>
                                     </td>
 
-                                    <td th:text="${product.sku}"></td>
+                                    <td class="cell-nowrap" th:text="${product.sku}"></td>
 
-                                    <td th:text="${product.price + ' ₽'}"></td>
+                                    <td class="price-cell" th:text="${product.price + ' ₽'}"></td>
 
-                                    <td>
-        <span th:if="${product.active}"
-              class="badge bg-success">Активен</span>
-                                        <span th:unless="${product.active}"
-                                              class="badge bg-secondary">Неактивен</span>
+                                    <td class="status-cell">
+                                        <div class="d-flex flex-wrap gap-1">
+                                            <span th:if="${product.active}"
+                                                  class="badge bg-success">Активен</span>
+                                            <span th:unless="${product.active}"
+                                                  class="badge bg-secondary">Неактивен</span>
+                                            <span class="badge"
+                                                  th:classappend="${product.availability.name() == 'IN_STOCK' ? 'bg-success' : (product.availability.name() == 'ON_ORDER' ? 'bg-warning text-dark' : 'bg-secondary')}"
+                                                  th:text="${product.availability.displayName}">В наличии</span>
+                                        </div>
                                     </td>
 
-                                    <td>
-                                        <span class="badge"
-                                              th:classappend="${product.availability.name() == 'IN_STOCK' ? 'bg-success' : (product.availability.name() == 'ON_ORDER' ? 'bg-warning text-dark' : 'bg-secondary')}"
-                                              th:text="${product.availability.displayName}">В наличии</span>
-                                    </td>
-
-                                    <td>
+                                    <td class="type-cell">
                                         <div class="dropdown">
                                             <button type="button"
                                                     class="btn btn-sm btn-outline-secondary dropdown-toggle product-type-trigger"
@@ -280,71 +360,62 @@
                                         <th:block th:if="${product.categories != null and not product.categories.isEmpty()}">
                                             <button type="button"
                                                     th:each="category : ${product.categories}"
-                                                    class="badge bg-light text-dark me-1 border-0 product-categories-trigger"
-                                                    title="Изменить категорию"
+                                                    class="badge bg-light text-dark me-1 border-0 category-badge product-categories-trigger"
+                                                    th:title="${category + ' — изменить категорию'}"
                                                     th:attr="data-product-id=${product.id},data-product-name=${product.name}"
                                                     th:text="${category}">
                                             </button>
                                         </th:block>
                                         <button th:if="${product.categories == null or product.categories.isEmpty()}"
                                                 type="button"
-                                                class="badge bg-secondary border-0 product-categories-trigger"
+                                                class="badge bg-secondary border-0 category-badge product-categories-trigger"
                                                 title="Изменить категорию"
                                                 th:attr="data-product-id=${product.id},data-product-name=${product.name}">
                                             Без категории
                                         </button>
                                     </td>
 
-                                    <td th:text="${#temporals.format(product.createdAt, 'dd.MM.yyyy')}"></td>
-
-                                    <!-- Кто создал -->
-                                    <td>
-                                        <div class="user-badge">
-                                            <i class="bi bi-person-plus"></i>
+                                    <td class="author-cell">
+                                        <span class="cell-nowrap" th:text="${#temporals.format(product.createdAt, 'dd.MM.yyyy')}"></span>
+                                        <small class="text-muted author-line">
+                                            <i class="bi bi-person-plus" title="Создал"></i>
                                             <span th:if="${product.createdByUserName != null}"
-                                                  th:text="${product.createdByUserName}">
-                                            </span>
-                                            <span th:unless="${product.createdByUserName != null}"
-                                                  class="text-muted">—</span>
-                                        </div>
-                                    </td>
-
-                                    <!-- Кто изменил -->
-                                    <td>
-                                        <div class="user-badge">
-                                            <i class="bi bi-pencil"></i>
+                                                  th:text="${product.createdByUserName}"></span>
+                                            <span th:unless="${product.createdByUserName != null}">—</span>
+                                            <span> · </span>
+                                            <i class="bi bi-pencil" title="Изменил"></i>
                                             <span th:if="${product.updatedByUserName != null}"
-                                                  th:text="${product.updatedByUserName}">
-                                            </span>
-                                            <span th:unless="${product.updatedByUserName != null}"
-                                                  class="text-muted">—</span>
-                                        </div>
+                                                  th:text="${product.updatedByUserName}"></span>
+                                            <span th:unless="${product.updatedByUserName != null}">—</span>
+                                        </small>
                                     </td>
 
                                     <td class="table-actions">
-                                        <a th:href="@{/admin/products/{id}(id=${product.id})}"
-                                           class="btn btn-sm btn-outline-primary" title="Просмотр">
-                                            <i class="fas fa-eye"></i>
-                                        </a>
-                                        <a th:href="@{/admin/products/{id}/edit(id=${product.id})}"
-                                           class="btn btn-sm btn-outline-secondary" title="Редактировать">
-                                            <i class="fas fa-edit"></i>
-                                        </a>
+                                        <div class="table-actions-grid">
+                                            <a th:href="@{/admin/products/{id}(id=${product.id})}"
+                                               class="btn btn-sm btn-outline-primary" title="Просмотр">
+                                                <i class="fas fa-eye"></i>
+                                            </a>
+                                            <a th:href="@{/admin/products/{id}/edit(id=${product.id})}"
+                                               class="btn btn-sm btn-outline-secondary" title="Редактировать">
+                                                <i class="fas fa-edit"></i>
+                                            </a>
 
-                                        <!-- Новая кнопка характеристик -->
-                                        <a th:href="@{/admin/products/{id}/specifications(id=${product.id})}"
-                                           class="btn btn-sm btn-outline-info"
-                                           title="Характеристики">
-                                            <i class="fas fa-list-check"></i>
-                                        </a>
+                                            <!-- Новая кнопка характеристик -->
+                                            <a th:href="@{/admin/products/{id}/specifications(id=${product.id})}"
+                                               class="btn btn-sm btn-outline-info"
+                                               title="Характеристики">
+                                                <i class="fas fa-list-check"></i>
+                                            </a>
 
-                                        <form th:action="@{/admin/products/{id}/delete(id=${product.id})}"
-                                              method="post" class="d-inline"
-                                              onsubmit="return confirm('Вы уверены, что хотите удалить этот товар?');">
-                                            <button type="submit" class="btn btn-sm btn-outline-danger" title="Удалить">
-                                                <i class="fas fa-trash"></i>
-                                            </button>
-                                        </form>
+                                            <form th:action="@{/admin/products/{id}/delete(id=${product.id})}"
+                                                  method="post"
+                                                  onsubmit="return confirm('Вы уверены, что хотите удалить этот товар?');">
+                                                <button type="submit" class="btn btn-sm btn-outline-danger" title="Удалить">
+                                                    <i class="fas fa-trash"></i>
+                                                </button>
+                                            </form>
+                                        </div>
                                     </td>
                                 </tr>
                                 <tr th:if="${productPage.isEmpty()}">
@@ -368,9 +439,9 @@
                         <a class="page-link"
                            th:href="@{/admin/products(page=${productPage.number - 1},
                sort=${currentSort},
-               name=${param.name},
-               minPrice=${param.minPrice},
-               maxPrice=${param.maxPrice})}">
+               name=${param.name}, sku=${param.sku}, categoryId=${param.categoryId},
+               active=${param.active}, availability=${param.availability},
+               minPrice=${param.minPrice}, maxPrice=${param.maxPrice})}">
                             Назад
                         </a>
                     </li>
@@ -386,9 +457,9 @@
                         <a class="page-link"
                            th:href="@{/admin/products(page=${productPage.number + 1},
                sort=${currentSort},
-               name=${param.name},
-               minPrice=${param.minPrice},
-               maxPrice=${param.maxPrice})}">
+               name=${param.name}, sku=${param.sku}, categoryId=${param.categoryId},
+               active=${param.active}, availability=${param.availability},
+               minPrice=${param.minPrice}, maxPrice=${param.maxPrice})}">
                             Вперёд
                         </a>
                     </li>
