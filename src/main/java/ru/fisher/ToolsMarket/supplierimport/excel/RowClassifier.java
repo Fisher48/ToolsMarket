@@ -65,12 +65,12 @@ public class RowClassifier {
             ".{2,}(?:ый|ий|ой|ая|яя|ое|ее|ые|ие|ую|юю)");
 
     // ---------- Маршрутизация ----------
-    private static final Pattern HANSONNER_BRAND =
+    private static final Pattern HANSKONNER_BRAND =
             Pattern.compile("(?<![\\p{L}\\p{N}])(?:hanskonner|хансконнер|hans)(?![\\p{L}\\p{N}])",
                     Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
     private static final Pattern STURM_BRAND =
             Pattern.compile("(?<![\\p{L}\\p{N}])(?:sturm|энергомаш|союз)", Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
-    private static final Pattern HANSONNER_SKU = Pattern.compile("^HK\\d.*$", Pattern.CASE_INSENSITIVE);
+    private static final Pattern HANSKONNER_SKU = Pattern.compile("^HK\\d.*$", Pattern.CASE_INSENSITIVE);
     private static final Pattern STURM_SKU = Pattern.compile("^\\d{4}-\\d{2}-.+$", Pattern.CASE_INSENSITIVE);
     private static final Pattern STAVR_BRAND =
             Pattern.compile("(?<![\\p{L}\\p{N}])(?:stavr|ставр)(?![\\p{L}\\p{N}])", Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
@@ -277,8 +277,8 @@ public class RowClassifier {
 
     private Route detectRoute(String raw, String sku, String source) {
         String brandText = source == null ? raw : raw + " " + source;
-        if (HANSONNER_BRAND.matcher(brandText).find()) {
-            return Route.HANSONNER;
+        if (HANSKONNER_BRAND.matcher(brandText).find()) {
+            return Route.HANSKONNER;
         }
         if (STURM_BRAND.matcher(brandText).find()) {
             return Route.STURM;
@@ -305,8 +305,8 @@ public class RowClassifier {
             return Route.HOZTORG;
         }
         // Sub-бренды Sturm без слова «Sturm» в названии: артикулы HK… (Hanskonner) и NNNN-NN-… (Sturm)
-        if (sku != null && HANSONNER_SKU.matcher(sku).matches()) {
-            return Route.HANSONNER;
+        if (sku != null && HANSKONNER_SKU.matcher(sku).matches()) {
+            return Route.HANSKONNER;
         }
         if (sku != null && STURM_SKU.matcher(sku).matches()) {
             return Route.STURM;

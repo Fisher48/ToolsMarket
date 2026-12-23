@@ -201,7 +201,7 @@ public class SupplierNameResolver {
     }
 
     private static Set<String> allowedBrands(Route route, String nameText) {
-        if (route == Route.HANSONNER) {
+        if (route == Route.HANSKONNER) {
             return Set.of("hanskonner");
         }
         if (route == Route.STURM) {

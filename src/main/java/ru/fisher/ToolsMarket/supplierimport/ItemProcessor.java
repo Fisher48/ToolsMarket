@@ -206,7 +206,7 @@ public class ItemProcessor {
      */
     private ResolvedAttempt searchByResolvedName(RowCandidate row, ProductLookup.Existing existing,
                                                  BlockedSources blockedSources) throws IOException {
-        if (row.route() != Route.HANSONNER && row.route() != Route.STURM) {
+        if (row.route() != Route.HANSKONNER && row.route() != Route.STURM) {
             return new ResolvedAttempt(null, existing);
         }
         SupplierNameResolver.Resolution resolution;

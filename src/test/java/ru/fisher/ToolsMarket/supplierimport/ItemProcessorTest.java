@@ -1126,9 +1126,9 @@ class ItemProcessorTest {
 
     @Test
     void hanskonnerNullErrorInColumnBUsesNameAndFallsBackToLocalCatalog() throws IOException {
-        SupplierSource hans = source(Route.HANSONNER, "hanskonner.ru");
+        SupplierSource hans = source(Route.HANSKONNER, "hanskonner.ru");
         String url = "https://hanskonner.ru/?product=HSG9675";
-        when(nameResolver.resolve(eq(Route.HANSONNER), anyString()))
+        when(nameResolver.resolve(eq(Route.HANSKONNER), anyString()))
                 .thenReturn(SupplierNameResolver.Resolution.matched("HSG9675"));
         when(sturm.search(anyString())).thenReturn(List.of());
         when(hans.search("HSG9675")).thenReturn(List.of(new SearchHit("HSG9675", "Краскопульт", url,
@@ -1141,7 +1141,7 @@ class ItemProcessorTest {
 
         processorFor(nameResolver, sturm, hans).process(item, tree);
 
-        assertThat(item.getRoute()).isEqualTo(Route.HANSONNER);
+        assertThat(item.getRoute()).isEqualTo(Route.HANSKONNER);
         assertThat(item.getSourceSku()).isNull();
         assertThat(item.getStatus()).isEqualTo(ImportItemStatus.FOUND);
         assertThat(item.getSourceSite()).isEqualTo("hanskonner.ru");
@@ -1157,9 +1157,9 @@ class ItemProcessorTest {
 
     @Test
     void hanskonnerUsesSturmtoolsFirstWhenItHasResolvedSku() throws IOException {
-        SupplierSource hans = source(Route.HANSONNER, "hanskonner.ru");
+        SupplierSource hans = source(Route.HANSKONNER, "hanskonner.ru");
         String raw = "HSG9675 Краскопульт Hanskonner, 750Вт, 0-1200мл/мин";
-        when(nameResolver.resolve(eq(Route.HANSONNER), anyString()))
+        when(nameResolver.resolve(eq(Route.HANSKONNER), anyString()))
                 .thenReturn(SupplierNameResolver.Resolution.matched("HSG9675"));
         when(sturm.search("HSG9675")).thenReturn(List.of(hit("HSG9675", STURM_URL)));
         when(sturm.parse(STURM_URL)).thenReturn(product("sturmtools.ru", STURM_URL, "HSG9675", "6590"));
@@ -1167,7 +1167,7 @@ class ItemProcessorTest {
 
         processorFor(nameResolver, sturm, hans).process(item, tree);
 
-        assertThat(item.getRoute()).isEqualTo(Route.HANSONNER);
+        assertThat(item.getRoute()).isEqualTo(Route.HANSKONNER);
         assertThat(item.getSourceSite()).isEqualTo("sturmtools.ru");
         assertThat(item.getOfficialPrice()).isEqualByComparingTo("6590");
         assertThat(item.getDecision()).isEqualTo(ImportDecision.NEW);
@@ -1176,14 +1176,14 @@ class ItemProcessorTest {
 
     @Test
     void sturmtoolsCardForHanskonnerKeepsOfficialPriceWhenSourceUrlIsKnown() throws IOException {
-        SupplierSource hans = source(Route.HANSONNER, "hanskonner.ru");
+        SupplierSource hans = source(Route.HANSKONNER, "hanskonner.ru");
         String raw = "HSG9675 Краскопульт Hanskonner, 750Вт, 0-1200мл/мин";
         when(sturm.parse(STURM_URL)).thenReturn(product("sturmtools.ru", STURM_URL, "HSG9675", "6590"));
         ImportItem item = item(raw);
 
         processorFor(sturm, hans).processFromUrl(item, tree, STURM_URL);
 
-        assertThat(item.getRoute()).isEqualTo(Route.HANSONNER);
+        assertThat(item.getRoute()).isEqualTo(Route.HANSKONNER);
         assertThat(item.getOfficialPrice()).isEqualByComparingTo("6590");
         assertThat(item.getStatus()).isEqualTo(ImportItemStatus.FOUND);
     }
@@ -1213,7 +1213,7 @@ class ItemProcessorTest {
     @Test
     void resolvedSkuChecksExistingProductBeforeCreatingNew() throws IOException {
         String raw = "Краскопульт Hanskonner, 750Вт, 0-1200мл/мин";
-        when(nameResolver.resolve(eq(Route.HANSONNER), anyString()))
+        when(nameResolver.resolve(eq(Route.HANSKONNER), anyString()))
                 .thenReturn(SupplierNameResolver.Resolution.matched("HSG9675"));
         when(lookup.bySku("HSG9675")).thenReturn(Optional.of(
                 new ProductLookup.Existing(42L, "HSG9675", "Краскопульт", new BigDecimal("6590"), null)));

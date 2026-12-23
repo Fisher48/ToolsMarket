@@ -44,10 +44,10 @@ public class SupplierSources {
      * У Hanskonner сначала ищем на sturmtools.ru, затем на hanskonner.ru.
      */
     public List<SupplierSource> searchSources(Route route) {
-        if (route == Route.HANSONNER) {
+        if (route == Route.HANSKONNER) {
             List<SupplierSource> chain = new ArrayList<>();
             forRoute(Route.STURM).ifPresent(chain::add);
-            forRoute(Route.HANSONNER).ifPresent(chain::add);
+            forRoute(Route.HANSKONNER).ifPresent(chain::add);
             return chain;
         }
         return forRoute(route).map(List::of).orElse(sources);
@@ -64,7 +64,7 @@ public class SupplierSources {
         if (source.route() == route) {
             return true;
         }
-        return route == Route.HANSONNER && source.route() == Route.STURM;
+        return route == Route.HANSKONNER && source.route() == Route.STURM;
     }
 
     private static String hostOf(String url) {
