@@ -1026,4 +1026,35 @@ class ProductAdminControllerTest {
                 doc.selectFirst(".product-type-trigger .product-type-label").text());
         assertTrue(doc.select(".product-type-option.active").isEmpty());
     }
+
+    @Test
+    @WithMockUser(username = "testuser", roles = "ADMIN")
+    void index_ShouldRenderCompactTableWithMergedStatusAndAuthor() throws Exception {
+        ProductAdminDto dto = new ProductAdminDto(7L, "Перфоратор SDS-Plus", "perforator-sds-plus",
+                "PERF001", new BigDecimal("12999.00"), true, ProductAvailability.IN_STOCK, ProductType.TOOL,
+                List.of("Перфораторы"), List.of(1L), Instant.parse("2026-01-15T10:00:00Z"),
+                null, "Иван", null, "Пётр");
+        when(productService.search(any(), any(), any(), any(), any(), any(), any(), any()))
+                .thenReturn(new PageImpl<>(List.of(dto)));
+        when(categoryService.findAllCategories()).thenReturn(List.of());
+
+        String html = mockMvc.perform(get("/admin/products").with(csrf()))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+
+        org.jsoup.nodes.Document doc = org.jsoup.Jsoup.parse(html);
+        assertEquals(9, doc.select(".products-table thead th").size());
+        assertEquals("Перфоратор SDS-Plus",
+                doc.selectFirst(".product-name").text());
+        assertEquals("Перфоратор SDS-Plus",
+                doc.selectFirst(".product-name").attr("title"));
+        assertEquals("perforator-sds-plus",
+                doc.selectFirst(".product-slug").attr("title"));
+        assertEquals("Перфораторы — изменить категорию",
+                doc.selectFirst(".category-badge").attr("title"));
+        assertEquals(2, doc.select(".status-cell .badge").size());
+        String authorText = doc.selectFirst(".author-cell").text();
+        assertTrue(authorText.contains("Иван"));
+        assertTrue(authorText.contains("Пётр"));
+    }
 }
