@@ -139,7 +139,7 @@ class ProductAdminControllerTest {
     void index_ShouldReturnProductsPage() throws Exception {
         // Given
         ProductAdminDto dto = new ProductAdminDto(1L, "Test Product", "test-product",
-                "TEST001", new BigDecimal("999.99"), true, ProductAvailability.IN_STOCK, "Обычный",
+                "TEST001", new BigDecimal("999.99"), true, ProductAvailability.IN_STOCK, ProductType.OTHER,
                 List.of(), List.of(), Instant.now(), null, null, null, null);
         Page<ProductAdminDto> page = new PageImpl<>(List.of(dto));
 
@@ -894,5 +894,136 @@ class ProductAdminControllerTest {
                 .andExpect(jsonPath("$.remainingForeign").value(0));
 
         verify(attributeRemapService).remap(1L, 1L);
+    }
+
+    @Test
+    @WithMockUser(username = "testuser", roles = "ADMIN")
+    void getProductType_ShouldReturnCurrentType() throws Exception {
+        when(productService.findProductType(1L)).thenReturn(ProductType.TOOL);
+
+        mockMvc.perform(get("/admin/products/1/product-type")
+                        .with(csrf())
+                        .accept(MediaType.APPLICATION_JSON))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.productType").value("TOOL"));
+    }
+
+    @Test
+    @WithMockUser(username = "testuser", roles = "ADMIN")
+    void getProductType_WhenEmpty_ShouldReturnNull() throws Exception {
+        when(productService.findProductType(1L)).thenReturn(null);
+
+        mockMvc.perform(get("/admin/products/1/product-type")
+                        .with(csrf())
+                        .accept(MediaType.APPLICATION_JSON))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.productType").doesNotExist());
+    }
+
+    @Test
+    @WithMockUser(username = "testuser", roles = "ADMIN")
+    void updateProductType_ShouldSaveAndReturnType() throws Exception {
+        stubAdminUser();
+        when(productService.updateProductType(1L, ProductType.TOOL, 1L)).thenReturn(ProductType.TOOL);
+
+        mockMvc.perform(post("/admin/products/1/product-type")
+                        .with(csrf())
+                        .accept(MediaType.APPLICATION_JSON)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"productType\":\"TOOL\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.productType").value("TOOL"));
+
+        verify(productService).updateProductType(1L, ProductType.TOOL, 1L);
+    }
+
+    @Test
+    @WithMockUser(username = "testuser", roles = "ADMIN")
+    void updateProductType_WithEmptyValue_ShouldReturnBadRequestJson() throws Exception {
+        stubAdminUser();
+
+        mockMvc.perform(post("/admin/products/1/product-type")
+                        .with(csrf())
+                        .accept(MediaType.APPLICATION_JSON)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"productType\":\"\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("Тип товара обязателен"));
+
+        verify(productService, never()).updateProductType(any(), any(), any());
+    }
+
+    @Test
+    @WithMockUser(username = "testuser", roles = "ADMIN")
+    void updateProductType_WithUnknownValue_ShouldReturnBadRequestJson() throws Exception {
+        stubAdminUser();
+
+        mockMvc.perform(post("/admin/products/1/product-type")
+                        .with(csrf())
+                        .accept(MediaType.APPLICATION_JSON)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"productType\":\"NOPE\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("Неизвестный тип товара: NOPE"));
+
+        verify(productService, never()).updateProductType(any(), any(), any());
+    }
+
+    @Test
+    @WithMockUser(username = "testuser", roles = "ADMIN")
+    void updateProductType_WhenServiceRejects_ShouldReturnBadRequestJson() throws Exception {
+        stubAdminUser();
+        when(productService.updateProductType(1L, ProductType.TOOL, 1L))
+                .thenThrow(new ValidationException("Тип товара обязателен"));
+
+        mockMvc.perform(post("/admin/products/1/product-type")
+                        .with(csrf())
+                        .accept(MediaType.APPLICATION_JSON)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"productType\":\"TOOL\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("Тип товара обязателен"));
+    }
+
+    @Test
+    @WithMockUser(username = "testuser", roles = "ADMIN")
+    void index_ShouldPreselectCurrentProductType() throws Exception {
+        ProductAdminDto dto = new ProductAdminDto(1L, "Test Product", "test-product",
+                "TEST001", new BigDecimal("999.99"), true, ProductAvailability.IN_STOCK, ProductType.TOOL,
+                List.of(), List.of(), Instant.now(), null, null, null, null);
+        when(productService.search(any(), any(), any(), any(), any(), any(), any(), any()))
+                .thenReturn(new PageImpl<>(List.of(dto)));
+        when(categoryService.findAllCategories()).thenReturn(List.of());
+
+        String html = mockMvc.perform(get("/admin/products").with(csrf()))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+
+        org.jsoup.nodes.Document doc = org.jsoup.Jsoup.parse(html);
+        assertEquals(ProductType.TOOL.getDisplayName(),
+                doc.selectFirst(".product-type-trigger .product-type-label").text());
+        assertEquals("TOOL",
+                doc.selectFirst(".product-type-option.active").attr("data-product-type-code"));
+        assertEquals(ProductType.values().length, doc.select(".product-type-option").size());
+    }
+
+    @Test
+    @WithMockUser(username = "testuser", roles = "ADMIN")
+    void index_WithoutProductType_ShouldShowDisabledPlaceholder() throws Exception {
+        ProductAdminDto dto = new ProductAdminDto(1L, "Test Product", "test-product",
+                "TEST001", new BigDecimal("999.99"), true, ProductAvailability.IN_STOCK, null,
+                List.of(), List.of(), Instant.now(), null, null, null, null);
+        when(productService.search(any(), any(), any(), any(), any(), any(), any(), any()))
+                .thenReturn(new PageImpl<>(List.of(dto)));
+        when(categoryService.findAllCategories()).thenReturn(List.of());
+
+        String html = mockMvc.perform(get("/admin/products").with(csrf()))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+
+        org.jsoup.nodes.Document doc = org.jsoup.Jsoup.parse(html);
+        assertEquals("— не указан —",
+                doc.selectFirst(".product-type-trigger .product-type-label").text());
+        assertTrue(doc.select(".product-type-option.active").isEmpty());
     }
 }

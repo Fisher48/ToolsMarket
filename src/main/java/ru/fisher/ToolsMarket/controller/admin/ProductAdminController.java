@@ -23,6 +23,7 @@ import ru.fisher.ToolsMarket.dto.ImageOrderDto;
 import ru.fisher.ToolsMarket.dto.ParsedProductData;
 import ru.fisher.ToolsMarket.dto.ProductDTO.ProductAdminDto;
 import ru.fisher.ToolsMarket.dto.ProductDTO.ProductCategoryUpdateRequest;
+import ru.fisher.ToolsMarket.dto.ProductDTO.ProductTypeUpdateRequest;
 import ru.fisher.ToolsMarket.exceptions.DuplicateSkuException;
 import ru.fisher.ToolsMarket.exceptions.ValidationException;
 import ru.fisher.ToolsMarket.models.*;
@@ -82,6 +83,7 @@ public class ProductAdminController {
         model.addAttribute("productPage", productPage);
         model.addAttribute("currentSort", sort);
         model.addAttribute("availabilities", ProductAvailability.values());
+        model.addAttribute("allProductTypes", ProductType.values());
 
         // Сохраняем текущее состояние (URL + параметры) в сессию
         String queryString = request.getQueryString();
@@ -433,6 +435,43 @@ public class ProductAdminController {
             return uri.getRawQuery() == null ? path : path + "?" + uri.getRawQuery();
         } catch (IllegalArgumentException e) {
             return fallback;
+        }
+    }
+
+    @GetMapping("/{id}/product-type")
+    @ResponseBody
+    public ResponseEntity<Map<String, Object>> getProductType(@PathVariable Long id) {
+        ProductType productType = productService.findProductType(id);
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("productType", productType == null ? null : productType.name());
+        return ResponseEntity.ok(body);
+    }
+
+    @PostMapping("/{id}/product-type")
+    @ResponseBody
+    public ResponseEntity<Map<String, Object>> updateProductType(
+            @PathVariable Long id,
+            @RequestBody(required = false) ProductTypeUpdateRequest request,
+            @AuthenticationPrincipal UserDetails userDetails) {
+        Long currentUserId = requireCurrentUserId(userDetails);
+        try {
+            ProductType productType = parseProductType(request == null ? null : request.productType());
+            productService.updateProductType(id, productType, currentUserId);
+            return ResponseEntity.ok(Map.of("productType", productType.name()));
+        } catch (ValidationException e) {
+            return ResponseEntity.badRequest().body(Map.of("message", e.getMessage()));
+        }
+    }
+
+    private static ProductType parseProductType(String raw) {
+        if (raw == null || raw.isBlank()) {
+            throw new ValidationException("Тип товара обязателен");
+        }
+        String value = raw.trim().toUpperCase(Locale.ROOT);
+        try {
+            return ProductType.valueOf(value);
+        } catch (IllegalArgumentException e) {
+            throw new ValidationException("Неизвестный тип товара: " + raw.trim());
         }
     }
 

@@ -28,6 +28,14 @@
         .product-categories-trigger:hover {
             filter: brightness(0.95);
         }
+        .product-type-trigger .product-type-label {
+            display: inline-block;
+            max-width: 120px;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+            vertical-align: middle;
+        }
     </style>
 </head>
 <body>
@@ -244,7 +252,29 @@
                                               th:text="${product.availability.displayName}">В наличии</span>
                                     </td>
 
-                                    <td th:text="${product.productType}"></td>
+                                    <td>
+                                        <div class="dropdown">
+                                            <button type="button"
+                                                    class="btn btn-sm btn-outline-secondary dropdown-toggle product-type-trigger"
+                                                    data-bs-toggle="dropdown"
+                                                    data-bs-auto-close="true"
+                                                    aria-expanded="false"
+                                                    th:attr="data-product-id=${product.id},title=${product.productTypeCode == null ? 'Тип товара не указан' : product.productType}">
+                                                <span class="product-type-label"
+                                                      th:text="${product.productTypeCode == null ? '— не указан —' : product.productType}">—</span>
+                                            </button>
+                                            <ul class="dropdown-menu">
+                                                <li th:each="type : ${allProductTypes}">
+                                                    <button type="button"
+                                                            class="dropdown-item product-type-option"
+                                                            th:classappend="${product.productTypeCode == type.name()} ? 'active'"
+                                                            th:attr="data-product-id=${product.id},data-product-type-code=${type.name()},data-product-type-label=${type.displayName}"
+                                                            th:text="${type.displayName}">
+                                                    </button>
+                                                </li>
+                                            </ul>
+                                        </div>
+                                    </td>
 
                                     <td>
                                         <th:block th:if="${product.categories != null and not product.categories.isEmpty()}">
@@ -407,6 +437,8 @@
         </div>
     </div>
 </div>
+
+<div id="productTypeToast" class="alert d-none position-fixed top-0 end-0 m-3" style="z-index: 1090;"></div>
 
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/js/bootstrap.bundle.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/tom-select/dist/js/tom-select.complete.min.js"></script>
@@ -581,6 +613,106 @@
                 showError(e.message);
             } finally {
                 setBusy(false);
+            }
+        });
+    });
+</script>
+<script>
+    document.addEventListener('DOMContentLoaded', function () {
+        const toast = document.getElementById('productTypeToast');
+        const csrfToken = document.querySelector('meta[name="_csrf"]')?.content;
+        const csrfHeader = document.querySelector('meta[name="_csrf_header"]')?.content;
+        let toastTimer = null;
+
+        function showToast(message, isError) {
+            if (!toast) {
+                return;
+            }
+            toast.textContent = message;
+            toast.classList.remove('d-none', 'alert-success', 'alert-danger');
+            toast.classList.add(isError ? 'alert-danger' : 'alert-success');
+            clearTimeout(toastTimer);
+            toastTimer = setTimeout(function () {
+                toast.classList.add('d-none');
+            }, 3000);
+        }
+
+        if (window.bootstrap && bootstrap.Dropdown) {
+            document.querySelectorAll('.product-type-trigger').forEach(function (trigger) {
+                bootstrap.Dropdown.getOrCreateInstance(trigger, {
+                    popperConfig: function (defaultConfig) {
+                        return Object.assign({}, defaultConfig, {
+                            strategy: 'fixed',
+                            modifiers: (defaultConfig.modifiers || []).concat([
+                                {name: 'flip', options: {boundary: 'viewport'}}
+                            ])
+                        });
+                    }
+                });
+            });
+        }
+
+        document.addEventListener('click', async function (event) {
+            const option = event.target.closest('.product-type-option');
+            if (!option) {
+                return;
+            }
+            event.preventDefault();
+            const dropdown = option.closest('.dropdown');
+            const trigger = dropdown ? dropdown.querySelector('.product-type-trigger') : null;
+            if (!trigger || trigger.dataset.busy === '1') {
+                return;
+            }
+            const productId = option.dataset.productId;
+            const code = option.dataset.productTypeCode;
+            const label = option.dataset.productTypeLabel;
+            const headers = {
+                'Accept': 'application/json',
+                'Content-Type': 'application/json',
+                'X-Requested-With': 'XMLHttpRequest'
+            };
+            if (csrfToken && csrfHeader) {
+                headers[csrfHeader] = csrfToken;
+            }
+            trigger.dataset.busy = '1';
+            try {
+                const response = await fetch(`/admin/products/${productId}/product-type`, {
+                    method: 'POST',
+                    headers: headers,
+                    body: JSON.stringify({productType: code})
+                });
+                let data = {};
+                try {
+                    data = await response.json();
+                } catch (e) {
+                    data = {};
+                }
+                if (!response.ok) {
+                    throw new Error(data.message || data.error || 'Ошибка запроса');
+                }
+                const labelElement = trigger.querySelector('.product-type-label');
+                if (labelElement) {
+                    labelElement.textContent = label;
+                }
+                trigger.title = label;
+                dropdown.querySelectorAll('.product-type-option').forEach(function (item) {
+                    item.classList.toggle('active', item === option);
+                });
+                if (window.bootstrap && bootstrap.Dropdown) {
+                    bootstrap.Dropdown.getOrCreateInstance(trigger).hide();
+                }
+                const row = trigger.closest('tr');
+                if (row) {
+                    row.classList.add('table-success');
+                    setTimeout(function () {
+                        row.classList.remove('table-success');
+                    }, 1200);
+                }
+                showToast('Тип товара сохранён', false);
+            } catch (e) {
+                showToast(e.message || 'Не удалось сохранить тип товара', true);
+            } finally {
+                delete trigger.dataset.busy;
             }
         });
     });

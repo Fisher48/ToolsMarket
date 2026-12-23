@@ -188,7 +188,7 @@ public class ProductService {
                 product.getPrice(),
                 product.isActive(),
                 product.getAvailability(),
-                product.getProductType().getDisplayName(),
+                product.getProductType(),
                 categories,
                 categoryIds,
                 product.getCreatedAt(),
@@ -262,6 +262,27 @@ public class ProductService {
                 .map(Category::getId)
                 .sorted()
                 .toList();
+    }
+
+    @Transactional(readOnly = true)
+    public ProductType findProductType(Long productId) {
+        Product product = productRepository.findById(productId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Товар не найден"));
+        return product.getProductType();
+    }
+
+    @Transactional
+    public ProductType updateProductType(Long productId, ProductType productType, Long userId) {
+        if (productType == null) {
+            throw new ValidationException("Тип товара обязателен");
+        }
+        Product product = productRepository.findById(productId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Товар не найден"));
+        product.setProductType(productType);
+        product.setUpdatedByUserId(userId);
+        product.setUpdatedAt(Instant.now());
+        productRepository.saveAndFlush(product);
+        return productType;
     }
 
     @Transactional
