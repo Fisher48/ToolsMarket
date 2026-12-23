@@ -65,9 +65,13 @@ public class RowClassifier {
             ".{2,}(?:ый|ий|ой|ая|яя|ое|ее|ые|ие|ую|юю)");
 
     // ---------- Маршрутизация ----------
+    private static final Pattern HANSONNER_BRAND =
+            Pattern.compile("(?<![\\p{L}\\p{N}])(?:hanskonner|хансконнер|hans)(?![\\p{L}\\p{N}])",
+                    Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
     private static final Pattern STURM_BRAND =
-            Pattern.compile("(?<![\\p{L}\\p{N}])(?:sturm|hans|энергомаш|союз)", Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
-    private static final Pattern STURM_SKU = Pattern.compile("^(?:HK\\d.*|\\d{4}-\\d{2}-.+)$", Pattern.CASE_INSENSITIVE);
+            Pattern.compile("(?<![\\p{L}\\p{N}])(?:sturm|энергомаш|союз)", Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
+    private static final Pattern HANSONNER_SKU = Pattern.compile("^HK\\d.*$", Pattern.CASE_INSENSITIVE);
+    private static final Pattern STURM_SKU = Pattern.compile("^\\d{4}-\\d{2}-.+$", Pattern.CASE_INSENSITIVE);
     private static final Pattern STAVR_BRAND =
             Pattern.compile("(?<![\\p{L}\\p{N}])(?:stavr|ставр)(?![\\p{L}\\p{N}])", Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
     // Бренд TEH отдельным словом, латиницей или кириллицей: «ВАРТЕХ» и «Сибртех» — другие бренды.
@@ -118,6 +122,9 @@ public class RowClassifier {
     public RowCandidate classify(int rowNum, String text, String sourceSku, boolean sourceSkuIsModel) {
         String raw = text == null ? "" : text.trim();
         String sourceRaw = sourceSku == null || sourceSku.isBlank() ? null : sourceSku.trim();
+        if (ExcelErrors.isError(sourceRaw)) {
+            sourceRaw = null;
+        }
         String source = BrandWords.strip(sourceRaw);
         String[] tokens = raw.isEmpty() ? new String[0] : raw.split("\\s+");
 
@@ -270,6 +277,9 @@ public class RowClassifier {
 
     private Route detectRoute(String raw, String sku, String source) {
         String brandText = source == null ? raw : raw + " " + source;
+        if (HANSONNER_BRAND.matcher(brandText).find()) {
+            return Route.HANSONNER;
+        }
         if (STURM_BRAND.matcher(brandText).find()) {
             return Route.STURM;
         }
@@ -294,7 +304,10 @@ public class RowClassifier {
         if (HOZTORG_BRAND.matcher(brandText).find()) {
             return Route.HOZTORG;
         }
-        // Sub-бренды Sturm без слова «Sturm» в названии: артикулы HK… и NNNN-NN-…
+        // Sub-бренды Sturm без слова «Sturm» в названии: артикулы HK… (Hanskonner) и NNNN-NN-… (Sturm)
+        if (sku != null && HANSONNER_SKU.matcher(sku).matches()) {
+            return Route.HANSONNER;
+        }
         if (sku != null && STURM_SKU.matcher(sku).matches()) {
             return Route.STURM;
         }

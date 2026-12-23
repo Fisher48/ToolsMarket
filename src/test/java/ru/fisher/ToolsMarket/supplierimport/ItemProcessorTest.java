@@ -37,6 +37,7 @@ class ItemProcessorTest {
 
     private SupplierSource sturm;
     private SupplierSource stavr;
+    private SupplierNameResolver nameResolver;
     private ProductLookup lookup;
     private ItemProcessor processor;
     private CategoryTree tree;
@@ -67,7 +68,11 @@ class ItemProcessorTest {
     }
 
     private ItemProcessor processorFor(SupplierSource... sources) {
-        return new ItemProcessor(new RowClassifier(), new SupplierSources(List.of(sources)), lookup,
+        return processorFor(mock(SupplierNameResolver.class), sources);
+    }
+
+    private ItemProcessor processorFor(SupplierNameResolver resolver, SupplierSource... sources) {
+        return new ItemProcessor(new RowClassifier(), new SupplierSources(List.of(sources)), resolver, lookup,
                 new PricePolicy(5, 5), new SpecNormalizer(), new CategoryResolver(), 1);
     }
 
@@ -95,11 +100,12 @@ class ItemProcessorTest {
     void setUp() throws IOException {
         sturm = source(Route.STURM, "sturmtools.ru");
         stavr = source(Route.STAVR, "stavr-tools.ru");
+        nameResolver = mock(SupplierNameResolver.class);
         lookup = mock(ProductLookup.class);
         when(lookup.bySku(anyString())).thenReturn(Optional.empty());
         when(lookup.bySourceUrl(anyString())).thenReturn(Optional.empty());
-        processor = new ItemProcessor(new RowClassifier(), new SupplierSources(List.of(sturm, stavr)), lookup,
-                new PricePolicy(5, 5), new SpecNormalizer(), new CategoryResolver(), 1);
+        processor = new ItemProcessor(new RowClassifier(), new SupplierSources(List.of(sturm, stavr)), nameResolver,
+                lookup, new PricePolicy(5, 5), new SpecNormalizer(), new CategoryResolver(), 1);
         tree = new CategoryTree(List.of(
                 new CategoryNode(7, "Ручной инструмент", null, 0),
                 new CategoryNode(106, "Слесарный инструмент", 7L, 0),
@@ -1114,5 +1120,111 @@ class ItemProcessorTest {
         assertThat(item.isApproved()).isFalse();
         assertThat(item.getMessage()).isNull();
         assertThat(item.getCategoryProposal()).isNull();
+    }
+
+    // ---------- Hanskonner и поиск SKU по названию в фиде ----------
+
+    @Test
+    void hanskonnerNullErrorInColumnBUsesNameAndFallsBackToLocalCatalog() throws IOException {
+        SupplierSource hans = source(Route.HANSONNER, "hanskonner.ru");
+        String url = "https://hanskonner.ru/?product=HSG9675";
+        when(nameResolver.resolve(eq(Route.HANSONNER), anyString()))
+                .thenReturn(SupplierNameResolver.Resolution.matched("HSG9675"));
+        when(sturm.search(anyString())).thenReturn(List.of());
+        when(hans.search("HSG9675")).thenReturn(List.of(new SearchHit("HSG9675", "Краскопульт", url,
+                new BigDecimal("6590"))));
+        when(hans.parse(url)).thenReturn(new SupplierProduct("hanskonner.ru", url,
+                "Краскопульт Hanskonner, 750Вт", "HSG9675", new BigDecimal("6590"),
+                List.of("Электроинструмент", "Краскопульты электрические"),
+                List.of(new RawSpec("Мощность, Вт", "750")), List.of(), "<p>Описание</p>"));
+        ImportItem item = item("Краскопульт Hanskonner, 750Вт, 0-1200мл/мин", "#NULL!", false);
+
+        processorFor(nameResolver, sturm, hans).process(item, tree);
+
+        assertThat(item.getRoute()).isEqualTo(Route.HANSONNER);
+        assertThat(item.getSourceSku()).isNull();
+        assertThat(item.getStatus()).isEqualTo(ImportItemStatus.FOUND);
+        assertThat(item.getSourceSite()).isEqualTo("hanskonner.ru");
+        assertThat(item.getSourceUrl()).isEqualTo(url);
+        assertThat(item.getFinalPrice()).isEqualByComparingTo("6590");
+        assertThat(item.getOfficialPrice()).isEqualByComparingTo("6590");
+        assertThat(item.getDecision()).isEqualTo(ImportDecision.NEW_NEEDS_APPROVAL);
+        assertThat(item.getMessage()).contains("Сопоставлено по названию");
+        verify(sturm).search("HSG9675");
+        verify(hans).search("HSG9675");
+        verify(sturm, never()).search("#NULL!");
+    }
+
+    @Test
+    void hanskonnerUsesSturmtoolsFirstWhenItHasResolvedSku() throws IOException {
+        SupplierSource hans = source(Route.HANSONNER, "hanskonner.ru");
+        String raw = "HSG9675 Краскопульт Hanskonner, 750Вт, 0-1200мл/мин";
+        when(nameResolver.resolve(eq(Route.HANSONNER), anyString()))
+                .thenReturn(SupplierNameResolver.Resolution.matched("HSG9675"));
+        when(sturm.search("HSG9675")).thenReturn(List.of(hit("HSG9675", STURM_URL)));
+        when(sturm.parse(STURM_URL)).thenReturn(product("sturmtools.ru", STURM_URL, "HSG9675", "6590"));
+        ImportItem item = item(raw);
+
+        processorFor(nameResolver, sturm, hans).process(item, tree);
+
+        assertThat(item.getRoute()).isEqualTo(Route.HANSONNER);
+        assertThat(item.getSourceSite()).isEqualTo("sturmtools.ru");
+        assertThat(item.getOfficialPrice()).isEqualByComparingTo("6590");
+        assertThat(item.getDecision()).isEqualTo(ImportDecision.NEW);
+        verify(hans, never()).search(anyString());
+    }
+
+    @Test
+    void sturmtoolsCardForHanskonnerKeepsOfficialPriceWhenSourceUrlIsKnown() throws IOException {
+        SupplierSource hans = source(Route.HANSONNER, "hanskonner.ru");
+        String raw = "HSG9675 Краскопульт Hanskonner, 750Вт, 0-1200мл/мин";
+        when(sturm.parse(STURM_URL)).thenReturn(product("sturmtools.ru", STURM_URL, "HSG9675", "6590"));
+        ImportItem item = item(raw);
+
+        processorFor(sturm, hans).processFromUrl(item, tree, STURM_URL);
+
+        assertThat(item.getRoute()).isEqualTo(Route.HANSONNER);
+        assertThat(item.getOfficialPrice()).isEqualByComparingTo("6590");
+        assertThat(item.getStatus()).isEqualTo(ImportItemStatus.FOUND);
+    }
+
+    @Test
+    void sturmRowWithoutSkuResolvesSkuFromFeedAndSearchesSturmtools() throws IOException {
+        String raw = "Щиток защитный лицевой экран прозр. полистирол ПРОМО Sturm!";
+        when(nameResolver.resolve(eq(Route.STURM), anyString()))
+                .thenReturn(SupplierNameResolver.Resolution.matched("FSP-12-3 RUS"));
+        when(sturm.search(anyString())).thenReturn(List.of());
+        when(sturm.search("FSP-12-3 RUS")).thenReturn(List.of(
+                new SearchHit("FSP-12-3 RUS", "Щиток защитный", STURM_URL, new BigDecimal("423"))));
+        when(sturm.parse(STURM_URL)).thenReturn(product("sturmtools.ru", STURM_URL, "FSP-12-3 RUS", "423"));
+        ImportItem item = item(raw, "#NULL!", false);
+
+        processor.process(item, tree);
+
+        assertThat(item.getRoute()).isEqualTo(Route.STURM);
+        assertThat(item.getStatus()).isEqualTo(ImportItemStatus.FOUND);
+        assertThat(item.getFinalPrice()).isEqualByComparingTo("423");
+        assertThat(item.getOfficialPrice()).isEqualByComparingTo("423");
+        assertThat(item.getDecision()).isEqualTo(ImportDecision.NEW_NEEDS_APPROVAL);
+        assertThat(item.getMessage()).contains("Сопоставлено по названию");
+        verify(sturm).search("FSP-12-3 RUS");
+    }
+
+    @Test
+    void resolvedSkuChecksExistingProductBeforeCreatingNew() throws IOException {
+        String raw = "Краскопульт Hanskonner, 750Вт, 0-1200мл/мин";
+        when(nameResolver.resolve(eq(Route.HANSONNER), anyString()))
+                .thenReturn(SupplierNameResolver.Resolution.matched("HSG9675"));
+        when(lookup.bySku("HSG9675")).thenReturn(Optional.of(
+                new ProductLookup.Existing(42L, "HSG9675", "Краскопульт", new BigDecimal("6590"), null)));
+        when(sturm.search("HSG9675")).thenReturn(List.of(hit("HSG9675", STURM_URL)));
+        when(sturm.parse(STURM_URL)).thenReturn(product("sturmtools.ru", STURM_URL, "HSG9675", "6590"));
+        ImportItem item = item(raw, "#NULL!", false);
+
+        processorFor(nameResolver, sturm).process(item, tree);
+
+        assertThat(item.getProductId()).isEqualTo(42L);
+        assertThat(item.getDecision()).isEqualTo(ImportDecision.NEEDS_APPROVAL);
+        verify(lookup).bySku("HSG9675");
     }
 }

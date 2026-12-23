@@ -105,16 +105,36 @@ class RowClassifierTest {
     @Test
     void routesSturmBrands() {
         assertThat(classify("DM2016CE Миксер Sturm!").route()).isEqualTo(Route.STURM);
-        assertThat(classify("HRH0926AVS Перфоратор SDS Plus Hanskonner").route()).isEqualTo(Route.STURM);
         assertThat(classify("1010-22-FB0600C Слесарный молоток,ЗАЩИТА ОТ РАСКОЛА, 600гр,СОЮЗ").route())
                 .isEqualTo(Route.STURM);
     }
 
     @Test
-    void routesSturmSubBrandBySkuWhenBrandWordIsMissing() {
-        assertThat(classify("HK1045-19-1/2X10 Головка торцевая 1/2").route()).isEqualTo(Route.STURM);   // синтетика
+    void routesHanskonnerBrandAndSkuSeparatelyFromSturm() {
+        assertThat(classify("HRH0926AVS Перфоратор SDS Plus Hanskonner").route()).isEqualTo(Route.HANSONNER);
+        assertThat(classify("Дрель электрическая Хансконнер, 700Вт").route()).isEqualTo(Route.HANSONNER);
+        assertThat(classify("HK1045-19-1/2X10 Головка торцевая 1/2").route()).isEqualTo(Route.HANSONNER);
         assertThat(classify("1040-02-PH2-100C Отвертка крестовая эргономичная рукоятка").route())
                 .isEqualTo(Route.STURM);
+    }
+
+    @Test
+    void ignoresExcelErrorInColumnB() {
+        RowCandidate c = classifier.classify(1, "Краскопульт Hanskonner, 750Вт", "#NULL!", false);
+
+        assertThat(c.route()).isEqualTo(Route.HANSONNER);
+        assertThat(c.sourceSku()).isNull();
+        assertThat(c.skuCandidate()).isNull();
+        assertThat(c.modelCandidates()).isEmpty();
+    }
+
+    @Test
+    void ignoresStoredExcelErrorModelInColumnB() {
+        RowCandidate c = classifier.classify(1, "Краскопульт Hanskonner, 750Вт", "#NULL!", true);
+
+        assertThat(c.sourceSku()).isNull();
+        assertThat(c.skuCandidate()).isNull();
+        assertThat(c.modelCandidates()).isEmpty();
     }
 
     @Test
