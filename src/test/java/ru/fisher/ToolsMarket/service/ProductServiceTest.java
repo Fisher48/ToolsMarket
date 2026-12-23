@@ -11,6 +11,7 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.test.context.ContextConfiguration;
+import org.springframework.web.server.ResponseStatusException;
 import ru.fisher.ToolsMarket.PostgresTestConfig;
 import ru.fisher.ToolsMarket.dto.ProductDTO.ProductAdminDto;
 import ru.fisher.ToolsMarket.dto.ProductDTO.ProductCreateDto;
@@ -20,6 +21,7 @@ import ru.fisher.ToolsMarket.exceptions.ValidationException;
 import ru.fisher.ToolsMarket.mapper.ProductMapperService;
 import ru.fisher.ToolsMarket.models.Category;
 import ru.fisher.ToolsMarket.models.Product;
+import ru.fisher.ToolsMarket.models.ProductType;
 import ru.fisher.ToolsMarket.repository.CategoryRepository;
 import ru.fisher.ToolsMarket.repository.ProductRepository;
 
@@ -315,5 +317,70 @@ class ProductServiceTest {
         when(productRepository.findById(1L)).thenReturn(Optional.of(product));
 
         assertEquals(List.of(1L), productService.findCategoryIds(1L));
+    }
+
+    @Test
+    void updateProductType_ShouldSaveTypeAndAuditFields() {
+        Product product = Product.builder()
+                .id(1L)
+                .name("Дрель PRO")
+                .productType(ProductType.OTHER)
+                .build();
+        when(productRepository.findById(1L)).thenReturn(Optional.of(product));
+
+        ProductType result = productService.updateProductType(1L, ProductType.TOOL, 5L);
+
+        assertEquals(ProductType.TOOL, result);
+        assertEquals(ProductType.TOOL, product.getProductType());
+        assertEquals(5L, product.getUpdatedByUserId());
+        assertNotNull(product.getUpdatedAt());
+        verify(productRepository).saveAndFlush(product);
+    }
+
+    @Test
+    void updateProductType_WithNull_ShouldThrowValidationException() {
+        ValidationException exception = assertThrows(ValidationException.class,
+                () -> productService.updateProductType(1L, null, 5L));
+
+        assertEquals("Тип товара обязателен", exception.getMessage());
+        verify(productRepository, never()).findById(any());
+        verify(productRepository, never()).saveAndFlush(any());
+    }
+
+    @Test
+    void updateProductType_WithUnknownProduct_ShouldThrowNotFound() {
+        when(productRepository.findById(99L)).thenReturn(Optional.empty());
+
+        ResponseStatusException exception = assertThrows(ResponseStatusException.class,
+                () -> productService.updateProductType(99L, ProductType.TOOL, 5L));
+
+        assertEquals(404, exception.getStatusCode().value());
+        verify(productRepository, never()).saveAndFlush(any());
+    }
+
+    @Test
+    void findProductType_ShouldReturnCurrentType() {
+        Product product = Product.builder().id(1L).name("Дрель PRO").productType(ProductType.ZUBR).build();
+        when(productRepository.findById(1L)).thenReturn(Optional.of(product));
+
+        assertEquals(ProductType.ZUBR, productService.findProductType(1L));
+    }
+
+    @Test
+    void search_WithNullProductType_ShouldShowDashInsteadOfNpe() {
+        Product product = Product.builder()
+                .id(1L)
+                .name("Дрель PRO")
+                .productType(null)
+                .categories(Set.of())
+                .build();
+        when(productRepository.findAll(any(Specification.class), any(Pageable.class)))
+                .thenReturn(new PageImpl<>(List.of(product)));
+
+        Page<ProductAdminDto> result = productService.search(
+                null, null, null, null, null, null, null, PageRequest.of(0, 10));
+
+        assertEquals(1, result.getContent().size());
+        assertEquals("—", result.getContent().get(0).getProductType());
     }
 }

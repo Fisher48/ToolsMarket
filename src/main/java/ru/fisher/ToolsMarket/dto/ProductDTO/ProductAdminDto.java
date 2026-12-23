@@ -3,6 +3,7 @@ package ru.fisher.ToolsMarket.dto.ProductDTO;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
 import ru.fisher.ToolsMarket.models.ProductAvailability;
+import ru.fisher.ToolsMarket.models.ProductType;
 
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -18,7 +19,7 @@ public class ProductAdminDto {
     private BigDecimal price;
     private boolean active;
     private ProductAvailability availability;
-    private String productType;
+    private ProductType productType;
     private List<String> categories;
     private List<Long> categoryIds;
     private Instant createdAt;
@@ -30,6 +31,10 @@ public class ProductAdminDto {
     private String updatedByUserName;
 
     public String getProductType() {
-        return productType != null ? productType : "—";
+        return productType != null ? productType.getDisplayName() : "—";
+    }
+
+    public String getProductTypeCode() {
+        return productType != null ? productType.name() : null;
     }
 }
