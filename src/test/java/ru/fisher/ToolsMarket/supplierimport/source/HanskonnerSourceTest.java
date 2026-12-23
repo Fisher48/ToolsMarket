@@ -16,7 +16,7 @@ class HanskonnerSourceTest {
 
     @Test
     void declaresHanskonnerRouteAndSite() {
-        assertThat(source.route()).isEqualTo(Route.HANSONNER);
+        assertThat(source.route()).isEqualTo(Route.HANSKONNER);
         assertThat(source.site()).isEqualTo("hanskonner.ru");
     }
 

@@ -19,11 +19,11 @@ class SupplierNameResolverTest {
 
     @Test
     void resolvesHanskonnerExamplesByExactTitle() throws IOException {
-        assertThat(sku(Route.HANSONNER, "Краскопульт Hanskonner, 750Вт, 0-1200мл/мин, 100DIN/сек, МАЛОШУМНЫЙ, шнур 4м"))
+        assertThat(sku(Route.HANSKONNER, "Краскопульт Hanskonner, 750Вт, 0-1200мл/мин, 100DIN/сек, МАЛОШУМНЫЙ, шнур 4м"))
                 .isEqualTo("HSG9675");
-        assertThat(sku(Route.HANSONNER, "Сварочный полуавтомат MIG//MMA/Lift TIG 140 А, Hanskonner"))
+        assertThat(sku(Route.HANSKONNER, "Сварочный полуавтомат MIG//MMA/Lift TIG 140 А, Hanskonner"))
                 .isEqualTo("HWM240T");
-        assertThat(sku(Route.HANSONNER, "УШМ Hanskonner, 125мм, 1100Вт, 11000 об/мин, суперфланец, быстрозаж.кожух"))
+        assertThat(sku(Route.HANSKONNER, "УШМ Hanskonner, 125мм, 1100Вт, 11000 об/мин, суперфланец, быстрозаж.кожух"))
                 .isEqualTo("HAG1011");
     }
 
@@ -43,7 +43,7 @@ class SupplierNameResolverTest {
     void brandFilterKeepsPlacesSeparate() throws IOException {
         SupplierNameResolver.Resolution sturm = resolver.resolve(Route.STURM,
                 "Краскопульт Hanskonner, 750Вт, 0-1200мл/мин, 100DIN/сек, МАЛОШУМНЫЙ, шнур 4м");
-        SupplierNameResolver.Resolution hans = resolver.resolve(Route.HANSONNER,
+        SupplierNameResolver.Resolution hans = resolver.resolve(Route.HANSKONNER,
                 "Кувалда 1000г которая никогда НЕ ТЕРЯЕТ ГОЛОВУ (ОБРАТ.КЛИН,обрез.фибер.рук),Sturm!");
 
         assertThat(sturm.unique()).isFalse();
@@ -54,7 +54,7 @@ class SupplierNameResolverTest {
 
     @Test
     void identicalAliasesMakeResolutionAmbiguous() throws IOException {
-        SupplierNameResolver.Resolution resolution = resolver.resolve(Route.HANSONNER,
+        SupplierNameResolver.Resolution resolution = resolver.resolve(Route.HANSKONNER,
                 "УШМ Hanskonner, 125мм, 1100Вт, 4000-10000об/мин, конст эл-ка, черт, mod T");
 
         assertThat(resolution.unique()).isFalse();
@@ -64,7 +64,7 @@ class SupplierNameResolverTest {
 
     @Test
     void normalizesPunctuationSpacingAndCase() throws IOException {
-        assertThat(sku(Route.HANSONNER,
+        assertThat(sku(Route.HANSKONNER,
                 "  краскопульт hanskonner 750вт 0 1200мл/мин 100DIN/сек малошумный шнур 4м "))
                 .isEqualTo("HSG9675");
         assertThat(sku(Route.STURM,
@@ -74,7 +74,7 @@ class SupplierNameResolverTest {
 
     @Test
     void numericMismatchIsNotMatched() throws IOException {
-        SupplierNameResolver.Resolution resolution = resolver.resolve(Route.HANSONNER,
+        SupplierNameResolver.Resolution resolution = resolver.resolve(Route.HANSKONNER,
                 "УШМ Hanskonner, 125мм, 1100Вт, 13000 об/мин, суперфланец, быстрозаж.кожух");
 
         assertThat(resolution.unique()).isFalse();
