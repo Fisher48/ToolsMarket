@@ -49,6 +49,13 @@ public class PoliteHttpClient {
         return execute(url, false, 0, UnaryOperator.identity()).parse();
     }
 
+    /** Текст ответа (JSON/JS/HTML) с увеличенным лимитом тела: стандартный лимит Jsoup — 2 МБ. */
+    public String getText(String url, int maxBytes) throws IOException {
+        return execute(url, false, maxBytes, connection -> connection
+                .ignoreContentType(true)
+                .maxBodySize(maxBytes)).body();
+    }
+
     /** POST формы (application/x-www-form-urlencoded) как AJAX-запрос; возвращает тело ответа как текст. */
     public String postForm(String url, Map<String, String> form, String referer) throws IOException {
         return execute(url, false, 0, connection -> connection

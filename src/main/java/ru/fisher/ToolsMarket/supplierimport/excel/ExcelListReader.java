@@ -107,13 +107,13 @@ public class ExcelListReader {
     /** B: убираем подпись «Артикул», хвост «rus», лишние пробелы и ограничиваем длину. */
     static String normalizeSourceSku(String raw) {
         String text = normalize(raw);
-        if (text.isEmpty()) {
+        if (text.isEmpty() || ExcelErrors.isError(text)) {
             return null;
         }
         text = SKU_PREFIX.matcher(text).replaceFirst("");
         text = text.replaceFirst("(?i)\\s+rus\\s*$", "").trim();
         text = text.replaceAll("^[,;:]+|[,;:]+$", "").trim();
-        if (text.isEmpty()) {
+        if (text.isEmpty() || ExcelErrors.isError(text)) {
             return null;
         }
         return text.length() > MAX_SKU_LENGTH ? text.substring(0, MAX_SKU_LENGTH) : text;

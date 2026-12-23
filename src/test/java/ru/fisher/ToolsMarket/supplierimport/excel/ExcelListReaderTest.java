@@ -93,6 +93,22 @@ class ExcelListReaderTest {
     }
 
     @Test
+    void dropsExcelErrorsInColumnB() throws IOException {
+        byte[] file = workbook(sheet -> {
+            put(sheet, 0, "Позиция 1", "#NULL!");
+            put(sheet, 1, "Позиция 2", "#N/A");
+            put(sheet, 2, "Позиция 3", "#REF!");
+            put(sheet, 3, "Позиция 4", "#DIV/0!");
+            put(sheet, 4, "Позиция 5", "HK1045-01-1/2");
+        });
+
+        List<ExcelRow> rows = reader.read(new ByteArrayInputStream(file));
+
+        assertThat(rows).extracting(ExcelRow::sourceSku)
+                .containsExactly(null, null, null, null, "HK1045-01-1/2");
+    }
+
+    @Test
     void skipsHeaderButKeepsShortNumericRow() throws IOException {
         byte[] file = workbook(sheet -> {
             put(sheet, 0, "Номенклатура", "Артикул");

@@ -34,4 +34,10 @@ public record RowCandidate(
     public boolean skipped() {
         return status == ImportItemStatus.SKIPPED || status == ImportItemStatus.SKIPPED_PART;
     }
+
+    /** Копия строки с артикулом, найденным по названию в фиде поставщика. */
+    public RowCandidate withSku(String sku) {
+        return new RowCandidate(rowNum, rawText, sku, List.of(), nameText, route, status,
+                sourceSku, sourceSkuIsModel);
+    }
 }

@@ -6,6 +6,7 @@ package ru.fisher.ToolsMarket.supplierimport.model;
  */
 public enum Route {
     STURM,
+    HANSONNER,
     STAVR,
     TEH,
     KRATON,

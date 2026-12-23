@@ -70,7 +70,8 @@ class AllProductsStatsTest {
                 + ", маршруты " + byRoute + ", отчёт: " + REPORT);
 
         assertThat(all.size()).isGreaterThan(2000);
-        assertThat(byRoute.get(Route.STURM)).isGreaterThan(1000);
+        assertThat(byRoute.get(Route.STURM)).isGreaterThan(700);
+        assertThat(byRoute.get(Route.HANSONNER)).isGreaterThan(100);
         assertThat(byStatus.get(ImportItemStatus.SKIPPED)).isPositive();
     }
 }

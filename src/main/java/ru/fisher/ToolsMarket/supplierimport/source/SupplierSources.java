@@ -4,6 +4,7 @@ import org.springframework.stereotype.Component;
 import ru.fisher.ToolsMarket.supplierimport.model.Route;
 
 import java.net.URI;
+import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
@@ -38,9 +39,32 @@ public class SupplierSources {
                 .findFirst();
     }
 
-    /** Сайты для поиска: свой сайт маршрута, а для OTHER — все зарегистрированные. */
+    /**
+     * Сайты для поиска: свой сайт маршрута, а для OTHER — все зарегистрированные.
+     * У Hanskonner сначала ищем на sturmtools.ru, затем на hanskonner.ru.
+     */
     public List<SupplierSource> searchSources(Route route) {
+        if (route == Route.HANSONNER) {
+            List<SupplierSource> chain = new ArrayList<>();
+            forRoute(Route.STURM).ifPresent(chain::add);
+            forRoute(Route.HANSONNER).ifPresent(chain::add);
+            return chain;
+        }
         return forRoute(route).map(List::of).orElse(sources);
+    }
+
+    /**
+     * Официальная ли цена у карточки этого источника для строки маршрута.
+     * Для Hanskonner официальны оба сайта цепочки: sturmtools.ru и hanskonner.ru.
+     */
+    public boolean isOfficialPrice(Route route, SupplierSource source) {
+        if (source == null || route == Route.HOZTORG) {
+            return false;
+        }
+        if (source.route() == route) {
+            return true;
+        }
+        return route == Route.HANSONNER && source.route() == Route.STURM;
     }
 
     private static String hostOf(String url) {

@@ -49,6 +49,7 @@ public class ItemProcessor {
 
     private final RowClassifier classifier;
     private final SupplierSources sources;
+    private final SupplierNameResolver nameResolver;
     private final ProductLookup lookup;
     private final PricePolicy pricePolicy;
     private final SpecNormalizer specNormalizer;
@@ -57,6 +58,7 @@ public class ItemProcessor {
 
     public ItemProcessor(RowClassifier classifier,
                          SupplierSources sources,
+                         SupplierNameResolver nameResolver,
                          ProductLookup lookup,
                          PricePolicy pricePolicy,
                          SpecNormalizer specNormalizer,
@@ -64,6 +66,7 @@ public class ItemProcessor {
                          @Value("${app.supplier-import.max-images:10}") int maxImages) {
         this.classifier = classifier;
         this.sources = sources;
+        this.nameResolver = nameResolver;
         this.lookup = lookup;
         this.pricePolicy = pricePolicy;
         this.specNormalizer = specNormalizer;
@@ -120,8 +123,25 @@ public class ItemProcessor {
         }
         SearchResult result = locate(row, existing, queries, byName, blockedSources);
         // Артикул мог не совпасть с сайтом (или модель распознана неверно), а название — совпасть.
-        // Тогда ищем по названию, но найденную карточку обязательно отправляем на согласование.
+        // Сначала пробуем найти SKU по названию в фиде hanskonner.ru (Sturm!/Энергомаш и Hanskonner),
+        // затем ищем уже по SKU на нужном сайте. Найденное по названию всегда отправляем на согласование.
         boolean matchedByName = byName;
+        if (result.located() == null && byName) {
+            ResolvedAttempt resolved = searchByResolvedName(row, existing, blockedSources);
+            existing = resolved.existing();
+            if (resolved.result() != null) {
+                result = resolved.result();
+                matchedByName = true;
+            }
+        }
+        if (result.located() == null && !byName) {
+            ResolvedAttempt resolved = searchByResolvedName(row, existing, blockedSources);
+            existing = resolved.existing();
+            if (resolved.result() != null) {
+                result = resolved.result();
+                matchedByName = true;
+            }
+        }
         if (result.located() == null && !byName) {
             List<String> nameQueries = nameQueries(row);
             if (!nameQueries.isEmpty()) {
@@ -150,7 +170,7 @@ public class ItemProcessor {
         fill(item, tree, row, existing, located, located.ambiguous() || row.skuCandidate() == null || matchedByName, matchNote);
         // Артикул в строке был, но карточка нашлась только по названию: даже при той же цене
         // привязку нельзя применять без проверки админом.
-        if (articleNameFallback && item.getDecision() == ImportDecision.UNCHANGED) {
+        if ((articleNameFallback || matchedByName) && item.getDecision() == ImportDecision.UNCHANGED) {
             item.setDecision(ImportDecision.NEEDS_APPROVAL);
         }
     }
@@ -175,6 +195,37 @@ public class ItemProcessor {
         if (item.getDecision() == ImportDecision.UNCHANGED) {
             item.setDecision(ImportDecision.NEEDS_APPROVAL);
         }
+    }
+
+    private record ResolvedAttempt(SearchResult result, ProductLookup.Existing existing) {
+    }
+
+    /**
+     * Пытается определить SKU по названию через фид hanskonner.ru и найти по нему карточку.
+     * Ошибка загрузки фида не должна ломать обычный поиск по названию: возвращаем «не найдено».
+     */
+    private ResolvedAttempt searchByResolvedName(RowCandidate row, ProductLookup.Existing existing,
+                                                 BlockedSources blockedSources) throws IOException {
+        if (row.route() != Route.HANSONNER && row.route() != Route.STURM) {
+            return new ResolvedAttempt(null, existing);
+        }
+        SupplierNameResolver.Resolution resolution;
+        try {
+            resolution = nameResolver.resolve(row.route(), row.nameText());
+        } catch (IOException e) {
+            log.info("{}: не удалось загрузить фид hanskonner.ru для поиска по названию: {}",
+                    row.route(), e.getMessage());
+            return new ResolvedAttempt(null, existing);
+        }
+        if (resolution == null || !resolution.unique()) {
+            return new ResolvedAttempt(null, existing);
+        }
+        RowCandidate resolvedRow = row.withSku(resolution.sku());
+        ProductLookup.Existing resolvedExisting = existing != null
+                ? existing : findExisting(resolvedRow).orElse(null);
+        SearchResult result = locate(resolvedRow, resolvedExisting, List.of(resolution.sku()), false, blockedSources);
+        SearchResult found = result.located() != null ? result : null;
+        return new ResolvedAttempt(found, resolvedExisting);
     }
 
     /** Заполняет позицию по найденной карточке. */
@@ -262,8 +313,7 @@ public class ItemProcessor {
             return new PriceResult(null, false, List.of(), "Цена на fdbrait.ru не показывается, укажите вручную");
         }
         BigDecimal found = product.price();
-        boolean official = located.source().route() == row.route()
-                && row.route() != Route.HOZTORG
+        boolean official = sources.isOfficialPrice(row.route(), located.source())
                 && isOfficialPrice(product);
         String priceSite = firstNonBlank(product.priceSite(), product.site());
         String priceUrl = firstNonBlank(product.priceUrl(), product.url());
