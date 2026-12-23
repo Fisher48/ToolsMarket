@@ -14,7 +14,7 @@ public enum ProductType {
     FENGBAO("ФенгБао"),
     RUIBA("Руиба"),
     FOXWELD("ФоксВелд"),
-    OASIS("Оазис");
+    OASIS("N1");
 
     private final String displayName;
 
