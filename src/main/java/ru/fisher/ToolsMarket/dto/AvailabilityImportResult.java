@@ -12,6 +12,9 @@ public record AvailabilityImportResult(
         int totalRows,
         int matchedProducts,
         int matchedBySku,
+        int matchedByArticle,
+        int matchedByAlias,
+        int matchedByCode,
         int matchedByName,
         int matchedByNameBase,
         int matchedByModel,
@@ -23,6 +26,7 @@ public record AvailabilityImportResult(
         int alreadyOnOrder,
         int alreadyOutOfStock,
         int protectedAmbiguousProducts,
+        int protectedSimilarProducts,
         List<AmbiguousRow> ambiguousRows,
         List<SimilarRow> similarRows,
         List<DuplicateRow> duplicateRows,
@@ -54,15 +58,41 @@ public record AvailabilityImportResult(
         }
     }
 
-    public record AmbiguousRow(int rowNumber, String text, List<Candidate> candidates) {
+    public record AmbiguousRow(
+            int rowNumber,
+            String text,
+            String article,
+            List<Candidate> candidates
+    ) {
+        public AmbiguousRow(int rowNumber, String text, List<Candidate> candidates) {
+            this(rowNumber, text, "", candidates);
+        }
     }
 
-    public record SimilarRow(int rowNumber, String text, List<Candidate> candidates) {
+    public record SimilarRow(
+            int rowNumber,
+            String text,
+            String article,
+            List<Candidate> candidates
+    ) {
+        public SimilarRow(int rowNumber, String text, List<Candidate> candidates) {
+            this(rowNumber, text, "", candidates);
+        }
     }
 
-    public record DuplicateRow(int rowNumber, String text, Long productId) {
+    public record DuplicateRow(int rowNumber, String text, String article, Long productId) {
+        public DuplicateRow(int rowNumber, String text, Long productId) {
+            this(rowNumber, text, "", productId);
+        }
     }
 
-    public record UnmatchedRow(int rowNumber, String text) {
+    public record UnmatchedRow(
+            int rowNumber,
+            String text,
+            String article
+    ) {
+        public UnmatchedRow(int rowNumber, String text) {
+            this(rowNumber, text, "");
+        }
     }
 }

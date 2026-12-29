@@ -7,8 +7,11 @@ import org.springframework.transaction.annotation.Transactional;
 import ru.fisher.ToolsMarket.dto.AvailabilityImportResult;
 import ru.fisher.ToolsMarket.dto.AvailabilityRow;
 import ru.fisher.ToolsMarket.exceptions.AvailabilityImportException;
+import ru.fisher.ToolsMarket.models.AvailabilityAliasType;
 import ru.fisher.ToolsMarket.models.Product;
 import ru.fisher.ToolsMarket.models.ProductAvailability;
+import ru.fisher.ToolsMarket.models.ProductAvailabilityAlias;
+import ru.fisher.ToolsMarket.repository.ProductAvailabilityAliasRepository;
 import ru.fisher.ToolsMarket.repository.ProductRepository;
 
 import java.io.IOException;
@@ -28,10 +31,13 @@ import java.util.Set;
 @RequiredArgsConstructor
 public class AvailabilityImportService {
 
+    private static final String ALIAS_SOURCE = "AVAILABILITY_IMPORT";
+
     private final AvailabilityExcelParser excelParser;
     private final AvailabilityRowMatcher rowMatcher;
     private final AvailabilityCandidateFinder candidateFinder;
     private final ProductRepository productRepository;
+    private final ProductAvailabilityAliasRepository aliasRepository;
 
     /**
      * Применяет статусы наличия по таблице остатков: сопоставленные товары получают
@@ -86,19 +92,21 @@ public class AvailabilityImportService {
         }
 
         List<Product> products = productRepository.findAll();
-        AvailabilityRowMatcher.Index index = rowMatcher.buildIndex(products);
+        List<ProductAvailabilityAlias> aliases = aliasRepository.findAll();
+        AvailabilityRowMatcher.Index index = rowMatcher.buildIndex(products, aliases);
         AvailabilityCandidateFinder.Index candidateIndex = candidateFinder.buildIndex(products);
-
         Map<Long, AvailabilityRowMatcher.MatchMethod> matchedMethods = new LinkedHashMap<>();
         Set<Long> manualMatchedIds = new LinkedHashSet<>();
         Set<Long> protectedAmbiguousIds = new LinkedHashSet<>();
+        Set<Long> protectedSimilarIds = new LinkedHashSet<>();
+        List<PendingAlias> pendingAliases = new ArrayList<>();
         List<AvailabilityImportResult.AmbiguousRow> ambiguousRows = new ArrayList<>();
         List<AvailabilityImportResult.SimilarRow> similarRows = new ArrayList<>();
         List<AvailabilityImportResult.DuplicateRow> duplicateRows = new ArrayList<>();
         List<AvailabilityImportResult.UnmatchedRow> unmatchedRows = new ArrayList<>();
 
         for (AvailabilityRow row : rows) {
-            AvailabilityRowMatcher.Resolution resolution = rowMatcher.resolve(row.text(), index);
+            AvailabilityRowMatcher.Resolution resolution = rowMatcher.resolveRow(row, index);
             Long decision = safeDecisions.get(row.rowNumber());
 
             if (resolution.isAmbiguous()) {
@@ -109,13 +117,17 @@ public class AvailabilityImportService {
                         throw new AvailabilityImportException(
                                 "Товар #" + decision + " не среди кандидатов строки " + row.rowNumber());
                     }
-                    addManualMatch(row, decision, matchedMethods, manualMatchedIds, duplicateRows);
+                    boolean added = addManualMatch(
+                            row, decision, matchedMethods, manualMatchedIds, duplicateRows);
+                    if (added) {
+                        collectAliases(row, decision, false, pendingAliases);
+                    }
                 } else {
                     protectedAmbiguousIds.addAll(resolution.ambiguousCandidates().stream()
                             .map(Product::getId)
                             .toList());
                     ambiguousRows.add(new AvailabilityImportResult.AmbiguousRow(
-                            row.rowNumber(), row.text(), candidates));
+                            row.rowNumber(), row.text(), row.article(), candidates));
                 }
                 continue;
             }
@@ -130,9 +142,10 @@ public class AvailabilityImportService {
                 if (matchedMethods.containsKey(matched.getId())
                         || manualMatchedIds.contains(matched.getId())) {
                     duplicateRows.add(new AvailabilityImportResult.DuplicateRow(
-                            row.rowNumber(), row.text(), matched.getId()));
+                            row.rowNumber(), row.text(), row.article(), matched.getId()));
                 } else {
                     matchedMethods.put(matched.getId(), resolution.method());
+                    collectAliases(row, matched.getId(), decision == null, pendingAliases);
                 }
                 continue;
             }
@@ -146,19 +159,28 @@ public class AvailabilityImportService {
                             "Товар #" + decision + " не среди похожих кандидатов строки "
                                     + row.rowNumber());
                 }
-                addManualMatch(row, decision, matchedMethods, manualMatchedIds, duplicateRows);
+                boolean added = addManualMatch(
+                        row, decision, matchedMethods, manualMatchedIds, duplicateRows);
+                if (added) {
+                    collectAliases(row, decision, false, pendingAliases);
+                }
             } else if (!candidates.isEmpty()) {
                 similarRows.add(new AvailabilityImportResult.SimilarRow(
-                        row.rowNumber(), row.text(), candidates));
+                        row.rowNumber(), row.text(), row.article(), candidates));
+                for (AvailabilityCandidateFinder.ScoredCandidate candidate : scored) {
+                    protectedSimilarIds.add(candidate.product().getId());
+                }
             } else {
                 unmatchedRows.add(new AvailabilityImportResult.UnmatchedRow(
-                        row.rowNumber(), row.text()));
+                        row.rowNumber(), row.text(), row.article()));
             }
         }
 
         Set<Long> matchedIds = new LinkedHashSet<>(matchedMethods.keySet());
         matchedIds.addAll(manualMatchedIds);
         protectedAmbiguousIds.removeAll(matchedIds);
+        protectedSimilarIds.removeAll(matchedIds);
+        protectedSimilarIds.removeAll(protectedAmbiguousIds);
 
         if (matchedIds.isEmpty()) {
             throw new AvailabilityImportException(
@@ -166,12 +188,18 @@ public class AvailabilityImportService {
         }
 
         int matchedBySku = 0;
+        int matchedByArticle = 0;
+        int matchedByAlias = 0;
+        int matchedByCode = 0;
         int matchedByName = 0;
         int matchedByNameBase = 0;
         int matchedByModel = 0;
         for (AvailabilityRowMatcher.MatchMethod method : matchedMethods.values()) {
             switch (method) {
+                case ARTICLE -> matchedByArticle++;
                 case SKU -> matchedBySku++;
+                case ALIAS -> matchedByAlias++;
+                case CODE -> matchedByCode++;
                 case NAME -> matchedByName++;
                 case BASE -> matchedByNameBase++;
                 case MODEL -> matchedByModel++;
@@ -189,6 +217,7 @@ public class AvailabilityImportService {
             Long id = product.getId();
             boolean matched = matchedIds.contains(id);
             boolean ambiguousProtected = !matched && protectedAmbiguousIds.contains(id);
+            boolean similarProtected = !matched && protectedSimilarIds.contains(id);
 
             if (matched) {
                 if (product.getAvailability() == ProductAvailability.IN_STOCK) {
@@ -196,8 +225,8 @@ public class AvailabilityImportService {
                 } else {
                     toInStock.add(product);
                 }
-            } else if (ambiguousProtected) {
-                // Неоднозначные строки без решения администратора — товары не меняются.
+            } else if (ambiguousProtected || similarProtected) {
+                // Неоднозначные и похожие строки без решения администратора — товары не меняются.
             } else {
                 unmatchedProducts++;
                 if (product.getAvailability() == ProductAvailability.ON_ORDER) {
@@ -226,15 +255,17 @@ public class AvailabilityImportService {
             if (!changed.isEmpty()) {
                 productRepository.saveAll(changed);
             }
+            saveAliases(pendingAliases, aliases, products);
         }
 
         long elapsed = System.currentTimeMillis() - startTime;
         log.info("{} импорта наличия за {} мс: строк {}, сопоставлено {}, вручную {}, в наличии обновлено {}, "
                         + "под заказ обновлено {}, уже под заказ {}, уже нет в наличии (не изменено) {}, "
-                        + "неоднозначных строк {}, похожих строк {}",
+                        + "неоднозначных строк {}, похожих строк {}, несопоставленных строк {}, алиасов сохранено {}",
                 dryRun ? "Dry-run" : "Импорт", elapsed, rows.size(), matchedIds.size(),
                 manualMatchedIds.size(), toInStock.size(), toOnOrder.size(), alreadyOnOrder,
-                alreadyOutOfStock, ambiguousRows.size(), similarRows.size());
+                alreadyOutOfStock, ambiguousRows.size(), similarRows.size(), unmatchedRows.size(),
+                pendingAliases.size());
 
         return new AvailabilityImportResult(
                 filename,
@@ -243,6 +274,9 @@ public class AvailabilityImportService {
                 rows.size(),
                 matchedIds.size(),
                 matchedBySku,
+                matchedByArticle,
+                matchedByAlias,
+                matchedByCode,
                 matchedByName,
                 matchedByNameBase,
                 matchedByModel,
@@ -254,6 +288,7 @@ public class AvailabilityImportService {
                 alreadyOnOrder,
                 alreadyOutOfStock,
                 protectedAmbiguousIds.size(),
+                protectedSimilarIds.size(),
                 List.copyOf(ambiguousRows),
                 List.copyOf(similarRows),
                 List.copyOf(duplicateRows),
@@ -261,7 +296,7 @@ public class AvailabilityImportService {
         );
     }
 
-    private void addManualMatch(
+    private boolean addManualMatch(
             AvailabilityRow row,
             Long productId,
             Map<Long, AvailabilityRowMatcher.MatchMethod> matchedMethods,
@@ -269,10 +304,183 @@ public class AvailabilityImportService {
             List<AvailabilityImportResult.DuplicateRow> duplicateRows) {
         if (matchedMethods.containsKey(productId) || manualMatchedIds.contains(productId)) {
             duplicateRows.add(new AvailabilityImportResult.DuplicateRow(
-                    row.rowNumber(), row.text(), productId));
-        } else {
-            manualMatchedIds.add(productId);
+                    row.rowNumber(), row.text(), row.article(), productId));
+            return false;
         }
+        manualMatchedIds.add(productId);
+        return true;
+    }
+
+    private void collectAliases(
+            AvailabilityRow row, Long productId, boolean auto,
+            List<PendingAlias> pendingAliases) {
+        String articleRaw = row.article() == null ? "" : row.article().strip();
+        String articleNormalized = AvailabilityRowMatcher.normalizeSku(articleRaw);
+        if (!articleNormalized.isEmpty()) {
+            pendingAliases.add(new PendingAlias(
+                    productId,
+                    AvailabilityAliasType.SKU,
+                    limit(articleRaw, 1024),
+                    limit(articleNormalized, 512),
+                    auto));
+
+            for (String token : AvailabilityRowMatcher.extractCodeTokens(articleRaw)) {
+                String normalized = AvailabilityRowMatcher.normalizeCode(token);
+                if (normalized.isEmpty()) {
+                    continue;
+                }
+                pendingAliases.add(new PendingAlias(
+                        productId,
+                        AvailabilityAliasType.CODE,
+                        limit(token, 1024),
+                        limit(normalized, 512),
+                        auto));
+            }
+        }
+
+        String textRaw = row.text() == null ? "" : row.text().strip();
+        String nameNormalized = AvailabilityRowMatcher.normalizeName(textRaw);
+        if (!nameNormalized.isEmpty()) {
+            pendingAliases.add(new PendingAlias(
+                    productId,
+                    AvailabilityAliasType.NAME,
+                    limit(textRaw, 1024),
+                    limit(nameNormalized, 512),
+                    auto));
+        }
+    }
+
+    private void saveAliases(
+            List<PendingAlias> pendingAliases,
+            List<ProductAvailabilityAlias> existingAliases,
+            List<Product> products) {
+        if (pendingAliases.isEmpty()) {
+            return;
+        }
+        Map<String, Set<Long>> realSkuOwners = new LinkedHashMap<>();
+        Map<String, Set<Long>> realCodeOwners = new LinkedHashMap<>();
+        for (Product product : products) {
+            if (product.getId() == null) {
+                continue;
+            }
+            String sku = AvailabilityRowMatcher.normalizeSku(product.getSku());
+            if (!sku.isEmpty()) {
+                realSkuOwners.computeIfAbsent(sku, key -> new LinkedHashSet<>())
+                        .add(product.getId());
+            }
+            String skuCode = AvailabilityRowMatcher.normalizeCode(product.getSku());
+            if (!skuCode.isEmpty()) {
+                realCodeOwners.computeIfAbsent(skuCode, key -> new LinkedHashSet<>())
+                        .add(product.getId());
+            }
+        }
+
+        Map<AliasKey, ProductAvailabilityAlias> byKey = new LinkedHashMap<>();
+        Map<OwnerKey, Set<Long>> existingOwners = new LinkedHashMap<>();
+        if (existingAliases != null) {
+            for (ProductAvailabilityAlias alias : existingAliases) {
+                if (alias.getProductId() == null || alias.getAliasType() == null
+                        || alias.getNormalizedValue() == null) {
+                    continue;
+                }
+                byKey.put(new AliasKey(
+                        alias.getProductId(), alias.getAliasType(), alias.getNormalizedValue()), alias);
+                if (alias.getAliasType() == AvailabilityAliasType.SKU
+                        || alias.getAliasType() == AvailabilityAliasType.CODE) {
+                    existingOwners
+                            .computeIfAbsent(new OwnerKey(
+                                    alias.getAliasType(), alias.getNormalizedValue()),
+                                    key -> new LinkedHashSet<>())
+                            .add(alias.getProductId());
+                }
+            }
+        }
+
+        Instant now = Instant.now();
+        Set<AliasKey> processed = new HashSet<>();
+        Map<OwnerKey, Set<Long>> pendingOwners = new LinkedHashMap<>();
+        List<ProductAvailabilityAlias> toSave = new ArrayList<>();
+        for (PendingAlias pending : pendingAliases) {
+            AliasKey key = new AliasKey(
+                    pending.productId(), pending.type(), pending.normalizedValue());
+            if (!processed.add(key)) {
+                continue;
+            }
+            if (pending.type() == AvailabilityAliasType.SKU
+                    || pending.type() == AvailabilityAliasType.CODE) {
+                OwnerKey ownerKey = new OwnerKey(pending.type(), pending.normalizedValue());
+                if (hasOtherOwner(realSkuOwners, realCodeOwners,
+                        pending.type(), pending.normalizedValue(), pending.productId())
+                        || hasOtherOwner(existingOwners, ownerKey, pending.productId())
+                        || hasOtherOwner(pendingOwners, ownerKey, pending.productId())) {
+                    continue;
+                }
+                pendingOwners.computeIfAbsent(ownerKey, key0 -> new LinkedHashSet<>())
+                        .add(pending.productId());
+            }
+            ProductAvailabilityAlias alias = byKey.get(key);
+            if (alias != null) {
+                alias.setRawValue(pending.rawValue());
+                alias.setLastSeenAt(now);
+                toSave.add(alias);
+            } else {
+                ProductAvailabilityAlias created = ProductAvailabilityAlias.builder()
+                        .productId(pending.productId())
+                        .aliasType(pending.type())
+                        .rawValue(pending.rawValue())
+                        .normalizedValue(pending.normalizedValue())
+                        .source(ALIAS_SOURCE)
+                        .autoMatched(pending.autoMatched())
+                        .createdAt(now)
+                        .lastSeenAt(now)
+                        .build();
+                byKey.put(key, created);
+                toSave.add(created);
+            }
+        }
+        if (!toSave.isEmpty()) {
+            aliasRepository.saveAll(toSave);
+        }
+    }
+
+    private boolean hasOtherOwner(
+            Map<String, Set<Long>> skuOwners,
+            Map<String, Set<Long>> codeOwners,
+            AvailabilityAliasType type,
+            String normalizedValue,
+            Long productId) {
+        Set<Long> owners = type == AvailabilityAliasType.SKU
+                ? skuOwners.get(normalizedValue)
+                : type == AvailabilityAliasType.CODE
+                ? codeOwners.get(normalizedValue)
+                : null;
+        return hasOtherOwner(owners, productId);
+    }
+
+    private boolean hasOtherOwner(
+            Map<OwnerKey, Set<Long>> ownersByKey,
+            OwnerKey key,
+            Long productId) {
+        return hasOtherOwner(ownersByKey.get(key), productId);
+    }
+
+    private boolean hasOtherOwner(Set<Long> owners, Long productId) {
+        if (owners == null || owners.isEmpty()) {
+            return false;
+        }
+        for (Long owner : owners) {
+            if (owner != null && !owner.equals(productId)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private String limit(String value, int maxLength) {
+        if (value == null || value.length() <= maxLength) {
+            return value;
+        }
+        return value.substring(0, maxLength);
     }
 
     private List<AvailabilityImportResult.Candidate> toCandidates(
@@ -314,5 +522,27 @@ public class AvailabilityImportService {
             throw new AvailabilityImportException("В файле нет строк с номенклатурой");
         }
         return rows;
+    }
+
+    private record PendingAlias(
+            Long productId,
+            AvailabilityAliasType type,
+            String rawValue,
+            String normalizedValue,
+            boolean autoMatched
+    ) {
+    }
+
+    private record AliasKey(
+            Long productId,
+            AvailabilityAliasType type,
+            String normalizedValue
+    ) {
+    }
+
+    private record OwnerKey(
+            AvailabilityAliasType type,
+            String normalizedValue
+    ) {
     }
 }

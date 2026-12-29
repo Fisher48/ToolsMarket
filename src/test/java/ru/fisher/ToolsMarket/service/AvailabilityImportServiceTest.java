@@ -3,13 +3,17 @@ package ru.fisher.ToolsMarket.service;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import ru.fisher.ToolsMarket.dto.AvailabilityImportResult;
 import ru.fisher.ToolsMarket.dto.AvailabilityRow;
 import ru.fisher.ToolsMarket.exceptions.AvailabilityImportException;
+import ru.fisher.ToolsMarket.models.AvailabilityAliasType;
 import ru.fisher.ToolsMarket.models.Product;
 import ru.fisher.ToolsMarket.models.ProductAvailability;
+import ru.fisher.ToolsMarket.models.ProductAvailabilityAlias;
+import ru.fisher.ToolsMarket.repository.ProductAvailabilityAliasRepository;
 import ru.fisher.ToolsMarket.repository.ProductRepository;
 
 import java.io.ByteArrayInputStream;
@@ -31,13 +35,16 @@ class AvailabilityImportServiceTest {
     private AvailabilityExcelParser parser;
     @Mock
     private ProductRepository productRepository;
+    @Mock
+    private ProductAvailabilityAliasRepository aliasRepository;
 
     private AvailabilityImportService service;
 
     @BeforeEach
     void setUp() {
         service = new AvailabilityImportService(
-                parser, new AvailabilityRowMatcher(), new AvailabilityCandidateFinder(), productRepository);
+                parser, new AvailabilityRowMatcher(), new AvailabilityCandidateFinder(),
+                productRepository, aliasRepository);
     }
 
     private Product product(long id, String sku, String name, ProductAvailability availability) {
@@ -303,8 +310,9 @@ class AvailabilityImportServiceTest {
                 .extracting(AvailabilityImportResult.Candidate::productId)
                 .contains(2L);
         assertThat(result.unmatchedRows()).isEmpty();
-        assertThat(result.unmatchedProducts()).isEqualTo(1);
-        assertThat(result.onOrderUpdated()).isEqualTo(1);
+        assertThat(result.unmatchedProducts()).isZero();
+        assertThat(result.onOrderUpdated()).isZero();
+        assertThat(result.protectedSimilarProducts()).isEqualTo(1);
         assertThat(similar.getAvailability()).isEqualTo(ProductAvailability.IN_STOCK);
     }
 
@@ -372,5 +380,173 @@ class AvailabilityImportServiceTest {
                 .isInstanceOf(AvailabilityImportException.class)
                 .hasMessageContaining("строки 99");
         verify(productRepository, never()).findAll();
+    }
+
+    @Test
+    void realImportSavesArticleNameAndArticleCodeAliasesOnly() throws Exception {
+        Product product = product(1L, "ABC-1", "Старое название", ProductAvailability.OUT_OF_STOCK);
+        when(parser.parse(any())).thenReturn(List.of(
+                new AvailabilityRow(1, "ABC-1 Новое название 110мм HCD20280BLC", "ABC-1")));
+        when(productRepository.findAll()).thenReturn(List.of(product));
+        when(aliasRepository.findAll()).thenReturn(List.of());
+
+        AvailabilityImportResult result = service.importAvailability(
+                new ByteArrayInputStream(new byte[]{1}), "stock.xlsx");
+
+        assertThat(result.matchedByArticle()).isEqualTo(1);
+        @SuppressWarnings("unchecked")
+        ArgumentCaptor<Iterable<ProductAvailabilityAlias>> captor =
+                ArgumentCaptor.forClass(Iterable.class);
+        verify(aliasRepository).saveAll(captor.capture());
+        List<ProductAvailabilityAlias> saved = new java.util.ArrayList<>();
+        captor.getValue().forEach(saved::add);
+
+        assertThat(saved).anySatisfy(alias -> {
+            assertThat(alias.getAliasType()).isEqualTo(AvailabilityAliasType.SKU);
+            assertThat(alias.getNormalizedValue()).isEqualTo("abc-1");
+            assertThat(alias.isAutoMatched()).isTrue();
+        });
+        assertThat(saved).anySatisfy(alias -> {
+            assertThat(alias.getAliasType()).isEqualTo(AvailabilityAliasType.NAME);
+            assertThat(alias.getNormalizedValue())
+                    .isEqualTo("abc 1 новое название 110мм hcd20280blc");
+            assertThat(alias.isAutoMatched()).isTrue();
+        });
+        assertThat(saved).anySatisfy(alias -> {
+            assertThat(alias.getAliasType()).isEqualTo(AvailabilityAliasType.CODE);
+            assertThat(alias.getNormalizedValue()).isEqualTo("ABC1");
+        });
+        assertThat(saved)
+                .noneSatisfy(alias -> assertThat(alias.getNormalizedValue())
+                        .isIn("HCD20280BLC", "110MM"));
+    }
+
+    @Test
+    void dryRunDoesNotSaveAliases() throws Exception {
+        Product product = product(1L, "ABC-1", "Дрель", ProductAvailability.OUT_OF_STOCK);
+        when(parser.parse(any())).thenReturn(List.of(new AvailabilityRow(1, "Дрель", "ABC-1")));
+        when(productRepository.findAll()).thenReturn(List.of(product));
+
+        service.dryRunImport(new ByteArrayInputStream(new byte[]{1}), "stock.xlsx");
+
+        verify(aliasRepository, never()).saveAll(any());
+    }
+
+    @Test
+    void manualDecisionSavesAliasAsManual() throws Exception {
+        Product selected = product(1L, "A-1", "Триммер садовый 500 Вт (A)", ProductAvailability.OUT_OF_STOCK);
+        Product other = product(2L, "A-2", "Триммер садовый 500 Вт (B)", ProductAvailability.IN_STOCK);
+        when(parser.parse(any())).thenReturn(List.of(
+                new AvailabilityRow(1, "Триммер садовый 500 Вт")));
+        when(productRepository.findAll()).thenReturn(List.of(selected, other));
+
+        service.importAvailability(
+                new ByteArrayInputStream(new byte[]{1}), "stock.xlsx", Map.of(1, 1L));
+
+        @SuppressWarnings("unchecked")
+        ArgumentCaptor<Iterable<ProductAvailabilityAlias>> captor =
+                ArgumentCaptor.forClass(Iterable.class);
+        verify(aliasRepository).saveAll(captor.capture());
+        List<ProductAvailabilityAlias> saved = new java.util.ArrayList<>();
+        captor.getValue().forEach(saved::add);
+
+        assertThat(saved).anySatisfy(alias -> {
+            assertThat(alias.getAliasType()).isEqualTo(AvailabilityAliasType.NAME);
+            assertThat(alias.getNormalizedValue()).isEqualTo("триммер садовый 500 вт");
+            assertThat(alias.isAutoMatched()).isFalse();
+        });
+    }
+
+    @Test
+    void manualConflictDoesNotSaveAnotherProductsSkuOrCodeAlias() throws Exception {
+        Product five = product(1L, "HK2010-05-5-32",
+                "Рулетка 5x32мм, двусторонняя, нейлон, двойной мощный магнит, Hanskonner",
+                ProductAvailability.OUT_OF_STOCK);
+        Product eight = product(2L, "HK2010-05-8-32",
+                "Рулетка 8x32мм, двусторонняя, нейлон, двойной мощный магнит, Hanskonner",
+                ProductAvailability.OUT_OF_STOCK);
+        String text = "HK2010-05-8-32 Рулетка 8x32, 1 стоп, ВЫЛЕТ ПОЛОТНА 3.6-3.8м, "
+                + "МАГНИТ ДЕРЖИТ 2кг, Hanskonner";
+        when(parser.parse(any())).thenReturn(List.of(
+                new AvailabilityRow(794, text, "HK2010-05-5-32")));
+        when(productRepository.findAll()).thenReturn(List.of(five, eight));
+        when(aliasRepository.findAll()).thenReturn(List.of());
+
+        AvailabilityImportResult result = service.importAvailability(
+                new ByteArrayInputStream(new byte[]{1}), "stock.xlsx", Map.of(794, 2L));
+
+        assertThat(result.manualMatches()).isEqualTo(1);
+        List<ProductAvailabilityAlias> saved = savedAliases();
+        assertThat(saved).anySatisfy(alias -> {
+            assertThat(alias.getAliasType()).isEqualTo(AvailabilityAliasType.NAME);
+            assertThat(alias.getProductId()).isEqualTo(2L);
+            assertThat(alias.isAutoMatched()).isFalse();
+        });
+        assertThat(saved).noneSatisfy(alias -> {
+            assertThat(alias.getProductId()).isEqualTo(2L);
+            assertThat(alias.getAliasType()).isIn(
+                    AvailabilityAliasType.SKU, AvailabilityAliasType.CODE);
+        });
+    }
+
+    @Test
+    void manualDecisionSavesUsefulArticleCodeForFutureImports() throws Exception {
+        Product generator = product(1372L, "3 08 01 045",
+                "Генератор бензиновый Кратон GG-7500-EM-ATS",
+                ProductAvailability.OUT_OF_STOCK);
+        when(parser.parse(any())).thenReturn(List.of(
+                new AvailabilityRow(1, "Генератор бензиновый GG-7500-EM-ATS",
+                        "GG-7500-EM-ATS")));
+        when(productRepository.findAll()).thenReturn(List.of(generator));
+        when(aliasRepository.findAll()).thenReturn(List.of());
+
+        service.importAvailability(
+                new ByteArrayInputStream(new byte[]{1}), "stock.xlsx", Map.of(1, 1372L));
+
+        List<ProductAvailabilityAlias> saved = savedAliases();
+        assertThat(saved).anySatisfy(alias -> {
+            assertThat(alias.getAliasType()).isEqualTo(AvailabilityAliasType.SKU);
+            assertThat(alias.getNormalizedValue()).isEqualTo("gg-7500-em-ats");
+            assertThat(alias.isAutoMatched()).isFalse();
+        });
+        assertThat(saved).anySatisfy(alias -> {
+            assertThat(alias.getAliasType()).isEqualTo(AvailabilityAliasType.CODE);
+            assertThat(alias.getNormalizedValue()).isEqualTo("GG7500EMATS");
+            assertThat(alias.isAutoMatched()).isFalse();
+        });
+    }
+
+    @Test
+    void manualDecisionWithoutArticleDoesNotSaveDimensionCodeAlias() throws Exception {
+        Product product = product(1L, "150", "Изолента черная 19мм",
+                ProductAvailability.OUT_OF_STOCK);
+        when(parser.parse(any())).thenReturn(List.of(
+                new AvailabilityRow(1126, "Изолента 19мм черная", "")));
+        when(productRepository.findAll()).thenReturn(List.of(product));
+        when(aliasRepository.findAll()).thenReturn(List.of());
+
+        service.importAvailability(
+                new ByteArrayInputStream(new byte[]{1}), "stock.xlsx", Map.of(1126, 1L));
+
+        List<ProductAvailabilityAlias> saved = savedAliases();
+        assertThat(saved).anySatisfy(alias -> {
+            assertThat(alias.getAliasType()).isEqualTo(AvailabilityAliasType.NAME);
+            assertThat(alias.getNormalizedValue()).isEqualTo("изолента 19мм черная");
+            assertThat(alias.isAutoMatched()).isFalse();
+        });
+        assertThat(saved).noneSatisfy(alias -> {
+            assertThat(alias.getAliasType()).isEqualTo(AvailabilityAliasType.CODE);
+            assertThat(alias.getNormalizedValue()).isEqualTo("19MM");
+        });
+    }
+
+    private List<ProductAvailabilityAlias> savedAliases() {
+        @SuppressWarnings("unchecked")
+        ArgumentCaptor<Iterable<ProductAvailabilityAlias>> captor =
+                ArgumentCaptor.forClass(Iterable.class);
+        verify(aliasRepository).saveAll(captor.capture());
+        List<ProductAvailabilityAlias> saved = new java.util.ArrayList<>();
+        captor.getValue().forEach(saved::add);
+        return saved;
     }
 }

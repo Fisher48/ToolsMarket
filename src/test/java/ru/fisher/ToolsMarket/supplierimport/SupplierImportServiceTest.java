@@ -19,6 +19,7 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.math.BigDecimal;
 import java.util.List;
+import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -111,6 +112,42 @@ class SupplierImportServiceTest {
         assertThat(pending.get(1).isSourceSkuIsModel()).isTrue();
         assertThat(pending.get(2).getSourceSku()).isEqualTo("1010-02-FR0600");
         assertThat(pending.get(2).isSourceSkuIsModel()).isFalse();
+    }
+
+    @Test
+    void createRowsJobMakesPendingItemsAndKeepsSourceSku() {
+        ImportJob job = service.createRowsJob("stock.xlsx", List.of(
+                new SupplierImportService.SourceRow(42, "Щетка угольная ВАРЯГ ДЭУ 950", "ART-42"),
+                new SupplierImportService.SourceRow(43, "Саморез кровельный 4,8х19", "")), null);
+
+        assertThat(job.getFileName()).isEqualTo("Наличие: stock.xlsx");
+        assertThat(job.getStatus()).isEqualTo(ImportJobStatus.RUNNING);
+        assertThat(job.getTotal()).isEqualTo(2);
+        assertThat(job.getProcessed()).isZero();
+        assertThat(job.getCreatedByUserId()).isNull();
+
+        List<ImportItem> pending = items.findByJobIdAndStatusOrderByRowNumAsc(
+                job.getId(), ImportItemStatus.PENDING);
+        assertThat(pending).hasSize(2);
+        ImportItem first = pending.get(0);
+        assertThat(first.getRowNum()).isEqualTo(42);
+        assertThat(first.getRawText()).isEqualTo("Щетка угольная ВАРЯГ ДЭУ 950");
+        assertThat(first.getSourceSku()).isEqualTo("ART-42");
+        assertThat(first.getRoute()).isEqualTo(Route.HOZTORG);
+        assertThat(pending.get(1).getRowNum()).isEqualTo(43);
+        assertThat(pending.get(1).getSourceSku()).isNull();
+        assertThat(service.statusCounts(job.getId())).isEqualTo(Map.of(ImportItemStatus.PENDING, 2L));
+    }
+
+    @Test
+    void createRowsJobRefusesEmptySelectionAndBlankText() {
+        assertThatThrownBy(() -> service.createRowsJob("stock.xlsx", List.of(), null))
+                .isInstanceOf(ImportValidationException.class)
+                .hasMessageContaining("Выберите хотя бы одну строку");
+        assertThatThrownBy(() -> service.createRowsJob("stock.xlsx",
+                List.of(new SupplierImportService.SourceRow(1, " ", "ART-1")), null))
+                .isInstanceOf(ImportValidationException.class)
+                .hasMessageContaining("нет названия");
     }
 
     @Test

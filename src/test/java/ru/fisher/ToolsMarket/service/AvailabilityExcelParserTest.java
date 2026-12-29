@@ -39,6 +39,53 @@ class AvailabilityExcelParserTest {
                 .hasMessageContaining("Номенклатура");
     }
 
+    @Test
+    void readsArticleColumnByHeaderAndPreservesLeadingZeros() throws Exception {
+        try (Workbook workbook = new XSSFWorkbook()) {
+            Sheet sheet = workbook.createSheet("Лист_1");
+            Row header = sheet.createRow(0);
+            header.createCell(0).setCellValue("Номенклатура");
+            header.createCell(1).setCellValue("Артикул");
+            Row first = sheet.createRow(1);
+            first.createCell(0).setCellValue("Дрель аккумуляторная");
+            first.createCell(1).setCellValue("000123");
+            Row second = sheet.createRow(2);
+            second.createCell(0).setCellValue("Пила");
+            second.createCell(1).setCellValue("ABC-1");
+            Row total = sheet.createRow(3);
+            total.createCell(0).setCellValue("Итого");
+            total.createCell(1).setCellValue("2");
+
+            ByteArrayOutputStream out = new ByteArrayOutputStream();
+            workbook.write(out);
+
+            List<AvailabilityRow> rows = parser.parse(new ByteArrayInputStream(out.toByteArray()));
+
+            assertThat(rows).containsExactly(
+                    new AvailabilityRow(2, "Дрель аккумуляторная", "000123"),
+                    new AvailabilityRow(3, "Пила", "ABC-1"));
+        }
+    }
+
+    @Test
+    void readsRowWithOnlyArticle() throws Exception {
+        try (Workbook workbook = new XSSFWorkbook()) {
+            Sheet sheet = workbook.createSheet("Лист_1");
+            Row header = sheet.createRow(0);
+            header.createCell(0).setCellValue("Номенклатура");
+            header.createCell(1).setCellValue("Артикул");
+            Row productOnlyArticle = sheet.createRow(1);
+            productOnlyArticle.createCell(1).setCellValue("SKU-ONLY");
+
+            ByteArrayOutputStream out = new ByteArrayOutputStream();
+            workbook.write(out);
+
+            List<AvailabilityRow> rows = parser.parse(new ByteArrayInputStream(out.toByteArray()));
+
+            assertThat(rows).containsExactly(new AvailabilityRow(2, "", "SKU-ONLY"));
+        }
+    }
+
     private ByteArrayInputStream createWorkbook(boolean withoutHeader) throws IOException {
         try (Workbook workbook = new XSSFWorkbook()) {
             Sheet sheet = workbook.createSheet("Лист_1");
