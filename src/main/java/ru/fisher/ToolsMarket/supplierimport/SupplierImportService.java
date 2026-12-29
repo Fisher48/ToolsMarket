@@ -20,7 +20,9 @@ import ru.fisher.ToolsMarket.supplierimport.repository.ImportJobRepository;
 import java.io.InputStream;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.EnumMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 /** Жизненный цикл задания импорта: создание, пауза, продолжение, повтор ошибок, применение. */
@@ -101,6 +103,78 @@ public class SupplierImportService {
             job.setFinishedAt(Instant.now());
         }
         return jobs.save(job);
+    }
+
+    /** Строка импорта наличия, выбранная администратором для поиска у поставщиков. */
+    public record SourceRow(int rowNumber, String text, String article) {
+    }
+
+    /**
+     * Создаёт одно задание из выбранных строк импорта наличия, чтобы найти товары на сайтах
+     * поставщиков и добавить их в каталог. Стоп-слова не применяются: строки выбрал администратор вручную.
+     */
+    @Transactional
+    public ImportJob createRowsJob(String fileName, List<SourceRow> rows, Long userId) {
+        if (rows == null || rows.isEmpty()) {
+            throw new ImportValidationException("Выберите хотя бы одну строку");
+        }
+        List<SourceRow> normalized = new ArrayList<>(rows.size());
+        for (SourceRow row : rows) {
+            if (row == null || row.text() == null || row.text().isBlank()) {
+                int rowNumber = row == null ? 0 : row.rowNumber();
+                throw new ImportValidationException("В строке " + rowNumber + " нет названия товара");
+            }
+            String text = row.text().trim();
+            if (text.length() > 1024) {
+                text = text.substring(0, 1024);
+            }
+            String sourceSku = row.article() == null || row.article().isBlank() ? null : row.article().trim();
+            if (sourceSku != null && sourceSku.length() > 100) {
+                sourceSku = sourceSku.substring(0, 100);
+            }
+            normalized.add(new SourceRow(row.rowNumber(), text, sourceSku));
+        }
+
+        ImportJob job = new ImportJob();
+        job.setFileName(jobFileName(fileName, normalized.size()));
+        job.setCreatedByUserId(userId);
+        job.setStatus(ImportJobStatus.RUNNING);
+        job.setTotal(normalized.size());
+        job.setProcessed(0);
+        job = jobs.save(job);
+
+        List<ImportItem> toSave = new ArrayList<>(normalized.size());
+        for (SourceRow row : normalized) {
+            RowCandidate candidate = classifier.classify(
+                    row.rowNumber(), row.text(), row.article(), false);
+            ImportItem item = new ImportItem();
+            item.setJobId(job.getId());
+            item.setRowNum(row.rowNumber());
+            item.setRawText(row.text());
+            item.setSourceSku(candidate.sourceSku());
+            item.setSourceSkuIsModel(candidate.sourceSkuIsModel());
+            item.setRoute(candidate.route());
+            item.setStatus(ImportItemStatus.PENDING);
+            toSave.add(item);
+        }
+        items.saveAll(toSave);
+        return job;
+    }
+
+    private static String jobFileName(String fileName, int rows) {
+        String name = fileName == null || fileName.isBlank()
+                ? "выбранные строки (" + rows + ")"
+                : fileName.trim();
+        String result = "Наличие: " + name;
+        return result.length() > 255 ? result.substring(0, 255) : result;
+    }
+
+    public Map<ImportItemStatus, Long> statusCounts(Long jobId) {
+        Map<ImportItemStatus, Long> counts = new EnumMap<>(ImportItemStatus.class);
+        for (Object[] row : items.countByStatus(jobId)) {
+            counts.put((ImportItemStatus) row[0], (Long) row[1]);
+        }
+        return counts;
     }
 
     /** Запускает фоновую обработку, если задание ждёт её. */

@@ -19,7 +19,8 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * Читает столбец A листа с заголовком «Номенклатура» до строки «Итого».
+ * Читает столбец A листа с заголовком «Номенклатура» до строки «Итого»
+ * и столбец с заголовком «Артикул».
  */
 @Service
 @Slf4j
@@ -37,7 +38,9 @@ public class AvailabilityExcelParser {
                     continue;
                 }
 
-                List<AvailabilityRow> rows = readRows(sheet, headerRow, formatter, evaluator);
+                int articleColumn = findArticleColumn(sheet.getRow(headerRow), formatter, evaluator);
+                List<AvailabilityRow> rows = readRows(
+                        sheet, headerRow, articleColumn, formatter, evaluator);
                 log.info("Лист '{}': найдено строк номенклатуры: {}", sheet.getSheetName(), rows.size());
                 return rows;
             }
@@ -57,7 +60,20 @@ public class AvailabilityExcelParser {
         return -1;
     }
 
-    private List<AvailabilityRow> readRows(Sheet sheet, int headerRow,
+    private int findArticleColumn(Row header, DataFormatter formatter, FormulaEvaluator evaluator) {
+        if (header == null) {
+            return -1;
+        }
+        for (Cell cell : header) {
+            String value = cellText(cell, formatter, evaluator).toLowerCase(Locale.ROOT);
+            if ("артикул".equals(value)) {
+                return cell.getColumnIndex();
+            }
+        }
+        return -1;
+    }
+
+    private List<AvailabilityRow> readRows(Sheet sheet, int headerRow, int articleColumn,
                                            DataFormatter formatter, FormulaEvaluator evaluator) {
         List<AvailabilityRow> result = new ArrayList<>();
         for (int i = headerRow + 1; i <= sheet.getLastRowNum(); i++) {
@@ -67,14 +83,17 @@ public class AvailabilityExcelParser {
             }
 
             String value = cellText(row.getCell(0), formatter, evaluator);
-            if (value.isEmpty()) {
-                continue;
-            }
             if (value.toLowerCase(Locale.ROOT).startsWith("итого")) {
                 break;
             }
+            String article = articleColumn >= 0
+                    ? cellText(row.getCell(articleColumn), formatter, evaluator)
+                    : "";
+            if (value.isEmpty() && article.isEmpty()) {
+                continue;
+            }
 
-            result.add(new AvailabilityRow(i + 1, value));
+            result.add(new AvailabilityRow(i + 1, value, article));
         }
         return result;
     }
