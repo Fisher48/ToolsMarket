@@ -64,6 +64,60 @@ class AvailabilityCandidateFinderTest {
     }
 
     @Test
+    void candidateWithDifferentDiameterIsExcluded() {
+        Product wrong = product(1L, "Электрод графитовый Bohrer B46 RC d=2.5");
+        Product right = product(2L, "Электрод графитовый Bohrer B46 RC d=3.0");
+        AvailabilityCandidateFinder.Index index = finder.buildIndex(List.of(wrong, right));
+
+        List<AvailabilityCandidateFinder.ScoredCandidate> result = finder.findSimilar(
+                "Электрод графитовый Bohrer B46 RC d=3.0", index);
+
+        assertThat(result)
+                .extracting(candidate -> candidate.product().getId())
+                .containsExactly(2L);
+    }
+
+    @Test
+    void candidateWithSameDiameterInDifferentFormatIsKept() {
+        Product same = product(1L, "Электрод графитовый Bohrer B46 RC d=2,5");
+        AvailabilityCandidateFinder.Index index = finder.buildIndex(List.of(same));
+
+        List<AvailabilityCandidateFinder.ScoredCandidate> result = finder.findSimilar(
+                "Электрод графитовый Bohrer B46 RC d=2.5", index);
+
+        assertThat(result)
+                .extracting(candidate -> candidate.product().getId())
+                .containsExactly(1L);
+    }
+
+    @Test
+    void ambiguousDiameterDoesNotExcludeCandidate() {
+        Product candidate = product(1L, "Электрод графитовый Bohrer B46 RC d=2.5");
+        AvailabilityCandidateFinder.Index index = finder.buildIndex(List.of(candidate));
+
+        List<AvailabilityCandidateFinder.ScoredCandidate> result = finder.findSimilar(
+                "Электрод графитовый Bohrer B46 RC Ø2,5-3,5", index);
+
+        assertThat(result)
+                .extracting(scored -> scored.product().getId())
+                .containsExactly(1L);
+    }
+
+    @Test
+    void diameterFilterIsAppliedBeforeLimit() {
+        Product wrong = product(1L, "Электрод графитовый Bohrer B46 RC d=2.5");
+        Product right = product(2L, "Электрод Bohrer B46 RC d=3.0");
+        AvailabilityCandidateFinder.Index index = finder.buildIndex(List.of(wrong, right));
+
+        List<AvailabilityCandidateFinder.ScoredCandidate> result = finder.findSimilar(
+                "Электрод графитовый Bohrer B46 RC d=3.0", index, 1);
+
+        assertThat(result)
+                .extracting(candidate -> candidate.product().getId())
+                .containsExactly(2L);
+    }
+
+    @Test
     void tokenizerDropsShortAndStopTokens() {
         Set<String> tokens = AvailabilityCandidateFinder.tokenize(
                 "Отвёртка для Bohrer 1х100 мм, сталь CrV (240/12/1)");

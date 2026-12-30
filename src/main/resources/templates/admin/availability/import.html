@@ -48,6 +48,8 @@
                     «Под заказ» и «Нет в наличии». Остальные товары, отсутствующие в таблице,
                     получают статус «Под заказ»; уже «Под заказ» и «Нет в наличии» не меняются.
                     Цены не изменяются.
+                    Строки, отнесённые к стоп-словам (фильтры, крепёж и т. п.) или запчастям,
+                    пропускаются: они не меняют наличие и не сохраняются как алиасы.
                     Для неоднозначных строк и строк с похожими товарами администратор может
                     выбрать подходящий товар перед применением; без выбора неоднозначные
                     и похожие кандидаты защищены. Успешные сопоставления сохраняются как
@@ -204,6 +206,14 @@
                                         </div>
                                     </div>
                                 </div>
+                                <div class="col-6 col-lg-3">
+                                    <div class="card text-dark bg-light stats-card h-100 border">
+                                        <div class="card-body text-center">
+                                            <h2 class="mb-1" th:text="${result.skippedRows().size()}">0</h2>
+                                            <small>Пропущено фильтром (стоп-слова/запчасти)</small>
+                                        </div>
+                                    </div>
+                                </div>
                             </div>
 
                             <div th:if="${result.dryRun()}" class="alert alert-warning">
@@ -212,9 +222,45 @@
                                 и нажмите «Применить импорт».
                             </div>
 
+                            <div th:if="${not #lists.isEmpty(result.skippedRows())}"
+                                 class="alert alert-secondary border mb-4">
+                                <h5 class="alert-heading">
+                                    <i class="bi bi-funnel me-1"></i>
+                                    Пропущено фильтром (стоп-слова и запчасти):
+                                    <span th:text="${result.skippedRows().size()}">0</span>
+                                </h5>
+                                <p class="mb-3">
+                                    Эти строки не сопоставляются с каталогом, не меняют наличие товаров
+                                    и не сохраняются как алиасы. Существующие товары, на которые они
+                                    указывают, остаются без изменений.
+                                </p>
+                                <div class="scroll-table border rounded bg-white">
+                                    <table class="table table-sm mb-0">
+                                        <thead>
+                                        <tr>
+                                            <th style="width: 70px;">Строка</th>
+                                            <th style="width: 160px;">Артикул</th>
+                                            <th style="width: 140px;">Причина</th>
+                                            <th>Текст</th>
+                                        </tr>
+                                        </thead>
+                                        <tbody>
+                                        <tr th:each="row : ${result.skippedRows()}">
+                                            <td th:text="${row.rowNumber()}"></td>
+                                            <td th:text="${row.article()}"></td>
+                                            <td>
+                                                <span class="badge bg-secondary"
+                                                      th:text="${row.reason()}"></span>
+                                            </td>
+                                            <td th:text="${row.text()}"></td>
+                                        </tr>
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </div>
+
                             <div th:if="${not #lists.isEmpty(result.unmatchedRows())}"
-                                 id="supplier-search"
-                                 class="alert alert-warning border mb-4"
+                                 class="supplier-search-box alert alert-warning border mb-4"
                                  th:data-file-name="${result.filename()}"
                                  th:data-search-url="@{/admin/availability/import/supplier-search}"
                                  th:data-status-base="@{/admin/availability/import/supplier-search/}">
@@ -236,7 +282,7 @@
                                         <tr>
                                             <th style="width: 40px;">
                                                 <input class="form-check-input" type="checkbox"
-                                                       id="unmatched-select-all" aria-label="Выбрать все строки">
+                                                       data-role="select-all" aria-label="Выбрать все строки">
                                             </th>
                                             <th style="width: 70px;">Строка</th>
                                             <th style="width: 160px;">Артикул</th>
@@ -247,7 +293,7 @@
                                         <tr th:each="row : ${result.unmatchedRows()}">
                                             <td>
                                                 <input class="form-check-input" type="checkbox"
-                                                       data-unmatched-row="true"
+                                                       data-role="row"
                                                        th:data-row-number="${row.rowNumber()}"
                                                        th:data-text="${row.text()}"
                                                        th:data-article="${row.article()}"
@@ -261,21 +307,22 @@
                                     </table>
                                 </div>
                                 <div class="d-flex align-items-center gap-2 mt-3 flex-wrap">
-                                    <button type="button" class="btn btn-sm btn-primary" id="unmatched-search-btn" disabled>
+                                    <button type="button" class="btn btn-sm btn-primary"
+                                            data-role="search-btn" disabled>
                                         <i class="bi bi-search me-1"></i>
-                                        <span id="unmatched-search-btn-text">Найти у поставщиков для выбранных</span>
-                                        (<span id="unmatched-selected-count">0</span>)
+                                        <span data-role="btn-text">Найти у поставщиков для выбранных</span>
+                                        (<span data-role="selected-count">0</span>)
                                     </button>
                                     <span class="text-muted small">По умолчанию строки не выбраны.</span>
                                 </div>
-                                <div id="unmatched-search-panel" class="mt-3 d-none">
+                                <div data-role="panel" class="mt-3 d-none">
                                     <div class="progress mb-2" style="height: 8px;">
-                                        <div class="progress-bar" id="unmatched-search-bar"
+                                        <div class="progress-bar" data-role="bar"
                                              role="progressbar" style="width: 0%"></div>
                                     </div>
-                                    <div class="small" id="unmatched-search-status"></div>
-                                    <div class="alert alert-danger mt-2 mb-0 py-2 d-none" id="unmatched-search-error"></div>
-                                    <a id="unmatched-search-link" href="#" target="_blank" rel="noopener"
+                                    <div class="small" data-role="status"></div>
+                                    <div class="alert alert-danger mt-2 mb-0 py-2 d-none" data-role="error"></div>
+                                    <a data-role="link" href="#" target="_blank" rel="noopener"
                                        class="btn btn-sm btn-outline-primary mt-2 d-none">
                                         Проверить результаты
                                     </a>
@@ -343,7 +390,11 @@
                                     </div>
                                 </div>
 
-                                <div th:if="${not #lists.isEmpty(result.similarRows())}" class="mb-4">
+                                <div th:if="${not #lists.isEmpty(result.similarRows())}"
+                                     class="supplier-search-box mb-4"
+                                     th:data-file-name="${result.filename()}"
+                                     th:data-search-url="@{/admin/availability/import/supplier-search}"
+                                     th:data-status-base="@{/admin/availability/import/supplier-search/}">
                                     <h6 class="text-info-emphasis">
                                         <i class="bi bi-lightbulb me-1"></i>
                                         Похожие товары:
@@ -352,25 +403,41 @@
                                     <div class="text-muted small mb-2">
                                         Подсказки по названию/модели для несопоставленных строк.
                                         Выберите товар, чтобы засчитать строку, или оставьте «Не менять».
+                                        Отметьте строки слева, чтобы искать их у поставщиков.
                                     </div>
                                     <div class="scroll-table border rounded">
                                         <table class="table table-sm table-hover mb-0">
                                             <thead>
                                             <tr>
+                                                <th style="width: 40px;">
+                                                    <input class="form-check-input" type="checkbox"
+                                                           data-role="select-all"
+                                                           aria-label="Выбрать все похожие строки">
+                                                </th>
                                                 <th style="width: 70px;">Строка</th>
                                                 <th style="width: 160px;">Артикул</th>
                                                 <th>Текст</th>
-                                                <th style="width: 45%;">Похожие товары</th>
+                                                <th style="width: 45%;">Похожие товары на сайте</th>
                                             </tr>
                                             </thead>
                                             <tbody>
                                             <tr th:each="row : ${result.similarRows()}">
+                                                <td>
+                                                    <input class="form-check-input" type="checkbox"
+                                                           data-role="row"
+                                                           th:data-row-number="${row.rowNumber()}"
+                                                           th:data-text="${row.text()}"
+                                                           th:data-article="${row.article()}"
+                                                           th:aria-label="${'Выбрать строку ' + row.rowNumber()}">
+                                                </td>
                                                 <td th:text="${row.rowNumber()}"></td>
                                                 <td th:text="${row.article()}"></td>
                                                 <td th:text="${row.text()}"></td>
                                                 <td>
                                                     <select th:if="${draftPresent}"
                                                             class="form-select form-select-sm"
+                                                            data-role="decision"
+                                                            th:data-row-number="${row.rowNumber()}"
                                                             th:name="${'decision_' + row.rowNumber()}">
                                                         <option value="">Не менять</option>
                                                         <option th:each="c : ${row.candidates()}"
@@ -386,6 +453,27 @@
                                             </tr>
                                             </tbody>
                                         </table>
+                                    </div>
+                                    <div class="d-flex align-items-center gap-2 mt-3 flex-wrap">
+                                        <button type="button" class="btn btn-sm btn-primary"
+                                                data-role="search-btn" disabled>
+                                            <i class="bi bi-search me-1"></i>
+                                            <span data-role="btn-text">Найти у поставщиков для выбранных</span>
+                                            (<span data-role="selected-count">0</span>)
+                                        </button>
+                                        <span class="text-muted small">По умолчанию строки не выбраны.</span>
+                                    </div>
+                                    <div data-role="panel" class="mt-3 d-none">
+                                        <div class="progress mb-2" style="height: 8px;">
+                                            <div class="progress-bar" data-role="bar"
+                                                 role="progressbar" style="width: 0%"></div>
+                                        </div>
+                                        <div class="small" data-role="status"></div>
+                                        <div class="alert alert-danger mt-2 mb-0 py-2 d-none" data-role="error"></div>
+                                        <a data-role="link" href="#" target="_blank" rel="noopener"
+                                           class="btn btn-sm btn-outline-primary mt-2 d-none">
+                                            Проверить результаты
+                                        </a>
                                     </div>
                                 </div>
 
@@ -437,181 +525,222 @@
 
 <script th:inline="javascript">
     (function () {
-        const root = document.getElementById('supplier-search');
-        if (!root) {
+        const boxes = document.querySelectorAll('.supplier-search-box');
+        if (boxes.length === 0) {
             return;
         }
-        const searchUrl = root.dataset.searchUrl;
-        const statusBase = root.dataset.statusBase;
-        const fileName = root.dataset.fileName || '';
-        const checkboxes = Array.from(root.querySelectorAll('[data-unmatched-row]'));
-        const selectAll = document.getElementById('unmatched-select-all');
-        const button = document.getElementById('unmatched-search-btn');
-        const buttonText = document.getElementById('unmatched-search-btn-text');
-        const counter = document.getElementById('unmatched-selected-count');
-        const panel = document.getElementById('unmatched-search-panel');
-        const bar = document.getElementById('unmatched-search-bar');
-        const status = document.getElementById('unmatched-search-status');
-        const errorBox = document.getElementById('unmatched-search-error');
-        const link = document.getElementById('unmatched-search-link');
         const csrfToken = document.querySelector('meta[name="_csrf"]')?.content;
         const csrfHeader = document.querySelector('meta[name="_csrf_header"]')?.content;
-        let busy = false;
-        let timer = null;
 
-        function selected() {
-            return checkboxes.filter(function (checkbox) {
-                return checkbox.checked;
+        boxes.forEach(function (root) {
+            const searchUrl = root.dataset.searchUrl;
+            const statusBase = root.dataset.statusBase;
+            const fileName = root.dataset.fileName || '';
+            const checkboxes = Array.from(root.querySelectorAll('[data-role="row"]'));
+            const selectAll = root.querySelector('[data-role="select-all"]');
+            const button = root.querySelector('[data-role="search-btn"]');
+            const buttonText = root.querySelector('[data-role="btn-text"]');
+            const counter = root.querySelector('[data-role="selected-count"]');
+            const panel = root.querySelector('[data-role="panel"]');
+            const bar = root.querySelector('[data-role="bar"]');
+            const status = root.querySelector('[data-role="status"]');
+            const errorBox = root.querySelector('[data-role="error"]');
+            const link = root.querySelector('[data-role="link"]');
+            const checkboxesByRow = new Map();
+            const decisionsByRow = new Map();
+            checkboxes.forEach(function (checkbox) {
+                if (checkbox.dataset.rowNumber) {
+                    checkboxesByRow.set(checkbox.dataset.rowNumber, checkbox);
+                }
             });
-        }
+            root.querySelectorAll('[data-role="decision"]').forEach(function (select) {
+                if (select.dataset.rowNumber) {
+                    decisionsByRow.set(select.dataset.rowNumber, select);
+                }
+            });
+            let busy = false;
+            let timer = null;
 
-        function updateSelection() {
-            const count = selected().length;
-            counter.textContent = count;
-            button.disabled = busy || count === 0;
+            function selected() {
+                return checkboxes.filter(function (checkbox) {
+                    return checkbox.checked;
+                });
+            }
+
+            function clearDecision(rowNumber) {
+                const decision = decisionsByRow.get(String(rowNumber));
+                if (decision) {
+                    decision.value = '';
+                }
+            }
+
+            function updateSelection() {
+                const count = selected().length;
+                counter.textContent = count;
+                button.disabled = busy || count === 0;
+                if (selectAll) {
+                    selectAll.checked = count > 0 && count === checkboxes.length;
+                    selectAll.indeterminate = count > 0 && count < checkboxes.length;
+                }
+            }
+
+            function setBusy(value) {
+                busy = value;
+                buttonText.textContent = value ? 'Ищу у поставщиков...' : 'Найти у поставщиков для выбранных';
+                updateSelection();
+            }
+
+            function stopPolling() {
+                if (timer !== null) {
+                    window.clearInterval(timer);
+                    timer = null;
+                }
+            }
+
+            function showError(message) {
+                errorBox.textContent = message;
+                errorBox.classList.remove('d-none');
+            }
+
+            function render(data) {
+                const total = data.total || 0;
+                const processed = data.processed || 0;
+                const found = data.found || 0;
+                const notFound = data.notFound || 0;
+                const errors = data.error || 0;
+                const percent = total === 0 ? 100 : Math.min(100, Math.round(processed * 100 / total));
+                bar.style.width = percent + '%';
+                if (data.active) {
+                    status.textContent = 'Ищу у поставщиков: обработано ' + processed + ' из ' + total
+                        + ', найдено ' + found + ', не найдено ' + notFound + ', ошибок ' + errors + '.';
+                    link.classList.add('d-none');
+                    return;
+                }
+                const label = data.label ? ' (' + data.label + ')' : '';
+                status.textContent = 'Поиск завершён' + label + ': найдено ' + found
+                    + ', не найдено ' + notFound + ', ошибок ' + errors + '.';
+                if (data.resultsUrl) {
+                    link.href = data.resultsUrl;
+                    link.classList.remove('d-none');
+                }
+            }
+
+            function poll(jobId) {
+                fetch(statusBase + jobId, {headers: {'Accept': 'application/json'}, credentials: 'same-origin'})
+                    .then(function (response) {
+                        if (!response.ok) {
+                            const error = new Error('HTTP ' + response.status);
+                            error.status = response.status;
+                            throw error;
+                        }
+                        return response.json();
+                    })
+                    .then(function (data) {
+                        render(data);
+                        if (!data.active) {
+                            stopPolling();
+                            setBusy(false);
+                        }
+                    })
+                    .catch(function (error) {
+                        if (error && error.status === 404) {
+                            stopPolling();
+                            setBusy(false);
+                            status.textContent = '';
+                            showError('Задание поиска не найдено');
+                        }
+                    });
+            }
+
             if (selectAll) {
-                selectAll.checked = count > 0 && count === checkboxes.length;
-                selectAll.indeterminate = count > 0 && count < checkboxes.length;
+                selectAll.addEventListener('change', function () {
+                    checkboxes.forEach(function (checkbox) {
+                        checkbox.checked = selectAll.checked;
+                        if (checkbox.checked) {
+                            clearDecision(checkbox.dataset.rowNumber);
+                        }
+                    });
+                    updateSelection();
+                });
             }
-        }
+            checkboxes.forEach(function (checkbox) {
+                checkbox.addEventListener('change', function () {
+                    if (checkbox.checked) {
+                        clearDecision(checkbox.dataset.rowNumber);
+                    }
+                    updateSelection();
+                });
+            });
+            decisionsByRow.forEach(function (select) {
+                select.addEventListener('change', function () {
+                    if (select.value !== '') {
+                        const checkbox = checkboxesByRow.get(select.dataset.rowNumber);
+                        if (checkbox) {
+                            checkbox.checked = false;
+                        }
+                    }
+                    updateSelection();
+                });
+            });
 
-        function setBusy(value) {
-            busy = value;
-            buttonText.textContent = value ? 'Ищу у поставщиков...' : 'Найти у поставщиков для выбранных';
-            updateSelection();
-        }
-
-        function stopPolling() {
-            if (timer !== null) {
-                window.clearInterval(timer);
-                timer = null;
-            }
-        }
-
-        function showError(message) {
-            errorBox.textContent = message;
-            errorBox.classList.remove('d-none');
-        }
-
-        function render(data) {
-            const total = data.total || 0;
-            const processed = data.processed || 0;
-            const found = data.found || 0;
-            const notFound = data.notFound || 0;
-            const errors = data.error || 0;
-            const percent = total === 0 ? 100 : Math.min(100, Math.round(processed * 100 / total));
-            bar.style.width = percent + '%';
-            if (data.active) {
-                status.textContent = 'Ищу у поставщиков: обработано ' + processed + ' из ' + total
-                    + ', найдено ' + found + ', не найдено ' + notFound + ', ошибок ' + errors + '.';
+            button.addEventListener('click', function () {
+                const rows = selected().map(function (checkbox) {
+                    return {
+                        rowNumber: Number(checkbox.dataset.rowNumber),
+                        text: checkbox.dataset.text || '',
+                        article: checkbox.dataset.article || ''
+                    };
+                });
+                if (rows.length === 0) {
+                    return;
+                }
+                stopPolling();
+                setBusy(true);
+                panel.classList.remove('d-none');
+                errorBox.classList.add('d-none');
                 link.classList.add('d-none');
-                return;
-            }
-            const label = data.label ? ' (' + data.label + ')' : '';
-            status.textContent = 'Поиск завершён' + label + ': найдено ' + found
-                + ', не найдено ' + notFound + ', ошибок ' + errors + '.';
-            if (data.resultsUrl) {
-                link.href = data.resultsUrl;
-                link.classList.remove('d-none');
-            }
-        }
-
-        function poll(jobId) {
-            fetch(statusBase + jobId, {headers: {'Accept': 'application/json'}, credentials: 'same-origin'})
-                .then(function (response) {
-                    if (!response.ok) {
-                        const error = new Error('HTTP ' + response.status);
-                        error.status = response.status;
-                        throw error;
-                    }
-                    return response.json();
+                bar.style.width = '0%';
+                status.textContent = 'Создаю задание поиска...';
+                const headers = {'Content-Type': 'application/json', 'Accept': 'application/json'};
+                if (csrfToken && csrfHeader) {
+                    headers[csrfHeader] = csrfToken;
+                }
+                fetch(searchUrl, {
+                    method: 'POST',
+                    headers: headers,
+                    credentials: 'same-origin',
+                    body: JSON.stringify({fileName: fileName, rows: rows})
                 })
-                .then(function (data) {
-                    render(data);
-                    if (!data.active) {
-                        stopPolling();
-                        setBusy(false);
-                    }
-                })
-                .catch(function (error) {
-                    if (error && error.status === 404) {
+                    .then(function (response) {
+                        return response.json().catch(function () {
+                            return {};
+                        }).then(function (data) {
+                            if (!response.ok) {
+                                throw new Error(data.error || ('HTTP ' + response.status));
+                            }
+                            return data;
+                        });
+                    })
+                    .then(function (data) {
+                        render(data);
+                        if (data.active) {
+                            timer = window.setInterval(function () {
+                                poll(data.jobId);
+                            }, 2000);
+                        } else {
+                            setBusy(false);
+                        }
+                    })
+                    .catch(function (error) {
                         stopPolling();
                         setBusy(false);
                         status.textContent = '';
-                        showError('Задание поиска не найдено');
-                    }
-                });
-        }
-
-        if (selectAll) {
-            selectAll.addEventListener('change', function () {
-                checkboxes.forEach(function (checkbox) {
-                    checkbox.checked = selectAll.checked;
-                });
-                updateSelection();
-            });
-        }
-        checkboxes.forEach(function (checkbox) {
-            checkbox.addEventListener('change', updateSelection);
-        });
-
-        button.addEventListener('click', function () {
-            const rows = selected().map(function (checkbox) {
-                return {
-                    rowNumber: Number(checkbox.dataset.rowNumber),
-                    text: checkbox.dataset.text || '',
-                    article: checkbox.dataset.article || ''
-                };
-            });
-            if (rows.length === 0) {
-                return;
-            }
-            stopPolling();
-            setBusy(true);
-            panel.classList.remove('d-none');
-            errorBox.classList.add('d-none');
-            link.classList.add('d-none');
-            bar.style.width = '0%';
-            status.textContent = 'Создаю задание поиска...';
-            const headers = {'Content-Type': 'application/json', 'Accept': 'application/json'};
-            if (csrfToken && csrfHeader) {
-                headers[csrfHeader] = csrfToken;
-            }
-            fetch(searchUrl, {
-                method: 'POST',
-                headers: headers,
-                credentials: 'same-origin',
-                body: JSON.stringify({fileName: fileName, rows: rows})
-            })
-                .then(function (response) {
-                    return response.json().catch(function () {
-                        return {};
-                    }).then(function (data) {
-                        if (!response.ok) {
-                            throw new Error(data.error || ('HTTP ' + response.status));
-                        }
-                        return data;
+                        showError(error.message || 'Не удалось запустить поиск');
                     });
-                })
-                .then(function (data) {
-                    render(data);
-                    if (data.active) {
-                        timer = window.setInterval(function () {
-                            poll(data.jobId);
-                        }, 2000);
-                    } else {
-                        setBusy(false);
-                    }
-                })
-                .catch(function (error) {
-                    stopPolling();
-                    setBusy(false);
-                    status.textContent = '';
-                    showError(error.message || 'Не удалось запустить поиск');
-                });
-        });
+            });
 
-        updateSelection();
+            updateSelection();
+        });
     })();
 </script>
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/js/bootstrap.bundle.min.js"></script>

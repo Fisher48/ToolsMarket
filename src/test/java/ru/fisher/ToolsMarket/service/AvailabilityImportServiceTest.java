@@ -15,6 +15,7 @@ import ru.fisher.ToolsMarket.models.ProductAvailability;
 import ru.fisher.ToolsMarket.models.ProductAvailabilityAlias;
 import ru.fisher.ToolsMarket.repository.ProductAvailabilityAliasRepository;
 import ru.fisher.ToolsMarket.repository.ProductRepository;
+import ru.fisher.ToolsMarket.supplierimport.excel.RowClassifier;
 
 import java.io.ByteArrayInputStream;
 import java.util.List;
@@ -44,7 +45,7 @@ class AvailabilityImportServiceTest {
     void setUp() {
         service = new AvailabilityImportService(
                 parser, new AvailabilityRowMatcher(), new AvailabilityCandidateFinder(),
-                productRepository, aliasRepository);
+                new RowClassifier(), productRepository, aliasRepository);
     }
 
     private Product product(long id, String sku, String name, ProductAvailability availability) {
@@ -314,6 +315,115 @@ class AvailabilityImportServiceTest {
         assertThat(result.onOrderUpdated()).isZero();
         assertThat(result.protectedSimilarProducts()).isEqualTo(1);
         assertThat(similar.getAvailability()).isEqualTo(ProductAvailability.IN_STOCK);
+    }
+
+    @Test
+    void similarCandidateWithDifferentDiameterBecomesUnmatched() throws Exception {
+        Product auto = product(1L, "ABC-1", "Дрель", ProductAvailability.IN_STOCK);
+        Product existing = product(1956L, "75251046",
+                "Электрод графитовый Bohrer B46 RC d=2.5",
+                ProductAvailability.IN_STOCK);
+        when(parser.parse(any())).thenReturn(List.of(
+                new AvailabilityRow(1, "ABC-1"),
+                new AvailabilityRow(1511,
+                        "Электрод графитовый Bohrer B46 RC d=3.0", "75301046")));
+        when(productRepository.findAll()).thenReturn(List.of(auto, existing));
+
+        AvailabilityImportResult result = service.dryRunImport(
+                new ByteArrayInputStream(new byte[]{1}), "stock.xlsx");
+
+        assertThat(result.matchedProducts()).isEqualTo(1);
+        assertThat(result.similarRows()).isEmpty();
+        assertThat(result.unmatchedRows()).containsExactly(
+                new AvailabilityImportResult.UnmatchedRow(1511,
+                        "Электрод графитовый Bohrer B46 RC d=3.0", "75301046"));
+        assertThat(result.protectedSimilarProducts()).isZero();
+    }
+
+    @Test
+    void filteredStopWordRowIsSkippedAndProtectsExistingProduct() throws Exception {
+        Product active = product(1L, "ABC-1", "Дрель", ProductAvailability.OUT_OF_STOCK);
+        Product filter = product(2L, "FILTER-1", "Фильтр масляный", ProductAvailability.IN_STOCK);
+        when(parser.parse(any())).thenReturn(List.of(
+                new AvailabilityRow(1, "ABC-1"),
+                new AvailabilityRow(2, "Фильтр масляный", "FILTER-1")));
+        when(productRepository.findAll()).thenReturn(List.of(active, filter));
+
+        AvailabilityImportResult result = service.dryRunImport(
+                new ByteArrayInputStream(new byte[]{1}), "stock.xlsx");
+
+        assertThat(result.totalRows()).isEqualTo(2);
+        assertThat(result.matchedProducts()).isEqualTo(1);
+        assertThat(result.inStockUpdated()).isEqualTo(1);
+        assertThat(result.onOrderUpdated()).isZero();
+        assertThat(result.skippedRows()).containsExactly(
+                new AvailabilityImportResult.SkippedRow(
+                        2, "Фильтр масляный", "FILTER-1", "Стоп-слово"));
+        assertThat(result.unmatchedRows()).isEmpty();
+        assertThat(result.similarRows()).isEmpty();
+        assertThat(active.getAvailability()).isEqualTo(ProductAvailability.OUT_OF_STOCK);
+        assertThat(filter.getAvailability()).isEqualTo(ProductAvailability.IN_STOCK);
+    }
+
+    @Test
+    void sparePartRowIsSkippedWithPartReason() throws Exception {
+        Product active = product(1L, "ABC-1", "Дрель", ProductAvailability.IN_STOCK);
+        String text = "HAG13125TJE-19 КОРПУС РЕДУКТОРА /HEAD SHELL/ HANSKONNER";
+        when(parser.parse(any())).thenReturn(List.of(
+                new AvailabilityRow(1, "ABC-1"),
+                new AvailabilityRow(2, text, "HAG13125TJE-19")));
+        when(productRepository.findAll()).thenReturn(List.of(active));
+
+        AvailabilityImportResult result = service.dryRunImport(
+                new ByteArrayInputStream(new byte[]{1}), "stock.xlsx");
+
+        assertThat(result.matchedProducts()).isEqualTo(1);
+        assertThat(result.skippedRows()).containsExactly(
+                new AvailabilityImportResult.SkippedRow(
+                        2, text, "HAG13125TJE-19", "Запчасть"));
+        assertThat(result.unmatchedRows()).isEmpty();
+        assertThat(result.similarRows()).isEmpty();
+    }
+
+    @Test
+    void skippedRowDoesNotSaveAlias() throws Exception {
+        Product active = product(1L, "ABC-1", "Дрель", ProductAvailability.IN_STOCK);
+        Product filter = product(2L, "FILTER-1", "Фильтр масляный", ProductAvailability.IN_STOCK);
+        when(parser.parse(any())).thenReturn(List.of(
+                new AvailabilityRow(1, "ABC-1"),
+                new AvailabilityRow(2, "Фильтр масляный", "FILTER-1")));
+        when(productRepository.findAll()).thenReturn(List.of(active, filter));
+        when(aliasRepository.findAll()).thenReturn(List.of());
+
+        service.importAvailability(new ByteArrayInputStream(new byte[]{1}), "stock.xlsx");
+
+        List<ProductAvailabilityAlias> saved = savedAliases();
+        assertThat(saved).isNotEmpty();
+        assertThat(saved).noneMatch(alias -> Long.valueOf(2L).equals(alias.getProductId()));
+    }
+
+    @Test
+    void allFilteredRowsAreRejected() throws Exception {
+        when(parser.parse(any())).thenReturn(List.of(
+                new AvailabilityRow(1, "Фильтр масляный", "FILTER-1")));
+        when(productRepository.findAll()).thenReturn(List.of());
+
+        assertThatThrownBy(() -> service.dryRunImport(
+                new ByteArrayInputStream(new byte[]{1}), "stock.xlsx"))
+                .isInstanceOf(AvailabilityImportException.class)
+                .hasMessageContaining("Все строки файла отфильтрованы");
+    }
+
+    @Test
+    void decisionForFilteredRowIsRejected() throws Exception {
+        when(parser.parse(any())).thenReturn(List.of(
+                new AvailabilityRow(1, "Фильтр масляный", "FILTER-1")));
+        when(productRepository.findAll()).thenReturn(List.of());
+
+        assertThatThrownBy(() -> service.importAvailability(
+                new ByteArrayInputStream(new byte[]{1}), "stock.xlsx", Map.of(1, 1L)))
+                .isInstanceOf(AvailabilityImportException.class)
+                .hasMessageContaining("пропущенному фильтром");
     }
 
     @Test

@@ -3,6 +3,7 @@ package ru.fisher.ToolsMarket.service;
 import org.springframework.stereotype.Component;
 import ru.fisher.ToolsMarket.models.Product;
 
+import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
@@ -10,6 +11,7 @@ import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 
 /**
@@ -70,6 +72,7 @@ public class AvailabilityCandidateFinder {
             }
         }
 
+        Optional<BigDecimal> rowDiameter = AvailabilityDiameterParser.parse(text);
         List<ScoredCandidate> scored = new ArrayList<>();
         for (Product product : retrieved.keySet()) {
             Set<String> productTokens = tokenize(product.getName());
@@ -89,6 +92,13 @@ public class AvailabilityCandidateFinder {
             int scorePercent = (int) Math.round(200.0 * shared / denominator);
             if (scorePercent < MIN_SCORE_PERCENT) {
                 continue;
+            }
+            if (rowDiameter.isPresent()) {
+                Optional<BigDecimal> productDiameter = AvailabilityDiameterParser.parse(product.getName());
+                if (productDiameter.isPresent()
+                        && rowDiameter.get().compareTo(productDiameter.get()) != 0) {
+                    continue;
+                }
             }
             scored.add(new ScoredCandidate(product, scorePercent));
         }

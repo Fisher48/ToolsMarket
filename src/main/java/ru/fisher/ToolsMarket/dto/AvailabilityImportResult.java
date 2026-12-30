@@ -30,7 +30,8 @@ public record AvailabilityImportResult(
         List<AmbiguousRow> ambiguousRows,
         List<SimilarRow> similarRows,
         List<DuplicateRow> duplicateRows,
-        List<UnmatchedRow> unmatchedRows
+        List<UnmatchedRow> unmatchedRows,
+        List<SkippedRow> skippedRows
 ) {
     public record Candidate(
             Long productId,
@@ -94,5 +95,13 @@ public record AvailabilityImportResult(
         public UnmatchedRow(int rowNumber, String text) {
             this(rowNumber, text, "");
         }
+    }
+
+    public record SkippedRow(
+            int rowNumber,
+            String text,
+            String article,
+            String reason
+    ) {
     }
 }

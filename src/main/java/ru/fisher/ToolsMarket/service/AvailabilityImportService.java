@@ -13,6 +13,9 @@ import ru.fisher.ToolsMarket.models.ProductAvailability;
 import ru.fisher.ToolsMarket.models.ProductAvailabilityAlias;
 import ru.fisher.ToolsMarket.repository.ProductAvailabilityAliasRepository;
 import ru.fisher.ToolsMarket.repository.ProductRepository;
+import ru.fisher.ToolsMarket.supplierimport.excel.RowCandidate;
+import ru.fisher.ToolsMarket.supplierimport.excel.RowClassifier;
+import ru.fisher.ToolsMarket.supplierimport.model.ImportItemStatus;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -36,6 +39,7 @@ public class AvailabilityImportService {
     private final AvailabilityExcelParser excelParser;
     private final AvailabilityRowMatcher rowMatcher;
     private final AvailabilityCandidateFinder candidateFinder;
+    private final RowClassifier rowClassifier;
     private final ProductRepository productRepository;
     private final ProductAvailabilityAliasRepository aliasRepository;
 
@@ -104,10 +108,27 @@ public class AvailabilityImportService {
         List<AvailabilityImportResult.SimilarRow> similarRows = new ArrayList<>();
         List<AvailabilityImportResult.DuplicateRow> duplicateRows = new ArrayList<>();
         List<AvailabilityImportResult.UnmatchedRow> unmatchedRows = new ArrayList<>();
+        List<AvailabilityImportResult.SkippedRow> skippedRows = new ArrayList<>();
+        Set<Long> protectedSkippedIds = new LinkedHashSet<>();
 
         for (AvailabilityRow row : rows) {
-            AvailabilityRowMatcher.Resolution resolution = rowMatcher.resolveRow(row, index);
             Long decision = safeDecisions.get(row.rowNumber());
+            RowCandidate classified = rowClassifier.classify(
+                    row.rowNumber(), row.text(), row.article(), false);
+            if (classified.skipped()) {
+                if (decision != null) {
+                    throw new AvailabilityImportException(
+                            "Решение для строки " + row.rowNumber()
+                                    + " относится к товару, пропущенному фильтром");
+                }
+                skippedRows.add(new AvailabilityImportResult.SkippedRow(
+                        row.rowNumber(), row.text(), row.article(),
+                        classified.status() == ImportItemStatus.SKIPPED_PART
+                                ? "Запчасть" : "Стоп-слово"));
+                protectProductsForSkippedRow(row, index, protectedSkippedIds);
+                continue;
+            }
+            AvailabilityRowMatcher.Resolution resolution = rowMatcher.resolveRow(row, index);
 
             if (resolution.isAmbiguous()) {
                 List<AvailabilityImportResult.Candidate> candidates =
@@ -181,8 +202,13 @@ public class AvailabilityImportService {
         protectedAmbiguousIds.removeAll(matchedIds);
         protectedSimilarIds.removeAll(matchedIds);
         protectedSimilarIds.removeAll(protectedAmbiguousIds);
+        protectedSkippedIds.removeAll(matchedIds);
 
         if (matchedIds.isEmpty()) {
+            if (!rows.isEmpty() && skippedRows.size() == rows.size()) {
+                throw new AvailabilityImportException(
+                        "Все строки файла отфильтрованы (стоп-слова и запчасти) — импорт отменён");
+            }
             throw new AvailabilityImportException(
                     "Ни одна строка таблицы не сопоставлена с товарами каталога — импорт отменён");
         }
@@ -218,6 +244,7 @@ public class AvailabilityImportService {
             boolean matched = matchedIds.contains(id);
             boolean ambiguousProtected = !matched && protectedAmbiguousIds.contains(id);
             boolean similarProtected = !matched && protectedSimilarIds.contains(id);
+            boolean skippedProtected = !matched && protectedSkippedIds.contains(id);
 
             if (matched) {
                 if (product.getAvailability() == ProductAvailability.IN_STOCK) {
@@ -225,8 +252,8 @@ public class AvailabilityImportService {
                 } else {
                     toInStock.add(product);
                 }
-            } else if (ambiguousProtected || similarProtected) {
-                // Неоднозначные и похожие строки без решения администратора — товары не меняются.
+            } else if (ambiguousProtected || similarProtected || skippedProtected) {
+                // Неоднозначные, похожие и пропущенные фильтром строки — товары не меняются.
             } else {
                 unmatchedProducts++;
                 if (product.getAvailability() == ProductAvailability.ON_ORDER) {
@@ -261,11 +288,12 @@ public class AvailabilityImportService {
         long elapsed = System.currentTimeMillis() - startTime;
         log.info("{} импорта наличия за {} мс: строк {}, сопоставлено {}, вручную {}, в наличии обновлено {}, "
                         + "под заказ обновлено {}, уже под заказ {}, уже нет в наличии (не изменено) {}, "
-                        + "неоднозначных строк {}, похожих строк {}, несопоставленных строк {}, алиасов сохранено {}",
+                        + "неоднозначных строк {}, похожих строк {}, несопоставленных строк {}, "
+                        + "пропущено строк {}, защищено товаров по пропущенным строкам {}, алиасов сохранено {}",
                 dryRun ? "Dry-run" : "Импорт", elapsed, rows.size(), matchedIds.size(),
                 manualMatchedIds.size(), toInStock.size(), toOnOrder.size(), alreadyOnOrder,
                 alreadyOutOfStock, ambiguousRows.size(), similarRows.size(), unmatchedRows.size(),
-                pendingAliases.size());
+                skippedRows.size(), protectedSkippedIds.size(), pendingAliases.size());
 
         return new AvailabilityImportResult(
                 filename,
@@ -292,8 +320,28 @@ public class AvailabilityImportService {
                 List.copyOf(ambiguousRows),
                 List.copyOf(similarRows),
                 List.copyOf(duplicateRows),
-                List.copyOf(unmatchedRows)
+                List.copyOf(unmatchedRows),
+                List.copyOf(skippedRows)
         );
+    }
+
+    private void protectProductsForSkippedRow(
+            AvailabilityRow row,
+            AvailabilityRowMatcher.Index index,
+            Set<Long> protectedSkippedIds) {
+        AvailabilityRowMatcher.Resolution resolution = rowMatcher.resolveRow(row, index);
+        if (resolution.isMatched()) {
+            Long productId = resolution.product() == null ? null : resolution.product().getId();
+            if (productId != null) {
+                protectedSkippedIds.add(productId);
+            }
+        } else if (resolution.isAmbiguous()) {
+            for (Product product : resolution.ambiguousCandidates()) {
+                if (product != null && product.getId() != null) {
+                    protectedSkippedIds.add(product.getId());
+                }
+            }
+        }
     }
 
     private boolean addManualMatch(

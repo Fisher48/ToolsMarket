@@ -84,7 +84,9 @@ class AvailabilityImportControllerTest {
                         6, "Отвёртка", "", List.of(similarCandidate))),
                 List.of(new AvailabilityImportResult.DuplicateRow(8, "ABC-1", "", 1L)),
                 List.of(new AvailabilityImportResult.UnmatchedRow(
-                        9, "Несуществующий товар", "")));
+                        9, "Несуществующий товар", "")),
+                List.of(new AvailabilityImportResult.SkippedRow(
+                        10, "Фильтр масляный", "FILTER-1", "Стоп-слово")));
     }
 
     private static ImportJob job(long id, int total) {
@@ -118,6 +120,9 @@ class AvailabilityImportControllerTest {
                 .andExpect(view().name("admin/availability/import"))
                 .andExpect(model().attributeExists("result"))
                 .andExpect(content().string(containsString("Есть в таблице, но нет на сайте")))
+                .andExpect(content().string(containsString("Похожие товары на сайте")))
+                .andExpect(content().string(containsString("Пропущено фильтром")))
+                .andExpect(content().string(containsString("Стоп-слово")))
                 .andExpect(content().string(containsString("Выбрать все строки")))
                 .andExpect(content().string(containsString("Найти у поставщиков для выбранных")));
 
